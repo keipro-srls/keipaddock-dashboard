@@ -280,7 +280,7 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => di
 // ═══ Modalità reale: accesso con l'account KartLab Pro ═══
 // Admin reale: solo le sezioni collegate al database (D1–D4).
 // Le altre lavorano ancora su dati dimostrativi e nella modalità reale non compaiono.
-const SEZIONI_ADMIN_REALI = ['catalogo', 'partner', 'ikb-circuiti', 'preventivi', 'klp-oggi', 'klp-persone', 'klp-soldi', 'klp-comunicazione', 'klp-sito', 'klp-piste', 'klp-tecnica'];
+const SEZIONI_ADMIN_REALI = ['catalogo', 'partner', 'ikb-circuiti', 'preventivi', 'klp-oggi', 'klp-persone', 'klp-soldi', 'klp-comunicazione', 'klp-sito', 'klp-piste', 'klp-tecnica', 'sagome'];   // Sagome e roll-up: nessun dato dal database, solo file scaricati
 if (REALE) F.suAggiornamento(e => { if (e && e.errore) erroreServer = e.errore; disegna(); });
 async function aggiorna() {
   if (REALE) {
