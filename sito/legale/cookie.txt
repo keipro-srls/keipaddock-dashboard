@@ -1,0 +1,15 @@
+# Cookie e archiviazione nel browser
+
+Bozza del 1 dicembre 2026 · da far rivedere a un legale · non in vigore.
+
+iKerbs usa solo strumenti tecnici necessari a far funzionare il sito: nessun cookie di profilazione, nessuna pubblicità, nessuno script di terze parti. Il pagamento online avviene nella pagina del fornitore dei pagamenti, che applica le proprie regole sui cookie.
+
+| Cosa | A cosa serve | Quanto dura |
+|---|---|---|
+| Sessione di accesso | tenerti collegato al tuo account | fino all'uscita o alla scadenza della sessione |
+| Lingua | ricordare la lingua che hai scelto (italiano o inglese) | finché non la cambi o non cancelli i dati del sito dal browser |
+| Tema chiaro o scuro | ricordare la tua scelta di visualizzazione | fino alla chiusura della scheda |
+
+Per questi strumenti tecnici non serve il consenso. Se in futuro aggiungeremo strumenti di misura o di marketing, li attiveremo solo con il tuo consenso e aggiorneremo questa pagina.
+
+[DA VERIFICARE con il legale: elenco definitivo degli strumenti e delle durate al momento della pubblicazione, compresi quelli del fornitore dei pagamenti.]

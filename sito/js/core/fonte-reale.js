@@ -1,0 +1,384 @@
+// Fonte dei dati in modalità «reale»: stessa interfaccia di fonte.js, dati dal motore applicativo (schema «keipaddock»).
+// Le schermate restano sincrone: prima di disegnare, prepara() carica nella cache ciò che serve alla rotta.
+// Le scritture del gestionale passano da scriviSede(): si confronta la sede prima e dopo la modifica e si chiamano
+// le funzioni del database corrispondenti. Il server riverifica tutto; se rifiuta, la sede si ricarica e l'errore si mostra.
+// Nessun dato personale resta nel browser oltre la sessione; il codice personale del cliente non si salva da nessuna parte.
+import * as M from './motore.js';
+import { rpc, accedi, esci, sessioneAttiva } from './remoto.js';
+import { CONFIG } from '../config.js';
+
+const cache = { pubblico: {}, sedi: {}, circuiti: null, link: {}, approvare: null, partner: null, tappe: {}, deleghe: {} };
+const ascoltatori = new Set();
+export const suAggiornamento = (fn) => { ascoltatori.add(fn); return () => ascoltatori.delete(fn); };
+const notifica = (evento) => ascoltatori.forEach(fn => { try { fn(evento); } catch { /* ignora */ } });
+const copia = (x) => JSON.parse(JSON.stringify(x));
+const ROMA = { timeZone: 'Europe/Rome' };
+export const oggi = () => new Date().toLocaleDateString('sv-SE', ROMA);
+export const ora = () => new Date().toLocaleTimeString('it-IT', { ...ROMA, hour: '2-digit', minute: '2-digit', hour12: false });
+export const registra = () => {};                 // il registro vero lo scrivono le funzioni del database
+
+/** Codice personale generato dal dispositivo: serve anche da chiave di idempotenza. Mai salvato, solo mostrato al cliente. */
+export function nuovoCodice() { const a = new Uint8Array(24); crypto.getRandomValues(a); return btoa(String.fromCharCode(...a)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+
+// ───────── Documento del server → sede del motore ─────────
+function inSede(doc) {
+  const s = copia(doc);
+  s.prenotazioni = (s.prenotazioni || []).map(b => ({ ...b, cliente: b.cliente_id || null, data: String(b.data).slice(0, 10) }));
+  s.clienti = s.clienti || []; s.contatti = []; s.feedback = []; s.attrezzature = []; s.recensioni = null; s.coupon = null;
+  s.blocchi = (s.blocchi || []).map(b => ({ ...b, data: String(b.data).slice(0, 10) }));
+  s.riduzioni = (s.riduzioni || []).map(r => ({ ...r, data: String(r.data).slice(0, 10) }));
+  s.eventi = (s.eventi || []).map(e => ({ ...e, data: String(e.data).slice(0, 10) }));
+  s.operativo = s.operativo || {};
+  s.fermi = s.fermi || [];
+  s.prenotazioni = s.prenotazioni.map(b => ({ ...b, kart: b.kart || [] }));
+  s.portale = { classifiche: [], recensioni: [], ...(s.portale || {}), slug: s.slug };
+  s.partnerId = s.id;
+  return s;
+}
+
+// ═════════ Portale ═════════
+export async function caricaPubblico(slug) { const d = await rpc('pubblico_sede', { p_slug: slug }, { anonimo: true }); cache.pubblico[slug] = d ? inSede(d) : null; return cache.pubblico[slug]; }
+export function circuitoPubblico(slug) {
+  const s = cache.pubblico[slug]; if (!s) return null;
+  const x = copia(s);
+  x.modelli = x.modelli.filter(m => m.pubblico).map(m => ({ ...m, immagini: m.immagini || [], servizi: (m.servizi || []).filter(id => x.servizi.some(v => v.id === id)), disponibili: M.disponibili(m) }));
+  return x;
+}
+export function circuitiPubblici() {
+  return Object.values(cache.pubblico).filter(Boolean).map(s => ({ slug: s.slug, nome: s.nome, regione: s.portale.regione, provincia: s.portale.provincia, lat: s.portale.lat, lon: s.portale.lon,
+    descrizione: s.portale.descrizione, lunghezza: s.portale.lunghezza, servizi: s.servizi.map(v => v.nome),
+    da: M.daPrezzo(s.servizi), daProve: M.daPrezzo(s.servizi, true), foto: s.portale.foto || null, apertoOggi: M.aperto(s, oggi()) })).sort((a, b) => a.nome.localeCompare(b.nome));
+}
+import * as GG from './giornata.js';
+/** Giornata intera: stessa verifica della demo sul documento pubblico; la scrittura passa da keipaddock.invia_giornata (migrazione 20261201150000). */
+export function giornataPortale(slug, q) {
+  const s = cache.pubblico[slug]; if (!s) return null;
+  const v = GG.verificaGiornata(s, { ...q, canale: 'portale', dopo: q.data === oggi() ? ora() : null });
+  return v.ok ? { ok: true, ore: v.ore, fasce: v.fasce } : (GG.fasceGiornata(s, q.data) ? v : null);
+}
+export function orariPortale(slug, q) {
+  const s = cache.pubblico[slug]; if (!s) return [];
+  return M.orari(s, { ...q, canale: 'portale', dopo: q.data === oggi() ? ora() : null });
+}
+export function calendarioMese(slug, anno, mese) {
+  const s = cache.pubblico[slug]; if (!s) return [];
+  const giorni = new Date(Date.UTC(anno, mese, 0)).getUTCDate(), out = [], o = oggi();
+  for (let g = 1; g <= giorni; g++) {
+    const d = anno + '-' + String(mese).padStart(2, '0') + '-' + String(g).padStart(2, '0');
+    if (!M.aperto(s, d) || (s.operativo[d] && s.operativo[d].stato === 'chiusa')) { out.push({ data: d, stato: 'chiuso' }); continue; }
+    if (d < o) { out.push({ data: d, stato: 'passato' }); continue; }
+    let cap = 0, lib = 0;
+    for (const r of s.risorse) for (const c of M.grigliaGiorno(s, d)) { const x = M.cella(s, d, r.id, c.m); cap += x.limite; if (!x.blocco && !x.conflitto) lib += Math.max(0, x.liberi - 1); }
+    const evento = s.eventi.some(e => e.data === d) || s.blocchi.some(k => k.data === d && k.tipo === 'Evento');
+    out.push({ data: d, stato: lib === 0 ? 'pieno' : lib / cap < 0.2 ? 'quasi pieno' : evento ? 'evento' : 'aperto' });
+  }
+  return out;
+}
+export function extraDisponibili(slug) { const s = cache.pubblico[slug]; return s ? Object.fromEntries(s.extra.map(x => [x.id, x.capacitaGiorno || 0])) : {}; }
+const codiciInviati = {};
+/** Invio della richiesta: il server verifica e scrive; qui si genera solo il codice personale. */
+export async function inviaRichiesta(slug, r) {
+  const codice = codiciInviati[r.chiave] || (codiciInviati[r.chiave] = nuovoCodice());
+  const esito = await rpc(r.giornata ? 'invia_giornata' : 'invia_richiesta', { p_slug: slug, r: { ...r, codice: r.giornata ? codice.slice(0, 60) : codice, provenienza: r.provenienza || 'portale' } }, { anonimo: true });
+  if (esito && esito.ok) { await caricaPubblico(slug).catch(() => {}); return { ok: true, token: r.giornata ? codice.slice(0, 60) + '-1' : codice }; }
+  return esito || { ok: false, motivo: 'Risposta vuota' };
+}
+export async function caricaDaCodice(codice) { cache.link[codice] = await rpc('prenotazione_da_codice', { p_codice: codice }, { anonimo: true }); return cache.link[codice]; }
+export function prenotazioneDaLink(codice) {
+  const p = cache.link[codice]; if (!p) return null;
+  return { circuito: p.circuito, slug: p.slug, prenotazione: { ...p, id: null, data: String(p.data).slice(0, 10) } };
+}
+export async function richiediModifica(codice, m) { const r = await rpc('richiedi_modifica', { p_codice: codice, m }, { anonimo: true }); await caricaDaCodice(codice); notifica('link'); return r; }
+export async function annullaDaLink(codice) { const r = await rpc('annulla_da_codice', { p_codice: codice }, { anonimo: true }); await caricaDaCodice(codice); notifica('link'); return r; }
+// Fuori dal perimetro di lancio di Triscina (decisioni P1, P2, P3): non attivi in modalità reale
+const nonAttivo = (cosa) => () => ({ ok: false, motivo: cosa + ': non attivo su questo circuito' });
+export const buono = () => null;
+export const acquistaBuonoSimulato = nonAttivo('Buoni regalo');
+export const recensisci = nonAttivo('Recensioni');
+export const segnalaRecensione = nonAttivo('Segnalazioni delle recensioni');
+export const annullaExtraDaLink = nonAttivo('Annullamento del singolo extra');
+export const prenotazioniAccount = () => [];
+
+// ───────── Account del pilota (account KartLab Pro esistente, accesso con email e password; dietro CONFIG.accountPiloti) ─────────
+// Le funzioni del database riconoscono il pilota dal suo token; nessun dato fiscale, nessuna modifica all'accesso.
+const cacheMie = { iscrizioni: [], profilo: null, avvisi: [] };
+export const pilotiAttivi = () => !!CONFIG.accountPiloti;
+export function account() {
+  const s = CONFIG.accountPiloti && sessioneAttiva(); if (!s || !s.utente) return null;
+  const u = s.utente, m = u.user_metadata || {};
+  return { id: u.id, email: u.email, nome: m.nome || m.full_name || m.name || u.email, buoni: [] };
+}
+export async function caricaMie() {
+  if (!account()) return;
+  const [isc, prof, avv] = await Promise.all([rpc('ikerbs_mie_iscrizioni'), rpc('ikerbs_mio_profilo'), rpc('ikerbs_miei_avvisi')]);
+  Object.assign(cacheMie, { iscrizioni: isc || [], profilo: prof || null, avvisi: avv || [] });
+}
+export async function accediPilota(email, password) {
+  if (!CONFIG.accountPiloti) return { ok: false, motivo: 'Gli account dei piloti non sono ancora attivi' };
+  try { await accedi(email, password); await caricaMie().catch(() => {}); notifica('account'); return { ok: true }; }
+  catch (e) { return { ok: false, motivo: e.message }; }
+}
+export async function esciPilota() { await esci(); Object.assign(cacheMie, { iscrizioni: [], profilo: null, avvisi: [] }); notifica('account'); }
+
+// ═════════ Gestionale ═════════
+export async function caricaCircuiti() {
+  if (CONFIG.soloRental) { cache.circuiti = await rpc('miei_circuiti_pista', {}, { schema: 'comune' }); cache.soloRental = true; return cache.circuiti; }
+  try { cache.circuiti = await rpc('miei_circuiti'); cache.soloRental = false; }
+  catch (e) {
+    /* RNT-02: schema keipaddock non ancora installato (funzione assente) → KeiPaddock Manager «solo Rental» sul database comune */
+    if (!(e.stato === 404 || e.codice === 'PGRST202' || e.codice === 'PGRST106')) throw e;
+    cache.circuiti = await rpc('miei_circuiti_pista', {}, { schema: 'comune' }); cache.soloRental = true;
+  }
+  return cache.circuiti;
+}
+export const soloRental = () => !!cache.soloRental;
+export async function caricaSede(circuito) { if (cache.soloRental) { cache.sedi[circuito] = null; return null; } const d = await rpc('sede_completa', { p_circuito: circuito }); cache.sedi[circuito] = d ? inSede(d) : null; return cache.sedi[circuito]; }
+// Ruolo del server → ruolo delle schermate (le regole vere restano in keipaddock.puo)
+const RUOLO_UI = { titolare: 'titolare', amministratore: 'titolare', gestore: 'operatore', operatore: 'operatore', cassa: 'cassa', lettore: 'lettore' };
+export function gestionale(sessione, circuito) {
+  const c = (cache.circuiti || []).find(x => x.circuito_id === circuito);
+  if (!c) return null;
+  // KeiPRO entra solo con una delega valida: la fascia «Stai agendo per conto di…» la mostra la shell
+  const ctx = c.ruolo === 'delega'
+    ? { tipo: 'delega', delega: { id: c.delega, partnerId: circuito, stato: 'attiva', permessi: c.permessi || [] }, permessi: c.permessi || [] }
+    : { tipo: 'membro', ruolo: RUOLO_UI[c.ruolo] || 'lettore', permessi: c.permessi || [] };
+  const sede = cache.sedi[circuito] ? copia(cache.sedi[circuito]) : null;
+  if (cache.soloRental) return { ctx, dati: { soloRental: true, slug: c.slug, nomeCircuito: c.nome, sedi: [{ id: circuito, nome: c.nome }], personale: [], sede: null } };
+  return { ctx, dati: sede ? { slug: c.slug, nomeCircuito: c.nome, personale: [], sedi: [{ id: circuito, nome: c.nome }], sede, mascherato: ctx.tipo === 'delega' && !(ctx.permessi || []).includes('dati_personali') } : null };
+}
+export const nomePartner = (id) => { const c = (cache.circuiti || []).find(x => x.circuito_id === id); return c ? c.nome : null; };
+export function nomeCliente(sede, b) {
+  if (!b.cliente) return 'Cliente anonimo alla cassa';
+  const c = sede.clienti.find(x => x.id === b.cliente);
+  return c ? c.nome : 'Cliente non disponibile';
+}
+export const scegliSede = () => {};
+
+const PARTI = ['cfg', 'risorse', 'tipologie', 'modelli', 'servizi', 'extra', 'portale'];
+const uguale = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const futuro = (l) => l.filter(x => x.data >= oggi()).map(x => { const y = { ...x }; delete y.circuito_id; return y; });
+/**
+ * Traduce una modifica della sede in chiamate al server. Restituisce l'elenco delle operazioni (per le prove).
+ * Le operazioni non previste nel perimetro di lancio si rifiutano invece di perdersi in silenzio.
+ */
+export function operazioni(prima, dopo) {
+  const op = [];
+  const doc = {}; for (const k of PARTI) if (!uguale(prima[k], dopo[k])) doc[k] = dopo[k];
+  if (Object.keys(doc).length) op.push(['salva_sede', { p_circuito: prima.id, p_versione: prima.versione, doc }]);
+  const cal = {};
+  if (!uguale(futuro(prima.blocchi), futuro(dopo.blocchi))) cal.p_blocchi = futuro(dopo.blocchi);
+  if (!uguale(futuro(prima.riduzioni), futuro(dopo.riduzioni))) cal.p_riduzioni = futuro(dopo.riduzioni);
+  if (!uguale(futuro(prima.eventi), futuro(dopo.eventi))) cal.p_eventi = futuro(dopo.eventi);
+  if (Object.keys(cal).length) op.push(['salva_calendario', { p_circuito: prima.id, p_blocchi: cal.p_blocchi ?? null, p_riduzioni: cal.p_riduzioni ?? null, p_eventi: cal.p_eventi ?? null }]);
+  const o = oggi(), a = (prima.operativo || {})[o], b = (dopo.operativo || {})[o];
+  if (!uguale(a, b) && b) op.push(['pista', { p_circuito: prima.id, p_azione: b.stato === 'chiusa' ? 'chiudi' : 'apri', p_motivo: b.motivo || null }]);
+  const vecchie = new Map(prima.prenotazioni.map(x => [x.id, x]));
+  for (const x of dopo.prenotazioni) {
+    const v = vecchie.get(x.id);
+    if (!v) {
+      const cl = dopo.clienti.find(k => k.id === x.cliente) || {};
+      op.push(['nuova_prenotazione', { p_circuito: prima.id, r: { chiave: chiaveDi(x.id), data: x.data, ora: x.ora, servizio: x.servizio, turni: x.turni, piloti: x.piloti, modello: x.modello || null, stato: x.stato,
+        provenienza: x.provenienza && x.provenienza.tecnica, dichiarata: x.provenienza && x.provenienza.dichiarata, note: x.note, nome: cl.nome, prefisso: cl.prefisso, telefono: cl.telefono, email: cl.email, lingua: cl.lingua } }]);
+      continue;
+    }
+    if (v.stato !== x.stato) op.push(['cambia_stato', { p_id: x.id, p_versione: v.versione, p_stato: x.stato, p_motivo: x.motivo || null }]);
+    if (!uguale(v.kart || [], x.kart || [])) op.push(['assegna_kart', { p_id: x.id, p_kart: x.kart || [] }]);
+    const resto = (y) => { const z = { ...y }; for (const k of ['stato', 'blocco', 'motivo', 'versione', 'priorita', 'kart']) delete z[k]; return z; };
+    if (!uguale(resto(v), resto(x)) && v.stato === x.stato) op.push(['non_supportata', { motivo: 'Modifica della prenotazione non prevista nel perimetro di lancio', id: x.id }]);
+  }
+  // Fermo per sicurezza: uno nuovo si applica, uno segnato come riaperto si riapre con le verifiche dichiarate
+  const fermiPrima = new Map((prima.fermi || []).map(f => [f.id, f]));
+  for (const f of dopo.fermi || []) {
+    const v = fermiPrima.get(f.id);
+    if (!v && !f.riaperto) op.push(['ferma_sicurezza', { p_circuito: prima.id, p_perimetro: f.perimetro, p_riferimento: f.riferimento || null, p_motivo: f.motivo }]);
+    else if (v && f.riaperto && !v.riaperto) op.push(['riapri_sicurezza', { p_id: f.id, p_verifiche: f.riaperto.verifiche }]);
+  }
+  return op;
+}
+/** Chiave di idempotenza della prenotazione creata nel browser: casuale, una per tentativo, riusata se lo stesso invio si ripete (T6). */
+const chiavi = new Map();
+const chiaveDi = (id) => { if (!chiavi.has(id)) chiavi.set(id, 'nuova:' + nuovoCodice()); return chiavi.get(id); };
+let coda = Promise.resolve();
+export function scriviSede(circuito, fn) {
+  const prima = cache.sedi[circuito]; if (!prima) return;
+  const dopo = copia(prima); fn(dopo); M.invalida(dopo);
+  const ops = operazioni(prima, dopo);
+  cache.sedi[circuito] = dopo;                                   // si vede subito; il server conferma o smentisce
+  coda = coda.then(async () => {
+    const errori = [];
+    for (const [nome, args] of ops) {
+      if (nome === 'non_supportata') { errori.push(args.motivo); continue; }
+      try { const r = await rpc(nome, args); if (r && r.ok === false) errori.push(r.motivo || 'Operazione rifiutata'); } catch (e) { errori.push(e.message); }
+    }
+    await caricaSede(circuito).catch(e => errori.push('Ricarica non riuscita: ' + e.message));
+    notifica(errori.length ? { errore: errori.join(' · ') } : 'sede');
+  });
+  return coda;
+}
+export const scriviGestionale = scriviSede;
+export function applicaModifica(circuito, id, accetta) {
+  coda = coda.then(async () => { let err = null; try { const r = await rpc('applica_modifica', { p_id: id, p_accetta: accetta }); if (r && r.ok === false) err = r.motivo; } catch (e) { err = e.message; }
+    await caricaSede(circuito).catch(() => {}); notifica(err ? { errore: err } : 'sede'); });
+  return { ok: true, inCorso: true };
+}
+export function chiudiGiornata(circuito, data, certificati) {
+  const lista = Object.entries(certificati || {}).map(([id, v]) => ({ id, presentato: !!v.presentato, servito: !!v.servito }));
+  coda = coda.then(async () => { let err = null; try { await rpc('chiudi_giornata', { p_circuito: circuito, p_data: data, certificati: lista }); } catch (e) { err = e.message; }
+    await caricaSede(circuito).catch(() => {}); notifica(err ? { errore: err } : 'sede'); });
+  const servite = lista.filter(x => x.servito).length;
+  return { ok: true, inCorso: true, servite, sospese: lista.length - servite };
+}
+// Revisione KeiPRO della prima pubblicazione
+export async function caricaDaApprovare() { cache.approvare = await rpc('da_approvare'); return cache.approvare; }
+export function serviziDaApprovare() {
+  return (cache.approvare || []).map(x => ({ id: 'g:' + (x.tipo === 'servizio' ? 'sv' : 'mz') + ':' + x.circuito_id + ':' + x.id, partnerId: x.circuito_id, nome: (x.tipo === 'mezzo' ? 'Mezzo «' + x.nome + '»' : x.nome) + ' · ' + x.circuito,
+    modello: x.tipo, prima: true, controlli: x.tipo === 'servizio' ? 'durata ' + x.dettaglio.durata + ' min · capacità ' + x.dettaglio.capacita : [x.dettaglio.marca, x.dettaglio.modello].filter(Boolean).join(' ') }));
+}
+function decidi(id, approva, motivo) {
+  const g = /^g:(sv|mz):([^:]+):(.+)$/.exec(id); if (!g) return;
+  coda = coda.then(async () => { let err = null; try { await rpc('decidi_pubblicazione', { p_circuito: g[2], p_tipo: g[1] === 'sv' ? 'servizio' : 'mezzo', p_id: g[3], p_approva: approva, p_motivo: motivo || null }); } catch (e) { err = e.message; }
+    await caricaDaApprovare().catch(() => {}); notifica(err ? { errore: err } : 'approvazioni'); });
+  return coda;
+}
+export const approvaServizio = (id) => decidi(id, true);
+export const rifiutaServizio = (id, motivo) => decidi(id, false, motivo);
+
+
+// ---------- Admin · Partner (D1–D4): letture dal database filtrate per ruolo, azioni sulle funzioni della migrazione 5
+const VITA_DB = { attiva: 'eser', in_attivazione: 'att', sospesa: 'sosp', bozza: 'bozza', cessata: 'sosp' };
+const PACCO = (x) => !x ? 'no' : x.attivazione === 'attivo' ? 'act' : x.attivazione === 'in_attivazione' ? 'att' : x.attivazione === 'sospeso' ? 'susp' : x.autorizzato ? 'auth' : 'no';
+const NOMI_PACCHI = { hub: 'Hub', rental: 'Rental', eventi: 'Eventi' };
+const ST_TAPPA_DB = { completata: 'done', in_corso: 'run', da_fare: 'todo', non_applicabile: 'na', bloccata: 'block' };
+const BLOCCA = { 1: '2–12', 2: '3–12', 3: '4–12', 4: '—', 5: '6, 7', 6: '7, 11', 7: '8', 8: '11, 12', 9: '—', 10: '11', 11: '12', 12: '—' };
+const giornoIt = (x) => x ? String(x).slice(0, 10) : null;
+export async function caricaPartner() { cache.partner = await rpc('admin_partner'); return cache.partner; }
+export async function caricaTappe(pid) { cache.tappe[pid] = await rpc('stato_attivazione', { p_org: pid }); return cache.tappe[pid]; }
+export function partnerElenco(sessione) {
+  return (cache.partner || []).map(p => {
+    if (!p.nome) return { id: p.id, nome: String(p.id).slice(0, 8).toUpperCase(), statoTecnico: p.stato, incidente: false };
+    const sospesa = (p.sospensioni || []).some(s => ['attiva', 'in_verifica'].includes(s.stato));
+    const a = p.accordo;
+    return {
+      id: p.id, nome: p.nome, vita: sospesa ? 'sosp' : VITA_DB[p.stato] || 'bozza', dal: giornoIt(p.creato), statoTecnico: p.stato,
+      pacchetti: Object.fromEntries(Object.entries(NOMI_PACCHI).map(([k, n]) => [n, PACCO((p.pacchetti || {})[k])])),
+      pacchettiDb: p.pacchetti || {},
+      soggetti: (p.soggetti || []).map(s => ({ denominazione: s.denominazione, codiceFiscale: s.codiceFiscale || null, tipo: 'soggetto ' + s.ruolo })),
+      strutture: (p.strutture || []).map(s => ({ id: s.id, nome: s.nome, luogo: s.luogo || 'Luogo di erogazione da completare' })),
+      accordo: a ? { rif: a.rif, registrato: a.registrato, stato: a.stato, dal: a.dal, al: a.al, tipo: p.inVigore ? 'ok' : 'warn',
+        validita: p.inVigore ? 'In vigore' + (a.al ? ' fino al ' + a.al.split('-').reverse().join('/') : '') : 'Non in vigore (' + a.stato.replace('_', ' ') + ')' }
+        : { rif: '—', registrato: false, tipo: 'warn', validita: 'Nessun accordo registrato' },
+      deleghe: (p.deleghe || []).map(d => ({ id: d.id, partnerId: p.id, circuito: d.circuito, tipo: d.tipo.replace('_', ' '), nome: d.nome, perimetro: (d.permessi || []).join(', ') || 'nessun permesso',
+        permessi: d.permessi, concessaDa: 'KeiPRO · decisa dal responsabile del partner', scadenza: giornoIt(d.scadenza), stato: d.stato, valida: d.valida })),
+      sospensioni: p.sospensioni || [],
+    };
+  });
+}
+export const deleghePartner = (id) => (partnerElenco().find(p => p.id === id) || { deleghe: [] }).deleghe;
+export function tappe(sessione, pid) {
+  return (cache.tappe[pid] || []).map(t => ({ n: t.n, nome: t.nome, umana: t.approvazione_umana, condizione: t.condizione, chi: t.responsabile, blocca: BLOCCA[t.n],
+    stato: ST_TAPPA_DB[t.stato] || 'todo', statoDb: t.stato, perche: t.motivo || (t.bloccata_da ? 'Aspetta le tappe ' + t.bloccata_da.join(', ') : null) }));
+}
+/** Azione dell'Admin: la esegue il database, poi si rilegge tutto. L'errore del server arriva alla schermata così com'è. */
+async function azioneAdmin(nome, args, pid) {
+  try { const r = await rpc(nome, args); await caricaPartner(); if (pid) await caricaTappe(pid).catch(() => {}); notifica('partner'); return { ok: true, r }; }
+  catch (e) { return { ok: false, errore: e.message }; }
+}
+export const cercaSoggetto = (q) => rpc('cerca_soggetto', { p_identificativo: q });
+export const creaPartner = (x) => azioneAdmin('crea_partner', { p_nome: x.nome, p_denominazione: x.denominazione, p_codice_fiscale: x.codice, p_partita_iva: x.partitaIva || null });
+export const registraAccordo = (pid, x) => azioneAdmin('registra_accordo', { p_org: pid, p_riferimento: x.rif, p_tipo: x.tipo || 'adesione', p_stato: x.stato, p_dal: x.dal || null, p_al: x.al || null }, pid);
+export const autorizzaPacchetto = (pid, pacchetto) => azioneAdmin('autorizza_pacchetto', { org: pid, p: pacchetto }, pid);
+export const aggiornaTappa = (pid, n, stato, motivo) => azioneAdmin('aggiorna_tappa', { p_org: pid, p_n: n, p_stato: stato, p_motivo: motivo || null }, pid);
+export const proponiDelega = (pid, x) => azioneAdmin('proponi_delega', { p_org: pid, p_tipo: x.tipo, p_nome: x.nome, p_circuito: x.circuito || null, p_permessi: x.permessi, p_scadenza: x.scadenza });
+export const revocaDelega = (id, motivo, circuito) => circuito
+  ? rpc('revoca_delega', { p_id: id, p_motivo: motivo }).then(() => caricaDelegheCircuito(circuito)).then(() => { notifica('deleghe'); return { ok: true }; }, e => ({ ok: false, errore: e.message }))
+  : azioneAdmin('revoca_delega', { p_id: id, p_motivo: motivo });
+export const sospendi = (pid, x) => azioneAdmin('sospendi', { p_org: pid, p_tipo: x.tipo, p_perimetro: x.perimetro || 'partner', p_riferimento: x.riferimento || null, p_motivo: x.motivo, p_dal: x.dal || null, p_fine_prevista: x.fine || null });
+export const ripristinaSospensione = (id, verifica) => azioneAdmin('ripristina_sospensione', { p_id: id, p_verifica: verifica });
+
+// ---------- Gestionale · deleghe a KeiPRO decise dal Titolare (decisione 6)
+export async function caricaDelegheCircuito(circuito) { cache.deleghe[circuito] = await rpc('deleghe_circuito', { p_circuito: circuito }); return cache.deleghe[circuito]; }
+export const delegheCircuito = (circuito) => cache.deleghe[circuito] || [];
+export const decidiDelega = (id, approva, circuito) => rpc('decidi_delega', { p_id: id, p_approva: approva, p_motivo: null })
+  .then(() => caricaDelegheCircuito(circuito)).then(() => { notifica('deleghe'); return { ok: true }; }, e => ({ ok: false, errore: e.message }));
+
+/** Carica ciò che serve alla rotta prima di disegnare (pagina pubblica, prenotazione, gestionale, revisione). */
+export async function prepara(parti, connesso) {
+  if (parti[0] === 'portale') {
+    if (parti[1] === 'c' && parti[2]) await caricaPubblico(parti[2]);
+    else if (parti[1] === 'gare') await (parti[2] === 'campionato' ? caricaCampionato(parti[3]) : parti[2] ? caricaGara(parti[2]) : Promise.all([caricaGare(), caricaCampionati().catch(() => {})]));
+    else if (parti[1] === 'p' && parti[2]) await caricaDaCodice(parti[2]);
+    if (account() && ['mie', 'account', 'gare'].includes(parti[1])) await caricaMie().catch(() => {});
+    return;
+  }
+  if (!connesso) return;
+  if (!cache.circuiti) await caricaCircuiti();
+  if (parti[0] === 'p' && parti[1] && !(parti[1] in cache.sedi)) await caricaSede(parti[1]);
+  if (parti[0] === 'admin' && parti[1] === 'catalogo') await caricaDaApprovare();
+  if (parti[0] === 'admin' && parti[1] === 'economia') await caricaVersamenti().catch(() => {});
+  if (parti[0] === 'admin' && parti[1] === 'partner') { await caricaPartner(); if (parti[2]) await caricaTappe(parti[2]).catch(() => { cache.tappe[parti[2]] = []; }); }
+  if (parti[0] === 'p' && parti[1] && parti[2] === 'valore') await caricaValore(parti[1]).catch(() => { cacheGare.valore[parti[1]] = null; });
+  if (parti[0] === 'p' && parti[1] && parti[2] === 'gare') { await caricaGareCircuito(parti[1]).catch(() => { cacheGare.circuito[parti[1]] = []; }); await caricaCampionatiCircuito(parti[1]).catch(() => { cacheCampCirc[parti[1]] = []; }); if (parti[3]) await caricaIscritti(parti[3]).catch(() => { cacheGare.iscritti[parti[3]] = []; }); }
+  if (parti[0] === 'p' && parti[1] && parti[2] === 'gestione' && parti[3] === 'pers') await caricaDelegheCircuito(parti[1]).catch(() => { cache.deleghe[parti[1]] = []; });
+}
+// ---------- KeiPaddock · Gare (keipaddock.ikerbs_gare e ikerbs_gara, lettura anonima; iscrizione solo con l'account)
+const cacheGare = { elenco: null, dettaglio: {}, circuito: {}, iscritti: {}, valore: {} };
+export async function caricaGare() { cacheGare.elenco = await rpc('ikerbs_gare', {}, { anonimo: true }) || []; return cacheGare.elenco; }
+export async function caricaGara(slug) { cacheGare.dettaglio[slug] = await rpc('ikerbs_gara', { p_slug: slug }, { anonimo: true }); return cacheGare.dettaglio[slug]; }
+export const gare = () => cacheGare.elenco || [];
+export const gara = (slug) => cacheGare.dettaglio[slug] || null;
+export async function iscriviGara(slug, r) { const e = await rpc('ikerbs_iscrivi_gara', { p_slug: slug, r }); if (e && e.ok) await Promise.all([caricaGara(slug).catch(() => {}), caricaMie().catch(() => {})]); return e; }
+export const mieIscrizioni = () => (account() ? copia(cacheMie.iscrizioni) : []);
+export const mioProfilo = () => (account() ? cacheMie.profilo : null);
+export const annullaIscrizione = (id) => rpc('ikerbs_annulla_iscrizione', { p_id: id }).then(r => caricaMie().catch(() => {}).then(() => r), e => ({ ok: false, motivo: e.message }));
+// KeiPaddock Manager · Gare (gare_del_circuito, salva_gara, iscritti_gara, segna_iscrizione, segna_quota_saldata)
+export async function caricaGareCircuito(pid) { cacheGare.circuito[pid] = await rpc('gare_del_circuito', { p_circuito: pid }) || []; return cacheGare.circuito[pid]; }
+export async function caricaIscritti(id) { cacheGare.iscritti[id] = await rpc('iscritti_gara', { p_gara: id }) || []; return cacheGare.iscritti[id]; }
+export const gareCaricate = () => true;
+export const gareCircuito = (sessione, pid) => cacheGare.circuito[pid] || [];
+export const iscrittiGara = (sessione, pid, id) => cacheGare.iscritti[id] || [];
+const dopo = (pid, id) => (r) => Promise.all([caricaGareCircuito(pid), id ? caricaIscritti(id) : null]).then(() => { notifica('gare'); return r; });
+export const salvaGara = (sessione, pid, d) => rpc('salva_gara', { p_circuito: pid, d }).then(r => dopo(pid, d.id)(r));
+export const segnaIscrizione = (sessione, pid, id, st, lic, gara) => rpc('segna_iscrizione', { p_id: id, p_stato: st || null, p_licenza: lic || null, p_motivo: null }).then(dopo(pid, gara));
+export const segnaQuotaSaldata = (sessione, pid, id, gara) => rpc('segna_quota_saldata', { p_id: id, p_motivo: null }).then(dopo(pid, gara));
+// KeiPaddock Manager · Valore da KeiPaddock (keipaddock.valore_ikerbs): mese corrente; i nomi dei campi diventano quelli della demo
+export async function caricaValore(pid, mese) {
+  const m = await rpc('valore_ikerbs', { p_circuito: pid, p_mese: (mese || oggi().slice(0, 7)) + '-01' });
+  cacheGare.valore[pid + ':' + (mese || oggi().slice(0, 7))] = m && { prenotazioni: m.prenotazioni, noShow: m.no_show, disdette: m.disdette, svolte: m.svolte, piloti: m.piloti,
+    baseCent: m.base_cent, quotaCent: m.quota_cent, ivaPct: m.iva_pct, percentuali: [...new Set((m.righe || []).map(r => Number(r.pct)))], chiuso: m.chiuso, anomalie: m.anomalie || [],
+    segnalazioniAperte: m.segnalazioni_aperte, gare: m.gare, righe: (m.righe || []).map(r => ({ data: String(r.turno_inizio).slice(0, 10), ora: String(r.turno_inizio).slice(11, 16), codice: r.codice_pilota,
+      esito: r.esito, piloti: r.piloti, prezzoCent: r.prezzo_pilota_cent, baseCent: r.base_cent, quotaCent: r.quota_cent, pct: r.pct })) };
+  return cacheGare.valore;
+}
+export const ikbValore = (sessione, pid, mese) => cacheGare.valore[pid + ':' + mese] || null;
+// KeiPaddock · Direzione: versamenti gare alle piste e rimborsi (keipaddock.versamenti_direzione, prepara_versamento, segna_versato, segna_rimborso)
+let cacheVers = null;
+export async function caricaVersamenti() {
+  const d = await rpc('versamenti_direzione', {});
+  cacheVers = { circuiti: (d.circuiti || []).map(k => ({ sede: k.circuito_id, circuito: k.circuito, frequenza: k.frequenza || 'non impostata', prossima: k.prossima_scadenza, daVersareCent: k.da_versare_cent,
+    piloti: null, versamenti: k.versamenti || [] })), rimborsi: d.rimborsi || [] };
+  return cacheVers;
+}
+export const versamentiDirezione = () => cacheVers || { circuiti: [], rimborsi: [] };
+const poiVers = (r) => caricaVersamenti().then(() => { notifica('versamenti'); return r; });
+export const preparaVersamento = (sessione, circuito) => rpc('prepara_versamento', { p_circuito: circuito }).then(poiVers);
+export const segnaVersato = (sessione, id, rif) => rpc('segna_versato', { p_id: id, p_riferimento: rif }).then(poiVers);
+export const segnaRimborso = (sessione, id, rif) => rpc('segna_rimborso', { p_id: id, p_rif: rif }).then(poiVers);
+export const impostaFrequenza = (sessione, circuito, f) => rpc('imposta_frequenza_versamenti', { p_circuito: circuito, p_frequenza: f, p_motivo: 'Accordo con la pista' }).then(poiVers);
+// Campionati e avvisi (keipaddock.ikerbs_campionati, ikerbs_campionato, segna_posizione, assegna_prova, salva_campionato)
+const cacheCamp = { elenco: [], uno: {} };
+export async function caricaCampionati() { cacheCamp.elenco = await rpc('ikerbs_campionati', {}, { anonimo: true }) || []; }
+export async function caricaCampionato(slug) { cacheCamp.uno[slug] = await rpc('ikerbs_campionato', { p_slug: slug }, { anonimo: true }); }
+export const campionati = () => cacheCamp.elenco;
+export const campionato = (slug) => { const k = cacheCamp.uno[slug]; return k && { ...k, prove: k.prove || [], classifica: (k.classifica || []).map(r => ({ ...r, scartate: r.scartate || [] })) }; };
+export const mieiAvvisi = () => (account() ? copia(cacheMie.avvisi) : []);
+/** Segna letto subito sullo schermo; il database lo registra (ikerbs_avviso_letto) e la prossima lettura lo conferma. */
+export function avvisoLetto(id) { const v = cacheMie.avvisi.find(x => x.id === id); if (v) v.letto = true; rpc('ikerbs_avviso_letto', { p_id: id }).catch(() => {}); return { ok: !!v }; }
+export const segnaPosizione = (sessione, pid, id, pos, gara) => rpc('segna_posizione', { p_id: id, p_posizione: pos }).then(dopo(pid, gara));
+export const assegnaProva = (sessione, pid, gara, camp, prova) => rpc('assegna_prova', { p_gara: gara, p_campionato: camp, p_prova: prova }).then(dopo(pid, gara));
+// Manager: campionati del circuito con lo storico del punteggio (keipaddock.campionati_del_circuito, migrazione 20261201180000)
+const cacheCampCirc = {};
+export async function caricaCampionatiCircuito(pid) { cacheCampCirc[pid] = await rpc('campionati_del_circuito', { p_circuito: pid }) || []; }
+export const campionatiCircuito = (sessione, pid) => (cacheCampCirc[pid] || []).map(k => ({ ...k, storia: k.storia || [], classifica: (k.classifica || []).map(r => ({ ...r, scartate: r.scartate || [] })) }));
+export const salvaCampionato = (sessione, pid, d) => rpc('salva_campionato', { p_circuito: pid, d })
+  .then(r => (r && r.ok ? caricaCampionatiCircuito(pid).then(() => r) : r), e => ({ ok: false, motivo: e.message }));
+export const _cache = cache;   // solo per le prove

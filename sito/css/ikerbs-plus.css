@@ -1,0 +1,289 @@
+/* KeiPaddock · stili caricati solo quando servono (prenotazione, pagine, gare, KeiPaddock Manager): peso iniziale T7. */
+/* ---------- prenotazione ---------- */
+.ik-pren{display:flex;flex-direction:column;gap:20px;padding-bottom:110px}
+.ik-pren-capo{display:flex;align-items:center;gap:16px}
+.ik-indietro{width:44px;height:44px;border-radius:50%;border:0;background:var(--surf);color:var(--ink);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex:none}
+.ik-passi{list-style:none;margin:0;padding:0;display:flex;gap:6px;flex:1;max-width:240px}
+.ik-passi li{flex:1;height:4px;border-radius:2px;background:var(--alt)}
+.ik-passi li.fatto,.ik-passi li[aria-current="step"]{background:var(--ink)}
+.ik-pren-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:28px;align-items:start}
+.ik-pren-main{display:flex;flex-direction:column;gap:18px;min-width:0}
+.ik-pren-main>h1{font-size:clamp(2rem,4.4vw,3.25rem)!important;outline:none}
+.ik-sub{color:var(--ink2);font-size:16px;max-width:38em;margin:0}
+.ik-blocco{display:flex;flex-direction:column;gap:10px;border:0;margin:0;padding:0;min-width:0}
+.ik-blocco-t{font-size:17px;font-weight:600;padding:0 0 4px;letter-spacing:-.01em}
+.ik-due{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+@media (min-width:600px){.ik-due{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.ik-campo.errore{box-shadow:inset 0 0 0 2px var(--stop)}
+.ik-cap{text-transform:capitalize}
+.ik-campo .tel select,.ik-campo .tel input,.ik-buono input{height:auto;min-height:30px;border:0;background:none;padding:0;color:var(--ink);font:600 17px 'Barlow',system-ui,sans-serif;outline:none}
+.ik-tel{grid-template-columns:90px minmax(0,1fr)!important}
+.ik-buono{display:flex;gap:10px;align-items:center}
+.ik-buono input{flex:1;min-width:0}
+.ik-mezzi{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+@media (min-width:700px){.ik-mezzi{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.ik-mezzo{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:center;padding:14px 16px;border-radius:18px;background:var(--surf);cursor:pointer}
+.ik-mezzo img{display:none}
+.ik-mezzo input{width:20px;height:20px;accent-color:var(--az);margin:0}
+.ik-mezzo.scelto{box-shadow:inset 0 0 0 2px var(--az)}
+.ik-mezzo-t{display:flex;flex-direction:column;gap:2px;min-width:0}
+.ik-mezzo-t b{font-weight:600;font-size:16px}
+.ik-chips{display:flex;gap:8px;flex-wrap:wrap}
+.ik-chip{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px 16px;border-radius:16px;border:0;background:var(--surf);color:var(--ink);cursor:pointer;font-family:inherit;text-align:left}
+.ik-chip b{font-size:15px;font-weight:600}
+.ik-chip span{font-size:13px;color:var(--ink2)}
+.ik-chip[aria-checked="true"]{background:var(--ink);color:var(--bg)}
+.ik-chip[aria-checked="true"] span{color:inherit;opacity:.75}
+.ik-ore{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:8px}
+.ik-ora{min-height:48px;border-radius:14px;border:0;background:var(--surf);color:var(--ink);font:800 20px 'BigS','Barlow',sans-serif;cursor:pointer}
+.ik-ora[aria-checked="true"]{background:var(--az);color:#fff}
+.ik-ora[aria-disabled="true"]{color:var(--ink3);text-decoration:line-through;cursor:not-allowed;opacity:.55}
+.ik-mezze{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.ik-mezza{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;padding:12px 16px;min-height:72px;text-align:left}
+.ik-mezza b{font:600 15px 'Barlow',sans-serif;letter-spacing:0}
+.ik-mezza .ik-num{font-size:22px}
+.ik-mezza .piccolo{font:400 13px 'Barlow',sans-serif}
+.ik-mezza[aria-disabled="true"]{text-decoration:none}
+.ik-mezza[aria-disabled="true"] .ik-num{text-decoration:line-through}
+.ik-riep{display:contents}
+.ik-riep>.ik-riep-t,.ik-riep>.ik-riep-dl,.ik-riep>.ik-tot{display:none}
+.ik-riep-t{font-size:20px!important}
+.ik-riep-dl{margin:0;display:flex;flex-direction:column}
+.ik-riep-dl div{display:flex;justify-content:space-between;gap:16px;padding:9px 0;border-top:1px solid var(--line);font-size:15px}
+.ik-riep-dl div:first-child{border-top:0}
+.ik-riep-dl dt{color:var(--ink2)}
+.ik-riep-dl dd{margin:0;font-weight:600;text-align:right;min-width:0}
+.ik-tot{display:flex;flex-direction:column;gap:6px;padding:14px 16px;border-radius:18px;background:var(--bg)}
+.ik-tot-r{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.ik-tot-r .ik-num{font-size:30px;color:var(--ok)}
+.ik-barra{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px calc(14px + env(safe-area-inset-bottom));
+  background:color-mix(in srgb,var(--surf) 88%,transparent);-webkit-backdrop-filter:saturate(180%) blur(24px);backdrop-filter:saturate(180%) blur(24px);border-radius:24px 24px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.18)}
+.ik-barra-t{display:flex;flex-direction:column;min-width:0}
+.ik-barra-t small{font-size:12px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ik-barra-t .ik-num{font-size:28px;color:var(--ok)}
+.ik-barra .btn{flex:none}
+.portale .btn[aria-disabled="true"]{opacity:.4;cursor:not-allowed}
+.ik-servizi{display:flex;flex-direction:column;gap:10px}
+.ik-servizio{display:flex;justify-content:space-between;gap:14px;align-items:center;padding:16px 18px;border-radius:20px;background:var(--surf)}
+.ik-servizio.on{box-shadow:inset 0 0 0 2px var(--az)}
+.ik-servizio-t{display:flex;flex-direction:column;gap:3px;min-width:0}
+.ik-servizio-t b{font-size:17px;font-weight:600}
+.ik-servizio-p{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:none}
+.ik-servizio-p .ik-num{font-size:24px}
+.ik-servizio-p small{font-size:12px;color:var(--ink2);white-space:nowrap}
+.ik-agg{min-height:36px;padding:0 16px;border-radius:999px;border:0;background:var(--alt);color:var(--ink);font:600 14px 'Barlow',system-ui,sans-serif;cursor:pointer}
+.ik-agg[aria-pressed="true"]{background:var(--az);color:#fff}
+.ik-fornitori{display:flex;flex-direction:column}
+@media (min-width:900px){
+  .ik-pren{padding-bottom:0}
+  .ik-pren-grid{grid-template-columns:minmax(0,1fr) 380px;gap:48px}
+  .ik-riep{display:flex;flex-direction:column;gap:14px;position:sticky;top:96px;background:var(--surf);border-radius:24px;padding:22px}
+  .ik-riep>.ik-riep-t,.ik-riep>.ik-riep-dl,.ik-riep>.ik-tot{display:flex}
+  .ik-riep>.ik-riep-dl,.ik-riep>.ik-tot{flex-direction:column}
+  .ik-barra{position:static;padding:0;background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;border-radius:0}
+  .ik-barra-t{display:none}
+  .ik-barra .btn{flex:1}
+}
+/* ricevuta e biglietto */
+.ik-pren-fine{max-width:720px;padding-bottom:0}
+.ik-ricevuta{display:flex;flex-direction:column;gap:18px}
+.ik-ok-ic{width:52px;height:52px;border-radius:16px;background:var(--ok);color:#fff;display:flex;align-items:center;justify-content:center}
+:root[data-tema="scuro"] .ik-ok-ic{color:#000}
+.ik-biglietto{background:var(--surf);border-radius:24px;padding:20px;display:flex;flex-direction:column;gap:16px}
+.ik-big-testa{display:flex;flex-direction:column;gap:2px}
+.ik-big-testa b{font-size:20px;font-weight:600}
+.ik-big-griglia{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 18px}
+.ik-big-griglia small{display:block;font-size:11px;font-weight:600;letter-spacing:.08em;color:var(--ink2)}
+.ik-big-griglia b{font-size:16px;font-weight:600}
+.ik-big-griglia .ik-num{font-size:26px}
+.ik-pista-box{display:flex;flex-direction:column;gap:2px;padding:14px 16px;border-radius:18px;background:var(--ok-bg);box-shadow:inset 0 0 0 1.5px var(--ok)}
+.ik-pista-box b{font-size:17px}
+.portale .p-nav a{white-space:nowrap;flex:none}
+.ik-ricevuta .btn.grande{height:auto;min-height:52px;padding:12px 24px;white-space:normal;text-align:center;justify-content:center}
+/* passo 3 a tutto schermo: niente testata e footer, solo i servizi e il riepilogo */
+.portale:has(.ik-pren-pieno) .p-testata,.portale:has(.ik-pren-pieno) .ik-foot{display:none}
+.portale:has(.ik-pren-pieno) .p-pagina{padding-top:20px}
+.ik-servizio-p .num-in{width:64px;height:32px;border-radius:999px;border:0;background:var(--alt);color:var(--ink);font:600 15px 'Barlow',sans-serif;text-align:center}
+
+/* ---------- pagine: servizi, app, programma piste, in preparazione ---------- */
+.ik-pagina{display:flex;flex-direction:column;gap:clamp(36px,6vw,72px);padding:clamp(20px,4vw,48px) 0 clamp(40px,6vw,80px)}
+.ik-stretta{max-width:720px;gap:24px}
+.ik-capo{display:flex;flex-direction:column;gap:14px;max-width:820px}
+.ik-lead{font-size:clamp(1.05rem,1.6vw,1.3rem);line-height:1.45;color:var(--ink2);max-width:62ch;text-wrap:pretty}
+.ik-azioni{display:flex;flex-wrap:wrap;align-items:center;gap:12px 18px;padding-top:6px}
+.ik-azioni .btn{width:auto}
+.ik-griglia-2{grid-template-columns:minmax(0,1fr)}
+@media (min-width:760px){.ik-griglia-2{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+.ik-card{display:flex;flex-direction:column;gap:10px;padding:clamp(20px,3vw,28px);border-radius:var(--r-panel);background:var(--surf);color:var(--ink)}
+.ik-card h3{font-size:20px;font-weight:600;letter-spacing:-.01em;line-height:1.2}
+.ik-card h2{font-size:clamp(1.6rem,3vw,2.2rem)}
+.ik-card p{margin:0}
+.ik-card-ico{width:44px;height:44px;border-radius:12px;background:var(--bg);display:inline-flex;align-items:center;justify-content:center;color:var(--ink)}
+.ik-card-prezzo{display:flex;align-items:baseline;gap:2px;margin-top:auto!important;padding-top:6px}
+.ik-card-prezzo .ik-num{font-size:28px}
+.ik-card-paga{color:var(--ink2)}
+.ik-servizio-c{min-height:250px}
+.ik-seg-largo{flex-wrap:wrap;max-width:100%}
+.ik-fascia{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px 24px;padding:clamp(20px,3vw,32px);border-radius:var(--r-panel);background:var(--surf)}
+.ik-fascia>div{display:flex;flex-direction:column;gap:4px;max-width:60ch}
+.ik-fascia b{font-size:20px;font-weight:600;letter-spacing:-.01em}
+.ik-fascia .btn{width:auto}
+.ik-faq-lista{display:flex;flex-direction:column;border-top:1px solid var(--line2)}
+.ik-faq details{border-bottom:1px solid var(--line2)}
+.ik-faq summary{list-style:none;display:flex;justify-content:space-between;align-items:center;gap:16px;min-height:60px;padding:14px 0;font-size:18px;font-weight:600;cursor:pointer}
+.ik-faq summary::-webkit-details-marker{display:none}
+.ik-faq summary svg{flex:none;transform:rotate(90deg);transition:transform .2s;color:var(--ink3)}
+.ik-faq details[open] summary svg{transform:rotate(-90deg)}
+.ik-faq details p{margin:0;padding:0 0 18px;color:var(--ink2);max-width:66ch}
+@media (prefers-reduced-motion:reduce){.ik-faq summary svg{transition:none}}
+.ik-spunte{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.ik-spunte li{display:flex;gap:10px;align-items:flex-start;line-height:1.4}
+.ik-spunte svg{flex:none;margin-top:1px;color:var(--ok)}
+.ik-piano{position:relative;gap:12px}
+.ik-piano-evid{box-shadow:inset 0 0 0 2px var(--az)}
+.ik-piano-prezzo{display:flex;align-items:baseline;gap:2px}
+.ik-piano-prezzo .ik-num{font-size:48px}
+.ik-piano .ik-link{margin-top:auto;padding-top:8px}
+.ik-indice{font-size:30px;color:var(--rosso)}
+.ik-passi-n{list-style:none;margin:0;padding:0}
+.ik-app{gap:12px}
+.ik-gruppo{border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.ik-modulo{display:flex;flex-direction:column;gap:14px}
+.ik-modulo textarea{border:0;background:none;color:var(--ink);font:400 17px 'Barlow',system-ui,sans-serif;resize:vertical;outline:none;padding:0;width:100%}
+.ik-modulo .btn{align-self:flex-start;width:auto}
+.ik-griglia-2c{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+@media (min-width:640px){.ik-griglia-2c{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.ik-spunta{display:flex;gap:12px;align-items:flex-start;min-height:44px;cursor:pointer}
+.ik-spunta input{width:22px;height:22px;flex:none;margin:1px 0 0;accent-color:var(--az)}
+.ik-ok{width:56px;height:56px;border-radius:50%;background:var(--ok-bg);color:var(--ok);display:inline-flex;align-items:center;justify-content:center}
+.ik-nota-demo{color:var(--ink3)}
+
+/* ---------- gare ---------- */
+.ik-gare{display:flex;flex-direction:column;border-top:1px solid var(--line2)}
+.ik-gara{display:grid;grid-template-columns:64px minmax(0,1fr) auto;align-items:center;gap:16px;padding:18px 4px;border-bottom:1px solid var(--line2);color:var(--ink);text-decoration:none}
+.ik-gara:hover .ik-gara-tit{text-decoration:underline;text-underline-offset:3px}
+.ik-gara-data{display:flex;flex-direction:column;align-items:center;justify-content:center;width:64px;height:68px;border-radius:16px;background:var(--surf)}
+.ik-gara-data .ik-num{font-size:30px}
+.ik-gara-data small{font-size:12px;font-weight:600;letter-spacing:.08em;color:var(--stop)}
+.ik-gara-corpo{display:flex;flex-direction:column;gap:3px;min-width:0}
+.ik-gara-tipo{font-size:13px;font-weight:600;color:var(--ink2)}
+.ik-gara-tit{font-size:20px;font-weight:600;letter-spacing:-.01em;line-height:1.2}
+.ik-gara-sot{font-size:14px;color:var(--ink2)}
+.ik-gara-meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding-top:4px;font-size:13px;color:var(--ink2)}
+.ik-gara-dx{display:flex;align-items:center;gap:10px;color:var(--ink3)}
+.ik-gara-quota{display:flex;flex-direction:column;align-items:flex-end;color:var(--ink)}
+.ik-gara-quota .ik-num{font-size:24px}
+.ik-gara-quota small{font-size:12px;color:var(--ink2)}
+@media (max-width:599px){
+  .ik-gara{grid-template-columns:56px minmax(0,1fr);align-items:start}
+  .ik-gara-data{width:56px;height:60px}
+  .ik-gara-dx{grid-column:2;justify-content:space-between}
+  .ik-gara-quota{flex-direction:row;align-items:baseline;gap:6px}
+}
+.ik-stato{display:inline-flex;align-items:center;height:24px;padding:0 10px;border-radius:999px;font-size:12px;font-weight:600}
+.ik-stato-aperta{background:var(--ok-bg);color:var(--ok)}
+.ik-stato-arrivo{background:var(--dec-bg);color:var(--dec)}
+.ik-stato-chiusa{background:var(--alt);color:var(--ink2)}
+.ik-gara-pag{gap:28px;padding-bottom:120px}
+.ik-gara-eroe{position:relative;display:flex;align-items:flex-end;min-height:min(62vh,520px);border-radius:28px;overflow:hidden;background:#111;color:#F5F5F7}
+.ik-gara-eroe img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.ik-gara-eroe-t{position:relative;display:flex;flex-direction:column;gap:10px;padding:clamp(22px,4vw,48px);max-width:760px}
+.ik-gara-eroe-t h1{color:#F5F5F7}
+.ik-gara-eroe-t p{margin:0;color:#D1D1D6;font-size:17px}
+.ik-gara-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:40px}
+.ik-gara-col{display:flex;flex-direction:column;gap:40px;min-width:0}
+.ik-fatti{margin:0;display:grid;grid-template-columns:minmax(0,1fr);border-top:1px solid var(--line2)}
+.ik-fatti div{display:grid;grid-template-columns:150px minmax(0,1fr);gap:16px;padding:14px 0;border-bottom:1px solid var(--line2)}
+.ik-fatti dt{color:var(--ink2);font-size:15px}
+.ik-fatti dd{margin:0;font-weight:600}
+.ik-prog-lista{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.ik-prog-lista li{display:grid;grid-template-columns:minmax(110px,180px) minmax(0,1fr);gap:16px;align-items:baseline;padding:14px 0;border-bottom:1px solid var(--line)}
+.ik-prog-lista .ik-num{font-size:22px}
+.ik-regole{margin:0;padding-left:1.1em;display:flex;flex-direction:column;gap:10px;color:var(--ink2)}
+.ik-regole li::marker{color:var(--rosso)}
+.ik-gara-iscr{outline:none;scroll-margin-top:96px}
+.ik-iscr{gap:14px}
+.ik-iscr .ik-campo,.ik-iscr .ik-chip,.ik-iscr .ik-biglietto{background:var(--bg)}
+.ik-iscr .ik-chip{flex-direction:row;font-weight:600;min-height:44px;align-items:center}
+.ik-iscr .ik-chip[aria-checked="true"]{background:var(--az);color:#fff}
+.ik-iscr .btn{width:100%}
+.ik-biglietto>div{display:flex;flex-direction:column;gap:2px}
+.ik-biglietto small{font-size:11px;font-weight:600;letter-spacing:.1em;color:var(--ink2)}
+.ik-biglietto b{font-size:18px}
+.ik-stepper-riga{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 2px}
+.ik-stepper-riga>span{display:flex;flex-direction:column}
+.ik-stepper-riga small{font-size:13px;color:var(--ink2)}
+.ik-stepper button{min-width:32px}
+.ik-stepper .ik-num{font-size:24px;min-width:20px;text-align:center}
+.ik-avviso-info{margin:0;padding:12px 14px;border-radius:14px;background:var(--dec-bg);color:var(--ink);font-size:15px}
+.ik-gara-barra small{font-size:12px;color:var(--ink2)}
+.ik-gara-barra>span{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
+.ik-gara-barra .ik-num{font-size:26px;color:var(--ok)}
+@media (min-width:900px){
+  .ik-gara-pag{padding-bottom:80px}
+  .ik-gara-grid{grid-template-columns:minmax(0,1fr) 380px;gap:56px;align-items:start}
+  .ik-gara-iscr{position:sticky;top:96px}
+  .ik-gara-barra{display:none}
+}
+
+/* ---------- KeiPaddock Manager · Gare ---------- */
+body.ikm .filtro[role="radio"][aria-checked="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+body.ikm fieldset.campo{border:0;margin:0;padding:0;min-width:0}
+body.ikm fieldset.campo legend{padding:0 0 6px;font-size:12px;font-weight:600;color:var(--ink2)}
+body.ikm .avviso-info{margin:0;padding:12px 14px;border-radius:12px;background:var(--warn-bg);color:var(--ink);font-weight:600;font-size:14px}
+body.ikm .kpi-ik-griglia{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+body.ikm .kpi-ik{display:flex;flex-direction:column;gap:6px;padding:18px;border-radius:var(--r-panel);background:var(--surf)}
+body.ikm .kpi-ik-e{font-size:13px;font-weight:600;color:var(--ink2)}
+body.ikm .kpi-ik-v{font-size:34px;line-height:1.05}
+body.ikm .filtri{display:flex;gap:6px;flex-wrap:wrap}
+
+
+/* ---------- testi legali ---------- */
+.ik-legale-testo{display:flex;flex-direction:column;gap:14px;font-size:17px;line-height:1.6}
+.ik-legale-testo h2{font-size:22px!important;margin-top:18px}
+.ik-legale-testo p,.ik-legale-testo li{color:var(--ink);max-width:68ch}
+.ik-legale-testo ul,.ik-legale-testo ol{margin:0;padding-left:1.3em;display:flex;flex-direction:column;gap:8px}
+.ik-legale .ik-avviso-info{background:var(--warn-bg)}
+.ik-camp{text-decoration:none;color:var(--ink)}
+.ik-camp .ik-link{margin-top:auto}
+.portale td.ik-scartata{text-decoration:line-through;color:var(--ink3)}
+.portale table.dati th.num{text-align:right}
+.portale [data-classifica-campionato] th:first-child,.portale [data-classifica-campionato] td:first-child{width:3ch}
+.portale [data-classifica-campionato] td:nth-child(2){font-weight:600}
+.portale div.ik-gara{cursor:default}
+
+/* ---------- KeiPaddock Manager · stile Apple e meno tocchi (8/12/2026, richiesta di Salvo) ---------- */
+body.ikm .testata .cerca{visibility:hidden}               /* ricerca globale non ancora pronta: niente segnaposto */
+body.ikm .lato .voce{height:44px;font-size:15px;color:var(--ink)}
+body.ikm .lato .voce[aria-current="page"]{background:#E3EEFB;color:#0056B3;font-weight:600}
+body.ikm .lato .voce[aria-current="page"] svg{color:#0056B3}
+:root[data-tema="scuro"] body.ikm .lato .voce[aria-current="page"]{background:rgba(10,132,255,.18);color:#64B0FF}
+:root[data-tema="scuro"] body.ikm .lato .voce[aria-current="page"] svg{color:#64B0FF}
+body.ikm .lato .voce:hover{background:var(--surf)}
+body.ikm .gruppo-et{font-size:13px;color:var(--ink3);padding:16px 12px 6px}
+/* tablet orizzontale (iPad al banco): menu con le scritte, come la barra laterale di iPadOS */
+@media (min-width:900px) and (max-width:1199px){
+  body.ikm .lato{width:216px;padding:20px 12px 16px}
+  body.ikm .lato .marchio{justify-content:flex-start}
+  body.ikm .lato .marchio .logo{display:block} body.ikm .lato .marchio .sim{display:none}
+  body.ikm .voce{justify-content:flex-start;padding:0 12px}
+  body.ikm .voce .et{display:inline} body.ikm .gruppo-et{display:block} body.ikm .chi .t{display:block}
+  body.ikm .voce .conta{position:static}
+  body.ikm .chi{justify-content:flex-start;flex-direction:row}
+}
+@media (max-width:899px){ body.ikm .ikm-sotto{display:none} }
+/* Turni: due colonne, riepilogo e pulsante sempre in vista */
+.ikm-due{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;align-items:start}
+.ikm-scelte{display:flex;flex-direction:column;gap:16px;min-width:0}
+.ikm-riepilogo{background:var(--bg);border-radius:20px;padding:22px;display:flex;flex-direction:column;gap:10px;box-shadow:var(--ik-ombra)}
+.ikm-riep-tit{font-size:19px;font-weight:600}
+@media (min-width:900px){ .ikm-due{grid-template-columns:minmax(0,1fr) 320px} .ikm-riepilogo{position:sticky;top:16px} }
+@media (max-width:899px){ .ikm-riepilogo{position:sticky;bottom:72px;z-index:2;box-shadow:0 8px 30px rgba(0,0,0,.18)} }
+.ikm-tessere{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.ikm-tessera{display:flex;align-items:center;gap:14px;min-height:72px;padding:14px 20px;border-radius:18px;background:var(--bg);color:var(--ink);text-decoration:none;box-shadow:var(--ik-ombra)}
+.ikm-tessera > span{display:flex;flex-direction:column;gap:2px}
+.ikm-tessera b{font-size:17px;font-weight:600}
+.ikm-tessera > span > span{font-size:14px;color:var(--ink3)}
+.ikm-tessera svg{color:var(--az);flex:none}
+.ikm-tessera:hover{background:var(--surf)}
+.ikm-tessera:focus-visible{outline:2px solid var(--az);outline-offset:2px}

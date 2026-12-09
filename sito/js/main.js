@@ -1,0 +1,323 @@
+// KeiPaddock Manager · guscio, navigazione e instradamento.
+// Due aree nello stesso gestionale, con moduli e permessi distinti (RENTAL-01: «un'unica area gestionale»):
+//   #/admin/<sezione>[/<id>]   KeiPaddock Admin, otto sezioni (macrofase 7)
+//   #/p/<partner>/<voce>       gestionale del partner, cinque voci + Nuova e Sicurezza (macrofase 6)
+
+import { h, icona, ICONE, accessoNegato } from './core/ui.js';
+import { RUOLI_INTERNI, RUOLI_PARTNER, vedeSezioneAdmin, ruoloInternoValido, vedeVoceGestionale } from './core/permessi.js';
+import { CONFIG } from './config.js';
+// «reale» cambia solo la fonte dei dati e l'accesso.
+const REALE = CONFIG.modo === 'reale';
+// T7: Admin e gestionale si caricano solo quando servono
+let MODULI_ADMIN = null, MODULI_GESTIONALE = null, accesso = null, RA = null;
+const inArrivo = {};
+const caricaArea = (area) => inArrivo[area] || (inArrivo[area] =
+  area === 'admin' ? import('./moduli/registro-admin.js').then(r => { MODULI_ADMIN = r.MODULI_ADMIN; RA = r; })
+  : area === 'gestionale' ? import('./moduli/registro-gestionale.js').then(r => { MODULI_GESTIONALE = r.MODULI_GESTIONALE; })
+  : import('./moduli/accesso.js').then(a => { accesso = a.default; }));
+// fuori dalla pagina pubblica l'area giusta si scarica insieme ai dati, non dopo
+const areaDi = (hash) => /^#\/?admin/.test(hash) ? 'admin' : /^#\/?p\//.test(hash) ? 'gestionale' : /^#\/?portale/.test(hash) ? null : 'accesso';
+if (areaDi(location.hash)) { caricaArea(areaDi(location.hash)); if (!REALE) caricaArea('accesso'); }
+// T7: dati dimostrativi solo nella demo
+const F = REALE ? await import('./core/fonte-reale.js') : await import('./core/fonte.js');
+const RM = REALE ? await import('./core/remoto.js') : null;
+if (REALE) document.body.classList.add('reale');
+import { t, lingua, cambiaLingua, LINGUE } from './core/lingua.js';
+import portaleHome, { impostaTipo, impostaPiloti } from './moduli/portale/home.js';
+import portaleCircuito from './moduli/portale/circuito.js';
+import { cssPlus } from './moduli/portale/comune.js';
+// T7: la prenotazione si scarica solo quando serve
+let portalePrenota = null, portalePagine = null, portaleGare = null;
+const PAGINE = ['servizi', 'app', 'piste', 'gruppi', 'scout', 'keipro', 'contatti', 'privacy', 'termini', 'cookie'];
+import portalePrenotazione from './moduli/portale/prenotazione.js';
+import { regala, verificaBuono, areaPersonale } from './moduli/portale/altre.js';
+import portaleMie from './moduli/portale/mie.js';
+
+// Demo privata: banda fissa su ogni schermata (direttiva Direzione 29/11/2026)
+// Punti di vista della demo, senza ricaricare.
+const VISTE = [['cliente', 'Cliente', 'Cliente', null, '#/portale'], ['gestore', 'Gestore · Triscina', 'Triscina', 'tittri', '#/p/p13/oggi'], ['pergusa', 'Gestore · Pergusa', 'Pergusa', 'titper', '#/p/p14/corse'], ['direzione', 'Direzione KeiPRO', 'KeiPRO', 'dir', '#/admin/ecosistema']];
+const srcQr = (q) => { let t = String(q || '').trim(); if (/;base64,/.test(t)) return t; if (t.startsWith('data:')) t = t.slice(t.indexOf(',') + 1);
+  try { if (/%3C/i.test(t)) t = decodeURIComponent(t); } catch { /* in chiaro */ } return 'data:image/svg+xml,' + encodeURIComponent(t); };   // QR TOTP di Supabase: SVG grezzo o data URI
+function vistaAttiva() { if ((location.hash || '').startsWith('#/portale')) return 'cliente'; const p = sessione && sessione.id; return p === 'tittri' ? 'gestore' : p === 'titper' ? 'pergusa' : p === 'dir' ? 'direzione' : ''; }
+function passaA(id, prof, dest) { if (prof && !(sessione && sessione.id === prof)) { ss.set('kpm-profilo', prof); ss.set('kpm-delega', null); sessione = caricaSessione(); } location.hash = dest; disegna(); }
+function banda() {
+  if (REALE) return null;
+  const att = vistaAttiva();
+  return h('div', { class: 'banda-demo', role: 'note' },
+    h('span', { class: 'bd-testo' }, 'Demo · dati dimostrativi', h('span', null, ' · nessuna transazione, nessun messaggio reale')),
+    h('nav', { class: 'bd-viste', 'aria-label': 'Punto di vista della demo' }, VISTE.map(([id, nome, breve, prof, dest]) =>
+      h('button', { type: 'button', 'data-vista': id, 'aria-label': nome, 'aria-pressed': att === id ? 'true' : 'false', onClick: () => passaA(id, prof, dest) }, h('span', { class: 'bd-lungo' }, nome), h('span', { class: 'bd-breve', 'aria-hidden': 'true' }, breve)))));
+}
+function portale(parti) {
+  const c = { F, ridisegna: disegna };
+  let v;
+  if (parti[1] === 'c' && parti[3] === 'prenota') {
+    if (!portalePrenota) { Promise.all([import('./moduli/portale/prenota.js'), cssPlus()]).then(([m]) => { portalePrenota = m.default; disegna(); }); return; }
+    v = portalePrenota(c, parti[2]);
+  }
+  else if (PAGINE.includes(parti[1])) {
+    if (!portalePagine) { Promise.all([import('./moduli/portale/pagine.js'), cssPlus()]).then(([m]) => { portalePagine = m; disegna(); }); return; }
+    const P = portalePagine;
+    v = parti[1] === 'servizi' ? P.servizi(c) : parti[1] === 'app' ? P.app(c, parti[2]) : parti[1] === 'piste' ? P.piste(c, parti[2]) : parti[1] === 'gruppi' ? P.gruppi(c, impostaPiloti) : parti[1] === 'keipro' ? P.keipro(c) : ['termini', 'privacy', 'cookie'].includes(parti[1]) ? P.legale(c, parti[1]) : P.inPreparazione(c, parti[1]);
+  }
+  else if (parti[1] === 'gare') {
+    if (!portaleGare) { Promise.all([import('./moduli/portale/gare.js'), F.preparaGare ? F.preparaGare() : null, cssPlus()]).then(([m]) => { portaleGare = m; disegna(); }); return; }
+    v = parti[2] === 'campionato' ? portaleGare.campionatoPagina(c, parti[3]) : parti[2] ? portaleGare.dettaglio(c, parti[2]) : portaleGare.elenco(c);
+  }
+  else if (parti[1] === 'kart-proprio') { impostaTipo('kart-proprio'); v = portaleHome(c); }
+  else if (parti[1] === 'c') v = portaleCircuito(c, parti[2]);
+  else if (parti[1] === 'p') v = portalePrenotazione(c, parti[2]);
+  else if (parti[1] === 'regala') v = regala(c);
+  else if (parti[1] === 'buono') v = verificaBuono(c);
+  else if (parti[1] === 'account') v = areaPersonale(c);
+  else if (parti[1] === 'mie') v = portaleMie(c);
+  else v = portaleHome(c);
+  document.title = 'KeiPaddock · demo del portale';
+  app.append(...[banda(), v].filter(Boolean));
+}
+
+const app = document.getElementById('app');
+const ss = { get(k) { try { return sessionStorage.getItem(k); } catch { return null; } }, set(k, v) { try { v === null ? sessionStorage.removeItem(k) : sessionStorage.setItem(k, v); } catch { /* storage non disponibile */ } } };
+
+let sessione = null;
+let sessioneReale = null, erroreServer = null, passoAccesso = { fase: 'credenziali', errore: '' };
+let altroAperto = false;
+
+function caricaSessione() {
+  if (REALE) return sessioneReale;
+  const id = ss.get('kpm-profilo');
+  if (!id) return null;
+  const pr = F.profili().find(x => x.id === id);
+  if (!pr) return null;
+  return { id: pr.id, nome: pr.nome, interno: pr.interno, membri: pr.membri, oggi: F.oggi(), delegaAttiva: JSON.parse(ss.get('kpm-delega') || 'null') };
+}
+export function entra(idProfilo) { ss.set('kpm-profilo', idProfilo); ss.set('kpm-delega', null); sessione = caricaSessione(); location.hash = '#/'; disegna(); }
+function esci() { if (REALE) { RM.esci(); sessioneReale = null; }
+  ss.set('kpm-profilo', null); ss.set('kpm-delega', null); sessione = null; location.hash = '#/'; disegna(); }
+function avviaDelega(delega) { ss.set('kpm-delega', JSON.stringify({ id: delega.id, partnerId: delega.partnerId, nome: delega.nome, scadenza: delega.scadenza })); sessione = caricaSessione(); location.hash = '#/p/' + delega.partnerId + '/oggi'; }
+function terminaDelega() {
+  if (REALE) { location.hash = '#/admin/partner'; return; }   // nella modalità reale la delega la verifica il server a ogni azione
+  const pid = sessione.delegaAttiva && sessione.delegaAttiva.partnerId; ss.set('kpm-delega', null); sessione = caricaSessione(); location.hash = '#/admin/partner/' + (pid || ''); }
+
+function tema() {
+  const salvato = ss.get('kpm-tema');
+  const t = salvato || (matchMedia('(prefers-color-scheme: dark)').matches ? 'scuro' : 'chiaro');
+  document.documentElement.dataset.tema = t;
+  return t;
+}
+function cambiaTema() { ss.set('kpm-tema', tema() === 'scuro' ? 'chiaro' : 'scuro'); tema(); disegna(); }
+
+function percorso() {
+  const parti = (location.hash.replace(/^#\/?/, '').split('?')[0] || '').split('/').filter(Boolean).map(decodeURIComponent);
+  return parti;
+}
+function rottaPredefinita() {
+  if (ruoloInternoValido(sessione.interno)) return REALE ? '#/admin/' + (CONFIG.soloAdmin ? 'klp-oggi' : vedeSezioneAdmin(sessione, 'partner') ? 'partner' : 'catalogo') : (conP0() ? '#/admin/home' : '#/admin/ecosistema');   // P0: si apre Decisioni
+  if (sessione.membri.length) return '#/p/' + sessione.membri[0].partnerId + '/oggi';
+  return '#/negato';
+}
+
+function favicon(href) { const l = document.querySelector('link[rel="icon"]'); if (l && l.getAttribute('href') !== href) l.setAttribute('href', href); }
+const MARCHIO_IKERBS = CONFIG.marchio && CONFIG.marchio.gestionale === 'KeiPaddock Manager';
+const logo = (tipo) => { const scuro = document.documentElement.dataset.tema === 'scuro';
+  return 'assets/logo/' + (tipo === 'sim' ? 'simbolo' : 'logo') + '-C-' + (scuro ? 'scuro' : 'chiaro') + '.svg'; };
+const logoIkerbs = () => logo('logo');
+
+function voceNav(m, attiva, href, conta) {
+  return h('a', { class: 'voce', href, 'aria-current': attiva ? 'page' : null, 'aria-label': t(m.titolo), title: m.desc || null },
+    icona(m.icona), h('span', { class: 'et' }, t(m.titolo)),
+    conta && conta.n ? h('span', { class: 'conta ' + (conta.lvl >= 3 ? 'stop' : conta.lvl === 2 ? 'warn' : '') }, String(conta.n)) : null);
+}
+
+function contatori() {
+  if (!vedeSezioneAdmin(sessione, 'home') || REALE) return {};   // i conteggi della Home sono ancora dimostrativi
+  const lv = { dec: 1, warn: 2, sec: 3, stop: 4 };
+  const out = {};
+  for (const v of F.vociHome(sessione, conP0())) {
+    if (v.sez === 'home') continue;
+    const c = out[v.sez] || (out[v.sez] = { n: 0, lvl: 0 }); c.n++; c.lvl = Math.max(c.lvl, lv[v.st] || 0);
+  }
+  return out;
+}
+const conP0 = () => !REALE && new URLSearchParams(location.search).get('scenario') === 'p0';   // scenario solo dimostrativo
+
+function disegna() {
+  tema(); lingua();
+  app.replaceChildren();
+  const parti = percorso();
+  if (CONFIG.soloAdmin && parti.length && parti[0] !== 'admin') { location.replace('#/admin/klp-oggi'); return; }   // keipaddock.com: solo l'interno
+  // portale: scorre con la pagina; gestionale: a pannelli
+  document.body.classList.toggle('p-doc', parti[0] === 'portale');
+  // identità KeiPaddock nel portale e nel Manager; l'Admin resta KeiPaddock
+  document.body.classList.toggle('ikm', parti[0] === 'p');
+  if (parti[0] === 'p' || (parti[0] === 'portale' && parti[1] === 'mie')) cssPlus();
+  favicon('assets/favicon.svg');
+  if (parti[0] === 'portale') { portale(parti); return; }
+  const serve = parti[0] === 'admin' ? (MODULI_ADMIN ? null : 'admin') : parti[0] === 'p' ? (MODULI_GESTIONALE ? null : 'gestionale') : null;
+  const serveAccesso = !REALE && !accesso;
+  if (serve || serveAccesso) {
+    Promise.all([serve && caricaArea(serve), serveAccesso && caricaArea('accesso')]).then(disegna, e => { app.replaceChildren(accessoNegato('Gestionale non caricato', 'Controlla la connessione e ricarica la pagina. (' + e.message + ')', false)); });
+    return;
+  }
+  sessione = sessione || caricaSessione();
+  if (!sessione) { app.append(...[banda(), REALE ? accessoReale() : accesso.render({ profili: F.profili(), entra, logo })].filter(Boolean)); document.title = 'Accesso · KeiPaddock Manager'; return; }
+  if (!parti.length) { location.replace(rottaPredefinita()); return; }
+
+  let area, voci, attiva, contenuto, titoloPag, ctxPartner = null, pid = null, gCorrente = null;
+  if (parti[0] === 'admin') {
+    area = 'admin';
+    const sez = parti[1] || (CONFIG.soloAdmin ? 'klp-oggi' : REALE ? 'home' : 'ecosistema');
+    const mod = MODULI_ADMIN.find(m => m.id === sez);
+    const cont = contatori();
+    const vede = (id) => vedeSezioneAdmin(sessione, id) && (!REALE || SEZIONI_ADMIN_REALI.includes(id));
+    voci = RA.vociAree(vede, cont); attiva = (RA.areaDi(sez) || {}).id;
+    if (!ruoloInternoValido(sessione.interno)) contenuto = accessoNegato('Ruolo non riconosciuto', 'Il ruolo «' + String(sessione.interno).slice(0, 24) + '» non è tra quelli previsti dalla matrice D4. Nel dubbio l’accesso è negato: nessuna sezione nel menu, nessun dato e nessuna azione.', false);
+    else if (REALE && !SEZIONI_ADMIN_REALI.includes(sez)) contenuto = accessoNegato('Sezione non ancora collegata al database', 'Qui si usano solo le sezioni collegate ai dati veri. Le altre restano nell’anteprima con i dati dimostrativi.', false);
+    else if (!mod || !vedeSezioneAdmin(sessione, sez)) contenuto = accessoNegato('Sezione non disponibile per il tuo ruolo', 'Questa sezione non fa parte del perimetro del ruolo ' + RUOLI_INTERNI[sessione.interno].nome + '. Anche gli accessi diretti all’indirizzo sono negati.');
+    else { contenuto = h('div', null, RA.schedeArea(sez, vede), mod.render({ sessione, F, id: parti[2], vai: (h_) => { location.hash = h_; }, ridisegna: disegna, avviaDelega, conP0: conP0() })); titoloPag = mod.titolo; }
+  } else if (parti[0] === 'p') {
+    area = 'partner';
+    pid = parti[1]; const voce = parti[2] || 'oggi';
+    const g = F.gestionale(sessione, pid);
+    ctxPartner = g && g.ctx;
+    gCorrente = g;
+    voci = ctxPartner ? MODULI_GESTIONALE.filter(m => vedeVoceGestionale(ctxPartner, m.id) && !(g.dati && g.dati.soloRental && !['oggi', 'schermo'].includes(m.id)) && !(REALE && m.id === 'esiti' && !F.ikbEsiti)).map(m => ({ m, href: '#/p/' + pid + '/' + m.id })) : [];
+    attiva = voce;
+    const mod = MODULI_GESTIONALE.find(m => m.id === voce);
+    if (!ctxPartner) contenuto = accessoNegato('Circuito fuori dal tuo perimetro', 'Puoi vedere solo i circuiti di cui fai parte, oppure quelli per cui KeiPRO ha una delega valida e attiva. I dati degli altri partner restano isolati.', true);
+    else if (!mod || !vedeVoceGestionale(ctxPartner, voce)) contenuto = accessoNegato('Voce non disponibile', 'Questa voce non rientra nelle tue autorizzazioni per questo circuito.', true);
+    else { contenuto = mod.render({ sessione, F, ctx: ctxPartner, pid, dati: g.dati, id: parti[3], vai: (x) => { location.hash = x; }, ridisegna: disegna }); titoloPag = mod.titolo; }
+  } else {
+    area = 'nessuna'; voci = [];
+    contenuto = accessoNegato('Nessun accesso', 'Il profilo non ha ruoli riconosciuti in KeiPaddock. Nel dubbio l’accesso è negato.', false);
+  }
+  document.title = (titoloPag ? titoloPag + ' · ' : '') + (area === 'partner' ? 'KeiPaddock Manager' : 'KeiPaddock');
+
+  // ---------- barra laterale
+  const chiN = ruoloInternoValido(sessione.interno) ? RUOLI_INTERNI[sessione.interno] : sessione.membri[0] ? { nome: RUOLI_PARTNER[sessione.membri[0].ruolo].nome, sotto: F.nomePartner(sessione.membri[0].partnerId), ini: sessione.membri[0].ruolo === 'titolare' ? 'T' : 'O' } : { nome: 'Ruolo non riconosciuto', sotto: 'nessun accesso', ini: '?' };
+  const lato = h('nav', { class: 'lato', 'aria-label': area === 'admin' ? 'Sezioni dell’Admin' : 'Sezioni del gestionale' },
+    area === 'partner'
+      ? h('div', { class: 'marchio' }, h('img', { class: 'logo', src: logoIkerbs(), alt: 'KeiPaddock', width: 153, height: 22 }), h('img', { class: 'sim', src: logo('sim'), alt: 'KeiPaddock' }), h('span', { class: 'ikm-sotto' }, 'Manager'))
+      : h('div', { class: 'marchio' }, h('img', { class: 'logo', src: logo('logo'), alt: 'KeiPaddock' }), h('img', { class: 'sim', src: logo('sim'), alt: 'KeiPaddock' })),
+    area === 'partner' && ctxPartner ? h('div', { class: 'gruppo-et' }, F.nomePartner(pid)) : null,
+    voci.filter(v => !v.m.nascosta).map((v, i, l) => [v.m.gruppo && (i === 0 || l[i - 1].m.gruppo !== v.m.gruppo) ? h('div', { class: 'gruppo-et' }, t(v.m.gruppo)) : null, voceNav(v.m, v.m.id === attiva || (v.m.id === 'prenotazioni' && attiva === 'nuova'), v.href, v.conta)]),
+    altriGestionali(area, pid),
+    h('div', { class: 'chi' }, h('span', { class: 'ini', 'aria-hidden': 'true' }, chiN.ini),
+      h('span', { class: 't' }, h('b', { stile: 'font-weight:600' }, chiN.nome), h('br'), h('span', null, chiN.sotto || '')),
+      h('button', { class: 'btn-testo lingua', onClick: () => { const att = LINGUE.filter(l => l.attiva); const i = att.findIndex(l => l.id === lingua()); cambiaLingua(att[(i + 1) % att.length].id); disegna(); }, 'aria-label': lingua().toUpperCase() + ' · lingua dell’interfaccia: ' + (LINGUE.find(l => l.id === lingua()) || {}).nome + '. Cambia lingua', title: t('Lingua') }, lingua().toUpperCase()),
+      h('button', { class: 'btn-testo', onClick: cambiaTema, 'aria-label': 'Cambia tema chiaro o scuro', title: t('Tema') }, icona(ICONE.tema, 18)),
+      h('button', { class: 'btn-testo', onClick: esci, 'aria-label': 'Esci', title: 'Esci' }, icona(ICONE.esci, 18))));
+
+  // ---------- testata
+  const testata = h('header', { class: 'testata' },
+    area === 'partner' ? h('img', { class: 'sim', src: logo('sim'), alt: 'KeiPaddock Manager' }) : h('img', { class: 'sim', src: logo('sim'), alt: 'KeiPaddock' }),
+    h('b', { class: 'tit-tel' }, titoloPag || (area === 'partner' ? 'KeiPaddock Manager' : 'KeiPaddock')),
+    h('label', { class: 'cerca' }, icona(ICONE.cerca, 16, { spessore: '2' }),
+      h('input', { readonly: true, 'aria-disabled': 'true', 'aria-label': t('Ricerca globale · da implementare'), placeholder: t('Ricerca globale · da implementare'), title: 'La ricerca globale cercherà solo nel perimetro del ruolo (D4)' })),
+    h('button', { class: 'btn-testo lingua-tel', onClick: () => { const att = LINGUE.filter(l => l.attiva); const i = att.findIndex(l => l.id === lingua()); cambiaLingua(att[(i + 1) % att.length].id); disegna(); }, 'aria-label': lingua().toUpperCase() + ' · cambia lingua' }, lingua().toUpperCase()),
+    h('span', { class: 'chip-demo', 'data-modo': REALE ? 'reale' : 'demo' }, REALE ? 'Dati reali' : t('Dati dimostrativi')));
+
+  const fasce = [];
+  if (erroreServer) fasce.push(h('div', { class: 'fascia-p0', role: 'alert' }, h('b', { stile: 'font-weight:600' }, 'Il server non ha accettato l’operazione'), h('span', null, erroreServer),
+    h('button', { class: 'btn', onClick: () => { erroreServer = null; disegna(); } }, 'Ho capito')));
+  if (ctxPartner && ctxPartner.tipo === 'delega') {
+    const d = ctxPartner.delega;
+    fasce.push(h('div', { class: 'fascia-delega', role: 'status' },
+      h('span', null, h('b', { stile: 'font-weight:600' }, 'Stai agendo per conto di ' + F.nomePartner(pid)), ' · delega «' + d.nome + '» · ' + (d.scadenza ? 'scade il ' + d.scadenza.split('-').reverse().join('/') : 'fino al termine dell’attivazione') + ' · il partner vede ogni azione'),
+      h('button', { onClick: terminaDelega }, 'Termina')));
+  }
+  if (area === 'admin' && conP0() && parti[1] && parti[1] !== 'home' && ruoloInternoValido(sessione.interno)) {
+    fasce.push(h('div', { class: 'fascia-p0', role: 'alert' }, icona('M8 3h8l5 5v8l-5 5H8l-5-5V8zM12 8v5M12 16h.01', 18, { spessore: '2' }),
+      h('b', { stile: 'font-weight:600' }, 'Incidente P0 in corso'), h('span', null, 'Circuito Demo 08 · prenotazioni online non raggiungibili da 25 minuti'),
+      h('a', { class: 'btn pieno', href: '#/admin/operativita' }, 'Apri l’incidente')));
+  }
+
+  if (gCorrente && gCorrente.dati && gCorrente.dati.sedi.length > 1) {
+    const sd = gCorrente.dati;
+    fasce.push(h('div', { class: 'fascia-sede', role: 'region', 'aria-label': 'Sede operativa' },
+      h('label', { for: 'sel-sede' }, t('Sede')),
+      h('select', { id: 'sel-sede', onChange: e => { F.scegliSede(pid, e.target.value); disegna(); } }, sd.sedi.map(s => h('option', { value: s.id, selected: sd.sede && s.id === sd.sede.id ? true : null }, s.nome))),
+      h('span', { class: 'piccolo' }, 'Configurazione, catalogo, calendario e prenotazioni di ogni sede sono indipendenti.')));
+  }
+  const pagina = h('main', { class: 'pagina', id: 'contenuto', tabindex: '-1' }, contenuto);
+  const corpo = h('div', { class: 'corpo' }, testata, fasce, pagina, barraBasso(area, voci, attiva));
+  app.append(...[banda(), h('a', { class: 'vh', href: '#contenuto' }, 'Vai al contenuto'), h('div', { class: 'guscio' }, lato, corpo)].filter(Boolean));
+  if (altroAperto) app.append(foglioAltro(area, voci));
+}
+
+function altriGestionali(area, pid) {
+  // Un utente può essere membro di più partner: passaggio rapido, solo tra i propri
+  const miei = (sessione.membri || []).filter(m => m.partnerId !== pid);
+  if (!miei.length || area !== 'partner') return null;
+  return [h('div', { class: 'gruppo-et' }, 'Altri circuiti'), miei.map(m => h('a', { class: 'voce', href: '#/p/' + m.partnerId + '/oggi' }, icona(ICONE.partner), h('span', { class: 'et' }, F.nomePartner(m.partnerId))))];
+}
+
+function barraBasso(area, voci, attiva) {
+  // Smartphone: Admin = Oggi, Persone, Soldi, Messaggi, Altro; Gestionale: Pista, Turni e Mini GP, Calendario, Prenotazioni, Altro.
+  const princ = area === 'admin' ? ['a-oggi', 'a-persone', 'a-soldi', 'a-messaggi'] : ['corse', 'oggi', 'calendario', 'prenotazioni'];
+  const prima = voci.filter(v => princ.includes(v.m.id));
+  const resto = voci.filter(v => !princ.includes(v.m.id) && !v.m.nascosta);
+  if (!voci.length) return null;
+  return h('nav', { class: 'barra-basso', 'aria-label': 'Sezioni principali' },
+    prima.map(v => h('a', { href: v.href, 'aria-current': v.m.id === attiva ? 'page' : null }, icona(v.m.icona, 22), t(v.m.breve || v.m.titolo),
+      v.conta && v.conta.n ? h('span', { class: 'conta ' + (v.conta.lvl >= 3 ? 'stop' : v.conta.lvl === 2 ? 'warn' : '') }, String(v.conta.n)) : null)),
+    resto.length ? h('button', { onClick: () => { altroAperto = true; disegna(); }, 'aria-current': resto.some(v => v.m.id === attiva) ? 'page' : null, 'aria-haspopup': 'dialog' }, icona(ICONE.altro, 22, { spessore: '3' }), t('Altro'),
+      (() => { const n = resto.reduce((a, v) => a + (v.conta ? v.conta.n : 0), 0); const l = Math.max(0, ...resto.map(v => v.conta ? v.conta.lvl : 0));
+        return n ? h('span', { class: 'conta ' + (l >= 3 ? 'stop' : l === 2 ? 'warn' : '') }, String(n)) : null; })()) : null);
+}
+
+function foglioAltro(area, voci) {
+  const princ = area === 'admin' ? ['a-oggi', 'a-persone', 'a-soldi', 'a-messaggi'] : ['corse', 'oggi', 'calendario', 'prenotazioni'];
+  const chiudi = () => { altroAperto = false; disegna(); };
+  return h('div', { class: 'foglio-altro', role: 'dialog', 'aria-label': 'Altre sezioni' },
+    voci.filter(v => !princ.includes(v.m.id) && !v.m.nascosta).map(v => h('a', { class: 'voce', href: v.href, onClick: () => { altroAperto = false; } }, icona(v.m.icona), h('span', { class: 'et', stile: 'display:inline' }, t(v.m.titolo)))),
+    h('button', { class: 'btn', onClick: chiudi, stile: 'margin-top:8px' }, 'Chiudi'));
+}
+
+window.addEventListener('hashchange', () => { altroAperto = false; aggiorna(); if (document.body.classList.contains('p-doc')) window.scrollTo(0, 0); document.getElementById('contenuto')?.focus({ preventScroll: true }); });
+matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => disegna());
+
+// ═══ Modalità reale: accesso con l'account KartLab Pro ═══
+// Admin reale: solo le sezioni collegate al database (D1–D4).
+// Le altre lavorano ancora su dati dimostrativi e nella modalità reale non compaiono.
+const SEZIONI_ADMIN_REALI = ['catalogo', 'partner', 'ikb-circuiti', 'preventivi', 'klp-oggi', 'klp-persone', 'klp-soldi', 'klp-comunicazione', 'klp-sito', 'klp-piste', 'klp-tecnica'];
+if (REALE) F.suAggiornamento(e => { if (e && e.errore) erroreServer = e.errore; disegna(); });
+async function aggiorna() {
+  if (REALE) {
+    try { await F.prepara(percorso(), !!sessioneReale); }
+    catch (e) { erroreServer = 'Dati non caricati: ' + e.message; }
+  }
+  disegna();
+}
+async function costruisciSessione() {
+  const s = RM.sessioneAttiva();
+  const [circuiti, interno] = await Promise.all([F.caricaCircuiti(), RM.rpc('ruolo_interno').catch(() => null)]);
+  sessioneReale = { id: s.utente.id, nome: s.utente.email, interno: interno || null, oggi: F.oggi(), delegaAttiva: null,
+    membri: circuiti.map(c => ({ partnerId: c.circuito_id, ruolo: ['titolare', 'amministratore'].includes(c.ruolo) ? 'titolare' : c.ruolo === 'cassa' ? 'cassa' : 'operatore', permessi: [] })) };
+  sessione = sessioneReale; location.hash = rottaPredefinita(); aggiorna();
+}
+function accessoReale() {
+  const st = passoAccesso;
+  const err = st.errore ? h('p', { class: 'avviso', role: 'alert' }, st.errore) : null;
+  const vai = async (fn) => { st.errore = ''; try { await fn(); } catch (e) { st.errore = e.message; } disegna(); };
+  let corpo;
+  if (st.fase === 'credenziali') corpo = h('form', { class: 'colonna', onSubmit: (e) => { e.preventDefault(); const f = e.target;
+      vai(async () => { await RM.accedi(f.email.value.trim(), f.password.value); if (CONFIG.secondoFattore === false) return costruisciSessione(); st.fase = RM.fattoriTotp().length ? 'codice' : 'attiva'; if (st.fase === 'attiva') st.qr = await RM.iscriviTotp(); }); } },
+    h('div', { class: 'campo' }, h('label', { for: 'acc-email' }, 'Email dell’account KartLab Pro'), h('input', { id: 'acc-email', name: 'email', type: 'email', autocomplete: 'username', required: true })),
+    h('div', { class: 'campo' }, h('label', { for: 'acc-pw' }, 'Password'), h('input', { id: 'acc-pw', name: 'password', type: 'password', autocomplete: 'current-password', required: true })),
+    err, h('button', { class: 'btn pieno grande', type: 'submit' }, 'Accedi'));
+  else if (st.fase === 'attiva') corpo = h('form', { class: 'colonna', onSubmit: (e) => { e.preventDefault(); const c = e.target.codice.value; vai(async () => { await RM.verificaCodice(c, st.qr.id); await costruisciSessione(); }); } },
+    h('p', null, 'Per gestire il circuito serve la seconda autenticazione. Inquadra il codice con un’app di autenticazione (per esempio quella del telefono), poi scrivi il codice a 6 cifre.'),
+    st.qr && st.qr.qr ? h('img', { src: srcQr(st.qr.qr), alt: 'Codice QR per l’app di autenticazione', width: 180, height: 180, stile: 'background:#fff;padding:8px' }) : null,
+    st.qr && st.qr.segreto ? h('p', { class: 'piccolo' }, 'Se non puoi inquadrarlo, inserisci questa chiave: ', h('code', null, st.qr.segreto)) : null,
+    h('div', { class: 'campo' }, h('label', { for: 'acc-cod' }, 'Codice a 6 cifre'), h('input', { id: 'acc-cod', name: 'codice', inputmode: 'numeric', autocomplete: 'one-time-code', pattern: '[0-9]{6}', required: true })),
+    err, h('button', { class: 'btn pieno grande', type: 'submit' }, 'Attiva e accedi'));
+  else corpo = h('form', { class: 'colonna', onSubmit: (e) => { e.preventDefault(); const c = e.target.codice.value; vai(async () => { await RM.verificaCodice(c); await costruisciSessione(); }); } },
+    h('div', { class: 'campo' }, h('label', { for: 'acc-cod' }, 'Codice a 6 cifre dell’app di autenticazione'), h('input', { id: 'acc-cod', name: 'codice', inputmode: 'numeric', autocomplete: 'one-time-code', pattern: '[0-9]{6}', required: true })),
+    err, h('button', { class: 'btn pieno grande', type: 'submit' }, 'Verifica'),
+    h('button', { class: 'btn-testo', type: 'button', onClick: () => vai(async () => { await RM.rpc('chiedi_recupero_fattore'); st.errore = 'Richiesta registrata: la Direzione KeiPRO verificherà la tua identità prima di sbloccare l’accesso.'; }) }, 'Ho perso il telefono'));
+  return h('main', { class: 'accesso-reale colonna', id: 'contenuto' }, MARCHIO_IKERBS ? h('img', { class: 'logo', src: logoIkerbs(), alt: 'KeiPaddock', width: 229, height: 33 }) : h('img', { class: 'logo', src: logo('logo'), alt: 'KeiPaddock' }),
+    MARCHIO_IKERBS ? h('p', { class: 'piccolo', 'data-marchio-accesso': '' }, 'KeiPaddock Manager') : null, h('h1', { class: 'h-pag' }, 'Accesso al gestionale'), corpo);
+}
+
+aggiorna();
