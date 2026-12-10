@@ -85,9 +85,7 @@ export const VOCI_KLP = {
 
 /** Elenco chiuso delle letture permesse: lo usa la fonte in sola lettura per rifiutare tutto il resto. */
 /* più le funzioni dei dettagli (controllate: non scrivono) */
-export const RPC_LETTURA = Object.freeze([...new Set(Object.values(VOCI_KLP).filter(v => v.rpc).map(v => v.rpc).concat(['is_admin', 'admin_oggi_dettaglio', 'admin_scout_dettaglio']))]);
 /* chat_msg: il filo della chat di un pilota (Chat piloti); piste e comune.*: i circuiti KeiPaddock (sezione ikb-circuiti) */
-export const TABELLE_LETTURA = Object.freeze([...new Set(Object.values(VOCI_KLP).filter(v => v.tab).map(v => (v.schema ? v.schema + '.' : '') + v.tab).concat(['chat_msg', 'piste', 'comune.circuiti', 'comune.organizzazioni', 'comune.org_moduli']))]);
 
 /* ═════════ Modifiche (Salvo, 08/12/2026 23:12: «devi spostare tutto qui... ma non togliere dal box di klp») ═════════
    Le stesse scritture del Box, con gli stessi campi: il Box resta acceso e uguale. Per ogni voce:
@@ -123,3 +121,121 @@ export const SCRITTURE = Object.values(MODIFICHE).flatMap(m => [
   ...(m.nuovo ? [{ m: 'POST', tab: m.nuovo[0], campi: m.nuovo[1].map(c => c[0]).concat(Object.keys(m.nuovo[2] || {})), fissi: m.nuovo[2] || {} }] : []),
   ...(m.azioni || []).map(a => ({ m: 'PATCH', tab: a.tab, chiave: a.chiave, dove: a.dove || null, campi: Object.keys(a.set).concat(a.ora || []), fissi: a.set })),
 ]);
+
+/* ═════════ MIGRA-BOX-01 · Fase A (Salvo, 10/12/2026 09:50: «si vai con A») ═════════
+   Le scritture semplici del Box, con le stesse funzioni e gli stessi campi (karting-lab-sicilia main 0928446,
+   admin/index.html e js/admin-*.js). Niente Edge Functions, niente soldi: quelle sono la Fase B. */
+const TC_STATI = S('da contattare', 'contattato', 'risposto', 'telefonata', 'accettato', 'codice creato', 'non interessato');
+Object.assign(VOCI_KLP, {
+  teamcontatti: { t: 'Team da contattare', tab: 'team_contatti', sel: '*', ord: 'id.asc', cerca: ['nome'], filtro: 'stato',
+    col: [['nome', 'Team'], ['stato', 'Stato'], ['telefono', 'Telefono', P], ['email', 'Email', P], ['aggiornato', 'Aggiornato', 'dt']] },
+  postiteam: { t: 'Posti team', tab: 'posti_team', sel: '*', ord: 'created_at.desc', cerca: ['team', 'nota'], sotto: 'Posti riservati ai team tra quelli dei fondatori.',
+    col: [['team', 'Team'], ['piloti', 'Piloti', 'num'], ['chi_paga', 'Chi paga'], ['nota', 'Nota', 'lung'], ['created_at', 'Dal', 'dt']] },
+  cronometri: { t: 'Cronometri da approvare', rpc: 'admin_cronometri_da_decidere', args: { p_giorni: 30 }, cerca: ['email', 'cronometro'], filtro: 'tipo',
+    col: [['quando', 'Quando', 'dtt'], ['email', 'Email', P], ['cronometro', 'Cronometro'], ['registrati', 'Già registrati'], ['tipo', 'Tipo'], ['motivo', 'Perché']] },
+  vcchiusure: { t: 'Agenda delle videochiamate', rpc: 'vc_admin_chiusura', args: { p_azione: 'lista' }, sotto: 'Periodi in cui le videochiamate non si possono prenotare.',
+    col: [['da', 'Dal', 'dtt'], ['a', 'Al', 'dtt'], ['nota', 'Nota', 'lung']] },
+  prodotti: { t: 'Prodotti', rpc: 'admin_prodotti', args: { p_giorni: 30 }, sotto: 'Abbonati, pass, ricavi, conversioni e disdette per prodotto, ultimi 30 giorni.' },
+  powered: { t: 'Powered by', rpc: 'powered_elenco', schema: 'comune', cerca: ['nome'], sotto: 'Gli spazi dei partner nelle app: compare solo uno spazio attivo, autorizzato e nel periodo.',
+    col: [['nome', 'Partner'], ['prodotto', 'Prodotto'], ['posizione', 'Dove'], ['dal', 'Dal', 'dt'], ['al', 'Al', 'dt'], ['autorizzato', 'Autorizzato', 'bool'], ['attivo', 'Attivo', 'bool'], ['viste', 'Viste', 'num'], ['clic', 'Clic', 'num']] },
+  // come il Box: i circuiti con i loro numeri (admin_prodotti.affiliazioni) uniti alle condizioni salvate (comune.affiliazioni_elenco)
+  affiliazioni: { t: 'Affiliazioni QR', rpc: 'affiliazioni_elenco', schema: 'comune', unisci: { rpc: 'admin_prodotti', args: { p_giorni: 30 }, campo: 'affiliazioni', chiave: 'circuito_id' },
+    sotto: 'Chi è arrivato dal QR di ogni circuito, ultimi 30 giorni. La percentuale si scrive solo con un accordo approvato: finché è vuota non si calcola niente.', cerca: ['circuito'],
+    col: [['circuito', 'Circuito'], ['scansioni', 'Scansioni', 'num'], ['registrazioni', 'Registrazioni', 'num'], ['paganti', 'Paganti', 'num'], ['base_cent', 'Base', 'eur'], ['percentuale', 'Percentuale', 'num'], ['accordo', 'Accordo', 'lung']] },
+});
+// il team si gestisce riga per riga: admin_team restituisce l'elenco dei team (id, nome, livello, posti, fine, nota)
+VOCI_KLP.preventivo = { ...VOCI_KLP.preventivo, sotto: 'I preventivi del vecchio Box, in lettura. Quelli nuovi si fanno in Direzione ed Economia › Preventivi.' };
+VOCI_KLP.team = { ...VOCI_KLP.team, cerca: ['nome'], col: [['nome', 'Team'], ['livello', 'Livello', 'num'], ['posti', 'Posti', 'num'], ['piloti', 'Piloti', 'num'], ['fine', 'Fine', 'dt'], ['nota', 'Nota', 'lung']] };
+for (const [g, voci] of [['klp-persone', ['teamcontatti', 'postiteam', 'cronometri']], ['klp-comunicazione', ['vcchiusure']], ['klp-soldi', ['prodotti', 'affiliazioni']], ['klp-sito', ['powered']]])
+  GRUPPI_KLP.find(x => x.id === g).voci.push(...voci);
+
+Object.assign(MODIFICHE, {
+  codici: { mod: ['beta_codici', 'codice', [['livello', 'Livello (2 Base, 3 Racing, 4 Pro)', 'num'], ['giorni', 'Giorni gratis', 'num'], ['max_usi', 'Quante persone possono usarlo', 'num'], ['attivo', 'Attivo', 'bool'], ['note', 'Note', 'lungo']]],
+    nuovo: ['beta_codici', [['codice', 'Codice (maiuscole e numeri, es. BETA2026)', 'testo'], ['livello', 'Livello (2 Base, 3 Racing, 4 Pro)', 'num'], ['giorni', 'Giorni gratis', 'num'], ['max_usi', 'Quante persone possono usarlo', 'num'], ['attivo', 'Attivo', 'bool'], ['note', 'Note', 'lungo']], {}] },
+  team: { mod: ['team', 'id', [['livello', 'Livello', 'num'], ['posti', 'Posti', 'num'], ['fine', 'Fine (compresa)', 'datafine'], ['nota', 'Nota', 'lungo']]] },
+  teamcontatti: { mod: ['team_contatti', 'id', [['stato', 'Stato', 'sel', TC_STATI]], { auto: ['aggiornato'] }] },
+  postiteam: { nuovo: ['posti_team', [['team', 'Nome del team', 'testo'], ['piloti', 'Piloti', 'num'], ['chi_paga', 'Chi paga', 'sel', [['pilota', 'il pilota'], ['team', 'il team']]], ['nota', 'Nota', 'testo']], {}],
+    elimina: ['posti_team', 'id', 'togliere questi posti dal team'] },
+});
+SCRITTURE.push(...Object.values(MODIFICHE).filter(m => m.elimina).map(m => ({ m: 'DELETE', tab: m.elimina[0], chiave: m.elimina[1], campi: [] })),
+  ...['codici', 'team', 'teamcontatti', 'postiteam'].flatMap(id => { const m = MODIFICHE[id]; return [
+    ...(m.mod ? [{ m: 'PATCH', tab: m.mod[0], chiave: m.mod[1], dove: null, campi: m.mod[2].map(c => c[0]).concat((m.mod[3] || {}).auto || []) }] : []),
+    ...(m.nuovo ? [{ m: 'POST', tab: m.nuovo[0], campi: m.nuovo[1].map(c => c[0]), fissi: {} }] : [])]; }));
+
+/* Funzioni del Box (rpc che scrivono), con gli stessi argomenti. «generale»: non legata a una riga (sopra la tabella).
+   chiavi: gli unici argomenti che la barriera lascia passare; valori: valori ammessi per un argomento. */
+const RUOLI_APP = [['pilota', 'Pilota'], ['pilota_team', 'Pilota di un team'], ['genitore', 'Genitore di un pilota'], ['team', 'Team manager']];
+export const FUNZIONI = {
+  utenti: [
+    { id: 'telefono', t: 'Salva il cellulare', rpc: 'admin_set_telefono', chiavi: ['p_user', 'p_tel'], campi: [['p_tel', 'Cellulare (vuoto per toglierlo)', 'testo']],
+      val: r => ({ p_tel: r.telefono }), args: (r, v) => ({ p_user: r.user_id, p_tel: v.p_tel || '' }), quando: r => !!r.user_id },
+    { id: 'tipo', t: 'Cambia il ruolo nell’app', rpc: 'admin_imposta_tipo', chiavi: ['p_user', 'p_tipo'], valori: { p_tipo: RUOLI_APP.map(x => x[0]) }, campi: [['p_tipo', 'Ruolo', 'sel', RUOLI_APP]],
+      val: r => ({ p_tipo: r.tipo || 'pilota' }), args: (r, v) => ({ p_user: r.user_id, p_tipo: v.p_tipo }), quando: r => !!r.user_id,
+      nota: 'Il ruolo di amministratore si cambia con la Fase B (account).' },
+    { id: 'rif', t: 'Salva l’esclusione dai riferimenti', rpc: 'admin_rif_escludi', chiavi: ['p_user', 'p_escluso', 'p_motivo'], campi: [['p_escluso', 'Escluso dai riferimenti delle piste (su sua richiesta)', 'bool']],
+      args: (r, v) => ({ p_user: r.user_id, p_escluso: !!v.p_escluso, p_motivo: v.p_escluso ? 'richiesta del pilota' : null }), quando: r => !!r.user_id,
+      conferma: 'i riferimenti delle sue piste si ricalcolano' },
+  ],
+  sessioni: [
+    { id: 'modifica', t: 'Correggi la sessione', rpc: 'admin_turno_modifica', chiavi: ['p_id', 'p_data', 'p_ora', 'p_pista', 'p_telaio'],
+      campi: [['p_data', 'Giorno', 'data'], ['p_ora', 'Ora (hh:mm)', 'testo'], ['p_pista', 'Pista (codice del catalogo)', 'testo'], ['p_telaio', 'Telaio', 'testo']],
+      val: r => ({ p_data: r.data, p_pista: r.pista_id || null, p_telaio: r.telaio || null }), args: (r, v) => ({ p_id: r.turno_id, p_data: v.p_data || null, p_ora: v.p_ora || null, p_pista: v.p_pista || null, p_telaio: v.p_telaio || null }),
+      quando: r => r.turno_id != null },
+    { id: 'elimina', t: 'Elimina la sessione', rpc: 'admin_turni_elimina', chiavi: ['p_ids'], args: r => ({ p_ids: [r.turno_id] }), quando: r => r.turno_id != null, pericolo: true,
+      conferma: 'la sessione e i suoi giri spariscono anche dall’app del pilota' },
+  ],
+  team: [
+    { id: 'passa', t: 'Passa il team', rpc: 'admin_team_passa', chiavi: ['p_team', 'p_email'], campi: [['p_email', 'Email del nuovo team manager', 'testo']],
+      args: (r, v) => ({ p_team: r.id, p_email: (v.p_email || '').trim() }), quando: r => !!r.id, obbl: ['p_email'], conferma: 'il nuovo team manager prende il team e i suoi posti' },
+  ],
+  vcchiusure: [
+    { id: 'aggiungi', generale: true, t: 'Chiudi un periodo', rpc: 'vc_admin_chiusura', chiavi: ['p_azione', 'p_da', 'p_a', 'p_nota', 'p_id'], valori: { p_azione: ['lista', 'aggiungi', 'togli'] },
+      campi: [['p_da', 'Dal', 'dataora'], ['p_a', 'Al', 'dataora'], ['p_nota', 'Nota', 'testo']], obbl: ['p_da', 'p_a'],
+      args: (r, v) => ({ p_azione: 'aggiungi', p_da: v.p_da, p_a: v.p_a, p_nota: v.p_nota || 'Fascia chiusa', p_id: null }) },
+    { id: 'togli', t: 'Riapri questo periodo', rpc: 'vc_admin_chiusura', args: r => ({ p_azione: 'togli', p_da: null, p_a: null, p_nota: null, p_id: r.id }), quando: r => r.id != null },
+  ],
+  beta: [
+    { id: 'gruppo', generale: true, t: 'Salva il link del gruppo WhatsApp', rpc: 'admin_beta_whatsapp_set', chiavi: ['p'], campi: [['p', 'Link del gruppo (https://chat.whatsapp.com/…, vuoto per toglierlo)', 'testo']],
+      controlla: v => !v.p || /^https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9]+$/.test(v.p) ? null : 'Il link deve essere del tipo https://chat.whatsapp.com/…', args: (r, v) => ({ p: v.p || '' }) },
+  ],
+  cronometri: [
+    { id: 'approva', t: 'Approva', rpc: 'admin_cronometro_approva', chiavi: ['p_tipo', 'p_id', 'p_ok'], args: r => ({ p_tipo: r.tipo, p_id: Number(r.id), p_ok: true }), quando: r => r.id != null,
+      conferma: 'il cronometro va sull’account del pilota' },
+    { id: 'rifiuta', t: 'Non approvare', rpc: 'admin_cronometro_approva', args: r => ({ p_tipo: r.tipo, p_id: Number(r.id), p_ok: false }), quando: r => r.id != null },
+  ],
+  powered: [
+    { id: 'salva', t: 'Salva lo spazio', rpc: 'powered_salva', schema: 'comune', chiavi: ['p'], campi: POWERED_CAMPI(), val: r => r, obbl: ['nome'], args: (r, v) => ({ p: { id: r.id || '', ...v } }), quando: r => !!r.id },
+    { id: 'nuovo', generale: true, t: 'Nuovo spazio', rpc: 'powered_salva', schema: 'comune', campi: POWERED_CAMPI(), val: () => ({ prodotto: 'rental', posizione: 'home', attivo: true }), obbl: ['nome'], args: (r, v) => ({ p: { id: '', ...v } }) },
+  ],
+  affiliazioni: [
+    { id: 'salva', t: 'Salva percentuale e accordo', rpc: 'affiliazione_salva', schema: 'comune', chiavi: ['p'], permesso: 'klp.affiliazioni',
+      campi: [['percentuale', 'Percentuale (vuota = da definire)', 'num'], ['accordo', 'Riferimento all’accordo approvato', 'testo']], val: r => r,
+      controlla: v => v.percentuale != null && !v.accordo ? 'Con una percentuale serve il riferimento all’accordo approvato' : null,
+      args: (r, v) => ({ p: { id: r.id || '', circuito_id: r.circuito_id, percentuale: v.percentuale == null ? '' : String(v.percentuale), accordo: v.accordo || '' } }), quando: r => !!r.circuito_id,
+      conferma: 'cambia la commissione della pista: deve corrispondere a un accordo firmato' },
+  ],
+  whatsapp: [
+    { id: 'segna', t: 'Segna come scritto', tab: 'wa_inviati', corpo: r => ({ user_id: r.user_id, tipo: 'fine_prova' }), quando: r => !!r.user_id },
+  ],
+};
+function POWERED_CAMPI() {
+  return [['nome', 'Partner', 'testo'], ['prodotto', 'Prodotto', 'sel', S('rental', 'pro', 'tutti')], ['posizione', 'Dove', 'sel', [['home', 'Home'], ['fine_turno', 'Fine turno'], ['riepilogo', 'Riepilogo'], ['sito', 'Sito']]],
+    ['pista_id', 'Solo sulla pista (codice del catalogo, facoltativo)', 'testo'], ['logo_url', 'Logo (URL)', 'testo'], ['link', 'Link', 'testo'], ['dal', 'Dal', 'data'], ['al', 'Al', 'data'],
+    ['autorizzato', 'Autorizzato dal partner', 'bool'], ['attivo', 'Attivo', 'bool'], ['note', 'Note', 'testo']];
+}
+/** Funzioni che scrivono: la barriera le accetta solo con questi argomenti (e la lettura dell'agenda con p_azione «lista»). */
+export const RPC_SCRITTURA = (() => {
+  const m = new Map();
+  for (const f of Object.values(FUNZIONI).flat().filter(f => f.rpc)) {
+    const x = m.get(f.rpc) || { nome: f.rpc, schema: f.schema || 'karting', chiavi: new Set(), valori: {} };
+    (f.chiavi || []).forEach(k => x.chiavi.add(k)); Object.assign(x.valori, f.valori || {}); m.set(f.rpc, x);
+  }
+  return Object.freeze([...m.values()].map(x => Object.freeze({ ...x, chiavi: [...x.chiavi] })));
+})();
+SCRITTURE.push({ m: 'POST', tab: 'wa_inviati', campi: ['user_id', 'tipo'], fissi: { tipo: 'fine_prova' } });
+/** Voci che si leggono con una funzione in un altro schema (Powered by e Affiliazioni: «comune»). */
+export const SCHEMA_RPC = Object.freeze(Object.fromEntries(Object.values(VOCI_KLP).filter(v => v.rpc && v.schema).map(v => [v.rpc, v.schema])));
+
+/** Elenco chiuso delle letture permesse (calcolato dopo tutte le voci, Fase A compresa): lo usa la barriera per rifiutare tutto il resto. */
+export const RPC_LETTURA = Object.freeze([...new Set(Object.values(VOCI_KLP).filter(v => v.rpc && !RPC_SCRITTURA.some(w => w.nome === v.rpc)).map(v => v.rpc).concat(['is_admin', 'admin_oggi_dettaglio', 'admin_scout_dettaglio']))]);
+export const TABELLE_LETTURA = Object.freeze([...new Set(Object.values(VOCI_KLP).filter(v => v.tab).map(v => (v.schema ? v.schema + '.' : '') + v.tab).concat(['chat_msg', 'piste', 'comune.circuiti', 'comune.organizzazioni', 'comune.org_moduli']))]);

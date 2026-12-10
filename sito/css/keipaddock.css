@@ -143,3 +143,7 @@ kbd{font:inherit;font-size:12px;border:1px solid var(--line2);border-radius:var(
   .testata .tit-tel{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .paletta-velo{padding-top:8vh}
 }
+/* MIGRA-BOX-01 · Fase A: funzioni del Box dentro la scheda di una riga */
+.kp-funzioni{display:flex;flex-direction:column;gap:8px}
+.kp-funzione{border-top:1px solid var(--line);padding-top:12px}
+.kp-funzione.pericolo .btn{color:var(--stop);border-color:var(--stop)}

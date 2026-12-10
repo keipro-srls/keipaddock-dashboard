@@ -7,7 +7,7 @@
 //      rispondere in Chiedi al campione e rispondere in Chat piloti; nient'altro, nessuna Edge Function;
 //   2. il browser: la Content-Security-Policy lascia parlare la pagina solo con il progetto KartLab Pro;
 //   3. il database: decide RLS e karting.is_admin(); chi non è amministratore di KartLab Pro non legge niente.
-import { RPC_LETTURA, TABELLE_LETTURA, VOCI_KLP, SCRITTURE } from '../dati/kartlab-voci.js';
+import { RPC_LETTURA, TABELLE_LETTURA, VOCI_KLP, SCRITTURE, RPC_SCRITTURA, SCHEMA_RPC } from '../dati/kartlab-voci.js';
 import { demoVoce } from '../dati/kartlab-demo.js';
 import { CONFIG } from '../config.js';
 import * as RM from './remoto.js';
@@ -55,19 +55,29 @@ function azioneAmmessa(metodo, percorso, corpo) {
     && Object.entries(a.fissi || {}).every(([k, v]) => corpo[k] === v));
 }
 
+/* MIGRA-BOX-01 · le funzioni del Box che scrivono (kartlab-voci.js, FUNZIONI): solo gli argomenti elencati, e i valori ammessi */
+function funzioneAmmessa(metodo, nome, corpo) {
+  const w = metodo === 'POST' && RPC_SCRITTURA.find(x => x.nome === nome);
+  return !!w && corpo && typeof corpo === 'object' && !Array.isArray(corpo) && Object.keys(corpo).every(k => w.chiavi.includes(k))
+    && Object.entries(w.valori || {}).every(([k, ammessi]) => corpo[k] === undefined || ammessi.includes(corpo[k])) ? w : null;
+}
+
 async function richiesta(metodo, percorso, corpo, token, schema) {
   const okAzione = azioneAmmessa(metodo, percorso, corpo);
   const okAuth = metodo === 'POST' && /^\/auth\/v1\/(token\?grant_type=(password|refresh_token)|logout)$/.test(percorso);
   const mRpc = percorso.match(/^\/rest\/v1\/rpc\/([a-z_]+)$/);
-  const okRpc = metodo === 'POST' && mRpc && RPC_LETTURA.includes(mRpc[1]);
+  const okRpcW = mRpc ? funzioneAmmessa(metodo, mRpc[1], corpo) : null;
+  const okRpc = metodo === 'POST' && mRpc && (RPC_LETTURA.includes(mRpc[1]) || !!okRpcW);
+  const schemaRpc = mRpc ? (okRpcW ? okRpcW.schema : SCHEMA_RPC[mRpc[1]]) || SCHEMA : null;
   const mTab = percorso.match(/^\/rest\/v1\/([a-z_]+)\?/);
   const okTab = metodo === 'GET' && mTab && TABELLE_LETTURA.includes((schema ? schema + '.' : '') + mTab[1]);
   if (!(okAuth || okRpc || okTab || okAzione)) throw new Error('Bloccato: KeiPaddock su KartLab Pro legge e fa solo le azioni previste (' + metodo + ' ' + percorso.split('?')[0] + ')');
-  const intest = { apikey: chiave(), ...(token ? { Authorization: 'Bearer ' + token } : {}), 'Accept-Profile': okTab && schema ? schema : SCHEMA };
-  if (metodo === 'POST' || metodo === 'PATCH') { intest['Content-Type'] = 'application/json'; if (okRpc || okAzione) intest['Content-Profile'] = SCHEMA; }
+  const intest = { apikey: chiave(), ...(token ? { Authorization: 'Bearer ' + token } : {}), 'Accept-Profile': okTab && schema ? schema : okRpc ? schemaRpc : SCHEMA };
+  if (metodo === 'POST' || metodo === 'PATCH') { intest['Content-Type'] = 'application/json'; if (okRpc || okAzione) intest['Content-Profile'] = okRpc ? schemaRpc : SCHEMA; }
+  if (metodo === 'DELETE') intest['Content-Profile'] = SCHEMA;
   if (okAzione) intest.Prefer = 'return=minimal';
   let r;
-  try { r = await fetch(base() + percorso, { method: metodo, headers: intest, body: metodo === 'GET' ? undefined : JSON.stringify(corpo || {}) }); }
+  try { r = await fetch(base() + percorso, { method: metodo, headers: intest, body: metodo === 'GET' || metodo === 'DELETE' ? undefined : JSON.stringify(corpo || {}) }); }
   catch { throw new Error('KartLab Pro non raggiungibile: controlla la connessione e riprova'); }
   const testo = await r.text(); let d = null; try { d = testo ? JSON.parse(testo) : null; } catch { d = testo; }
   if (!r.ok) { const e = new Error((d && (d.message || d.msg || d.error_description)) || ('Errore ' + r.status)); e.stato = r.status; throw e; }
@@ -98,6 +108,12 @@ export async function leggiVoce(id) {
   const v = VOCI_KLP[id];
   if (!v) throw new Error('Voce sconosciuta');
   if (stato() !== 'pronta') return { demo: true, dati: demoVoce(id) };
+  if (v.rpc && v.unisci) {   // MIGRA-BOX-01: due letture in elenco unite per chiave (Affiliazioni QR, come il Box)
+    const t = await tok(), u = v.unisci;
+    const [righe, base] = await Promise.all([richiesta('POST', '/rest/v1/rpc/' + v.rpc, v.args || {}, t), richiesta('POST', '/rest/v1/rpc/' + u.rpc, u.args || {}, t)]);
+    const R = Array.isArray(righe) ? righe : [];
+    return { demo: false, dati: ((base && base[u.campo]) || []).map(b => ({ ...b, ...(R.find(x => x[u.chiave] === b[u.chiave]) || {}) })) };
+  }
   if (v.rpc) return { demo: false, dati: await richiesta('POST', '/rest/v1/rpc/' + v.rpc, v.args || {}, await tok()) };
   const q = '/rest/v1/' + v.tab + '?select=' + encodeURIComponent(v.sel) + (v.ord ? '&order=' + encodeURIComponent(v.ord) : '') + '&limit=500';
   return { demo: false, dati: await richiesta('GET', q, null, await tok(), v.schema) };
@@ -131,6 +147,17 @@ export async function modifica(tab, chiave, valore, corpo, dove) {
 export async function crea(tab, corpo) {
   if (stato() !== 'pronta') throw new Error('Serve l’accesso ai dati veri di KartLab Pro');
   return richiesta('POST', '/rest/v1/' + tab, corpo, await tok());
+}
+
+/** MIGRA-BOX-01 · una funzione del Box che scrive (FUNZIONI in kartlab-voci.js). */
+export async function funzione(nome, args) {
+  if (stato() !== 'pronta') throw new Error('Serve l’accesso ai dati veri di KartLab Pro');
+  return richiesta('POST', '/rest/v1/rpc/' + nome, args || {}, await tok());
+}
+/** MIGRA-BOX-01 · toglie una riga (solo le tabelle con «elimina» in MODIFICHE, una riga per chiave). */
+export async function elimina(tab, chiave, valore) {
+  if (stato() !== 'pronta') throw new Error('Serve l’accesso ai dati veri di KartLab Pro');
+  return richiesta('DELETE', '/rest/v1/' + tab + '?' + chiave + '=eq.' + encodeURIComponent(String(valore)), {}, await tok());
 }
 
 /** Filo della chat di un pilota (lettura). */

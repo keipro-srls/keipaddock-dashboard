@@ -54,4 +54,20 @@ const DEMO = {
   sistema: () => righe(8, i => ({ ricevuto: g(i / 5), tipo: pick(['invoice.paid', 'customer.subscription.updated', 'checkout.session.completed'], i), livemode: true, esito: i === 5 ? 500 : 200, dettaglio: i === 5 ? 'Ritentato da Stripe' : 'ok' })),
 };
 
+// MIGRA-BOX-01 · Fase A: voci nuove e team riga per riga
+const uid = (i) => '0b1c2d3e-0000-4000-8000-' + String(i + 1).padStart(12, '0');
+Object.assign(DEMO, {
+  team: () => righe(3, i => ({ id: uid(90 + i), nome: pick(['Team Etna Racing', 'Kart Club Trapani', 'Scuderia Lago'], i), livello: 4, posti: [8, 6, 10][i], piloti: [7, 6, 7][i], fine: g(-200 - i * 30), nota: null })),
+  teamcontatti: () => righe(5, i => ({ id: i + 1, nome: pick(['Racing Sud', 'Team Peloro', 'Kart Academy Palermo', 'Scuderia Nebrodi', 'Team Marsala'], i), stato: pick(['da contattare', 'contattato', 'risposto', 'accettato', 'non interessato'], i), telefono: tel(i + 60), email: null, aggiornato: g(i * 3) })),
+  postiteam: () => righe(3, i => ({ id: uid(80 + i), team: pick(['Team Etna Racing', 'Scuderia Lago', 'Kart Club Trapani'], i), piloti: [4, 3, 2][i], chi_paga: pick(['team', 'pilota'], i), nota: null, created_at: g(i * 9) })),
+  cronometri: () => righe(3, i => ({ id: 100 + i, tipo: pick(['richiesta', 'blocco'], i), quando: g(i), email: mail(pick(NOMI, i + 2)), cronometro: pick(['MyChron 6 · 6M123456', 'Alfano 7 · A7-2201', 'AiM · 334455'], i), registrati: i === 1 ? mail(pick(NOMI, 7)) : null, motivo: pick(['nuovo', 'già usato'], i) })),
+  vcchiusure: () => righe(2, i => ({ id: 10 + i, da: g(-3 - i * 7), a: g(-4 - i * 7), nota: pick(['Fascia chiusa', 'Gara a Triscina'], i) })),
+  prodotti: () => ({ giorni: 30, pro: { abbonati: 42, prove: 18, disdette: 2 }, rental: { abbonati: 25, pass: 31, disdette: 1 }, consolidato_cent: 486000 }),
+  powered: () => righe(2, i => ({ id: uid(70 + i), nome: pick(['Officina Demo', 'Caffè del Paddock'], i), prodotto: pick(['rental', 'tutti'], i), posizione: pick(['home', 'fine_turno'], i), pista_id: null, logo_url: null, link: null, dal: g(20).slice(0, 10), al: null, autorizzato: i === 0, attivo: true, viste: 340 - i * 200, clic: 21 - i * 15, note: null })),
+  affiliazioni: () => righe(2, i => ({ id: i ? null : uid(60), circuito_id: uid(50 + i), circuito: pick(['Circuito Internazionale di Triscina', 'Kartodromo Gilles Villeneuve'], i), scansioni: [140, 38][i], registrazioni: [31, 9][i], paganti: [12, 3][i], base_cent: [52000, 14000][i], percentuale: i ? null : 10, accordo: i ? null : 'Accordo demo' })),
+});
+const utentiDemo = DEMO.utenti; if (utentiDemo) DEMO.utenti = () => utentiDemo().map((r, i) => ({ user_id: uid(i), ...r }));
+const sessioniDemo = DEMO.sessioni; if (sessioniDemo) DEMO.sessioni = () => sessioniDemo().map((r, i) => ({ turno_id: 500 + i, ...r }));
+const scadDemo = DEMO.whatsapp; if (scadDemo) DEMO.whatsapp = () => { const d = scadDemo(); return Array.isArray(d) ? d.map((r, i) => ({ user_id: uid(30 + i), ...r })) : d; };
+
 export function demoVoce(id) { return DEMO[id] ? DEMO[id]() : null; }

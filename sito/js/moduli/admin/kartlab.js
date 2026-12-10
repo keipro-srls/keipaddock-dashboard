@@ -3,13 +3,13 @@
 // e in Chat piloti, con conferma. Tutto il resto si fa ancora nel Box.
 import { h, stato, tabella, notaRuolo, conferma, esito } from '../../core/ui.js';
 import { vedeDatiPersonaliAdmin, puoAdmin } from '../../core/permessi.js';
-import { GRUPPI_KLP, VOCI_KLP, MODIFICHE } from '../../dati/kartlab-voci.js';
+import { GRUPPI_KLP, VOCI_KLP, MODIFICHE, FUNZIONI } from '../../dati/kartlab-voci.js';
 import * as L from '../../core/kartlab-lettura.js';
 import { testa, riquadri, conSchede, num, scegliScheda } from './_kp.js';
 import { vedeSezioneAdmin } from '../../core/permessi.js';
 
 const ICONA = 'M3 17h4l3-9 4 12 3-7h4';   // il giro: una linea che sale e scende
-const cache = {}, st = { q: {}, f: {}, err: '', email: '', invio: false, aperta: {}, filo: {}, esito: '', errAz: '', nuova: null, vista: {} };
+const cache = {}, st = { gen: null, genF: null, q: {}, f: {}, err: '', email: '', invio: false, aperta: {}, filo: {}, esito: '', errAz: '', nuova: null, vista: {} };
 
 const TZ = { timeZone: 'Europe/Rome' };
 function fmt(v, tipo) {
@@ -73,14 +73,14 @@ const mostra = (x, voce, dati, vuoto) => !x || x.inCorso ? h('p', { class: 'kp-v
   : Array.isArray(x.d) && !x.d.length ? h('p', { class: 'kp-vuoto' }, vuoto || 'Nessuna riga.') : generico(x.d, voce, dati);
 
 /* ═══ Modifiche (MODIFICHE in kartlab-voci.js): stessi campi e stesse scritture del Box ═══ */
-const valIn = (tipo, v) => v === null || v === undefined ? '' : tipo === 'data' ? String(v).slice(0, 10)
+const valIn = (tipo, v) => v === null || v === undefined ? '' : tipo === 'data' || tipo === 'datafine' ? String(v).slice(0, 10)
   : tipo === 'dataora' ? (() => { const d = new Date(v); return isNaN(d) ? '' : new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16); })() : String(v);
-function campoForm([k, t, tipo, scelte], v) {
-  const id = 'klp-m-' + k;
+function campoForm([k, t, tipo, scelte], v, pref = 'klp-m-') {
+  const id = pref + k;
   const ctl = tipo === 'bool' ? h('input', { id, name: k, type: 'checkbox', checked: v ? true : null })
     : tipo === 'sel' ? h('select', { id, name: k }, (scelte || []).map(([val, tt]) => h('option', { value: val, selected: String(v) === val ? true : null }, tt)))
     : tipo === 'lungo' ? h('textarea', { id, name: k, rows: '4' }, v || '')
-    : h('input', { id, name: k, type: tipo === 'num' ? 'number' : tipo === 'data' ? 'date' : tipo === 'dataora' ? 'datetime-local' : 'text', value: valIn(tipo, v) });
+    : h('input', { id, name: k, type: tipo === 'num' ? 'number' : tipo === 'data' || tipo === 'datafine' ? 'date' : tipo === 'dataora' ? 'datetime-local' : 'text', value: valIn(tipo, v) });
   return h('label', { class: 'kp-campo' + (tipo === 'lungo' ? ' kp-campo-largo' : tipo === 'bool' ? ' kp-campo-spunta' : ''), for: id }, h('span', null, t), ctl);
 }
 function leggiForm(form, campi) {
@@ -90,14 +90,15 @@ function leggiForm(form, campi) {
     if (tipo === 'bool') o[k] = el.checked;
     else if (tipo === 'num') o[k] = el.value === '' ? null : Number(el.value);
     else if (tipo === 'dataora') o[k] = el.value ? new Date(el.value).toISOString() : null;
+    else if (tipo === 'datafine') o[k] = el.value ? new Date(el.value + 'T23:59:00').toISOString() : null;   // come il Box: fine giornata
     else o[k] = el.value.trim() === '' ? null : el.value.trim();
   }
   return o;
 }
-async function scrivi(c, id, titolo, azione, fn) {
-  const ok = await conferma({ titolo, etichetta: 'Conferma', azione, perimetro: 'KartLab Pro · dati veri · ' + VOCI_KLP[id].t, conseguenze: ['cambia anche nel Box e nell’app: sono gli stessi dati'], responsabilita: c.sessione.nome || 'KeiPRO' });
+async function scrivi(c, id, titolo, azione, fn, extra) {
+  const ok = await conferma({ titolo, etichetta: 'Conferma', azione, perimetro: 'KartLab Pro · dati veri · ' + VOCI_KLP[id].t, conseguenze: [extra, 'cambia anche nel Box e nell’app: sono gli stessi dati'].filter(Boolean), responsabilita: c.sessione.nome || 'KeiPRO' });
   if (!ok) return;
-  try { await fn(); st.esito = 'Salvato · ' + VOCI_KLP[id].t; delete cache[id]; delete st.aperta[id]; st.nuova = null; } catch (e) { st.errAz = e.message; }
+  try { await fn(); st.esito = 'Salvato · ' + VOCI_KLP[id].t; delete cache[id]; delete st.aperta[id]; st.nuova = null; st.gen = null; } catch (e) { st.errAz = e.message; }
   c.ridisegna();
 }
 function formModifica(c, id, r) {
@@ -135,6 +136,47 @@ function formNuovo(c, id) {
     h('div', { class: 'kp-azioni' }, h('button', { class: 'btn pieno', type: 'submit', disabled: puo ? null : true }, 'Crea')));
 }
 
+/* ═══ MIGRA-BOX-01 · Fase A: le funzioni del Box (FUNZIONI in kartlab-voci.js) e «togli» (MODIFICHE.elimina) ═══ */
+const puoF = (c, f) => puoAdmin(c.sessione, f.permesso || 'klp.modifica') && L.stato() === 'pronta';
+function formFunzione(c, id, f, r) {
+  const campi = f.campi || [], pref = 'klp-f-' + f.id + '-', base = f.val ? f.val(r || {}) : {};
+  const puo = puoF(c, f);
+  const invia = (e) => {
+    e.preventDefault(); st.errAz = '';
+    const v = leggiForm(e.target, campi);
+    const manca = (f.obbl || []).find(k => v[k] === null || v[k] === undefined || v[k] === '');
+    const err = manca ? 'Compila «' + (campi.find(x => x[0] === manca) || [, manca])[1] + '»' : f.controlla ? f.controlla(v) : null;
+    if (err) { st.errAz = err; c.ridisegna(); return; }
+    const nome = r ? (r.nome || r.titolo || r.email || r.team || r.circuito || '') : '';
+    scrivi(c, id, f.t + '?', f.t.toLowerCase() + (nome ? ' · ' + nome : ''),
+      () => f.rpc ? L.funzione(f.rpc, f.args(r || {}, v)) : L.crea(f.tab, f.corpo(r || {}, v)), (f.pericolo ? 'Non si annulla: ' : '') + (f.conferma || ''));
+  };
+  return h('form', { class: 'kp-blocco kp-funzione' + (f.pericolo ? ' pericolo' : ''), onSubmit: invia, 'aria-label': f.t, 'data-funzione': f.id },
+    campi.length ? h('div', { class: 'kp-filtri' }, campi.map(cc => campoForm(cc, base[cc[0]], pref))) : null,
+    f.nota ? h('p', { class: 'piccolo' }, f.nota) : null,
+    h('div', { class: 'kp-azioni' }, h('button', { class: 'btn' + (f.pericolo ? '' : ' pieno'), type: 'submit', disabled: puo ? null : true }, f.t)));
+}
+function funzioniRiga(c, id, r) {
+  const fs = (FUNZIONI[id] || []).filter(f => !f.generale && (!f.quando || f.quando(r)));
+  const el = MODIFICHE[id] && MODIFICHE[id].elimina;
+  if (!fs.length && !el) return null;
+  return h('div', { class: 'kp-funzioni' }, fs.map(f => formFunzione(c, id, f, r)),
+    el ? h('div', { class: 'kp-azioni' }, h('button', { class: 'btn', type: 'button', 'data-togli': '', disabled: L.stato() === 'pronta' && puoAdmin(c.sessione, 'klp.modifica') ? null : true,
+      onClick: () => scrivi(c, id, 'Togli la riga?', el[2] || 'togliere la riga', () => L.elimina(el[0], el[1], r[el[1]]), 'Non si annulla.') }, 'Togli')) : null);
+}
+function funzioniGenerali(c, id) {
+  const fs = (FUNZIONI[id] || []).filter(f => f.generale);
+  if (!fs.length) return null;
+  const aperta = st.gen === id;
+  if (!aperta) return h('div', { class: 'kp-azioni' }, fs.map(f => h('button', { class: 'btn pieno', type: 'button', 'data-generale': f.id, onClick: () => { st.gen = id; st.genF = f.id; st.errAz = ''; c.ridisegna(); } }, f.t)));
+  const f = fs.find(x => x.id === st.genF) || fs[0];
+  return h('section', { class: 'kp-dettaglio', 'aria-label': f.t },
+    h('div', { class: 'kp-dettaglio-testa' }, h('h3', { class: 'h-sez' }, f.t), h('button', { class: 'btn', type: 'button', onClick: () => { st.gen = null; c.ridisegna(); } }, 'Chiudi')),
+    st.errAz ? h('p', { class: 'avviso', role: 'alert' }, st.errAz) : null,
+    formFunzione(c, id, f, null),
+    L.stato() !== 'pronta' ? h('p', { class: 'piccolo' }, 'Si fa con i dati veri, su dashboard.keipaddock.com.') : null);
+}
+
 /** Scheda completa di una riga: tutti i campi, più i collegamenti (abbonamenti e uscite del pilota, dettaglio scout). */
 function riquadroDettaglio(id, c, r) {
   const v = VOCI_KLP[id], dati = vedeDatiPersonaliAdmin(c.sessione);
@@ -151,7 +193,7 @@ function riquadroDettaglio(id, c, r) {
     h('dl', { class: 'kp-campi' }, campi.map(([k, x]) => [h('dt', null, ((v.col || []).find(cc => cc[0] === k) || [])[1] || umano(k)), h('dd', null, x && typeof x === 'object' && !Array.isArray(x) ? h('code', null, JSON.stringify(x)) : fmt(x, tipoDi(k, x) === 'lung' ? null : tipoDi(k, x)))])),
     uid && id !== 'chat' && vedeSezioneAdminKlp(c, 'klp-comunicazione') ? h('a', { class: 'btn', href: '#/admin/klp-comunicazione', onClick: () => { st.aperta.chat = uid; schedaKlp('klp-comunicazione', 'chat'); } }, 'Apri la chat con il pilota') : null,
     st.errAz ? h('p', { class: 'avviso', role: 'alert' }, st.errAz) : null,
-    pulsantiAzioni(c, id, r), formModifica(c, id, r),
+    pulsantiAzioni(c, id, r), formModifica(c, id, r), funzioniRiga(c, id, r),
     blocchi.map(([t, b]) => h('div', { class: 'kp-blocco' }, h('h4', { class: 'kp-sotto-tit' }, t), b)));
 }
 
@@ -204,10 +246,9 @@ function riquadroAzione(id, c, r) {
    il Box resta com'è. Di partenza «Gestisci» per le voci che Salvo ha chiesto per prime. */
 // MIGRA-BOX-01 (Salvo, 10/12/2026 09:36: «non voglio vedere questo»): si apre sempre la vista della Dashboard.
 // Il Box resta solo come pulsante sulle voci che hanno ancora azioni da portare qui, e sparisce voce per voce.
-const DA_MIGRARE = {
-  utenti: 'piano, tipo, telefono e turni', team: 'contatti, posti e passaggio di piano', videochiamate: 'chiusura', whatsapp: 'segna inviato',
-  fondatori: 'gestione con Stripe', preventivo: 'crea e modifica', amici: 'segna premiato', codici: 'crea e modifica', news: 'invio vero',
-  social: 'pubblicazione', sistema: 'chiave delle mappe', piste: 'nuova pista', tracciati: 'editor del tracciato', pistecoda: 'decisione',
+const DA_MIGRARE = {   // Fase A fatta (10/12/2026): restano le azioni della Fase B (Edge Functions) e della Fase C (piste)
+  utenti: 'piano e accesso amministratore (account)', team: 'piloti del team e codici Stripe', fondatori: 'gestione con Stripe', amici: 'premio di un mese Pro',
+  news: 'invio vero', social: 'pubblicazione su Facebook e Instagram', sistema: 'chiave delle mappe', piste: 'nuova pista', tracciati: 'editor del tracciato', pistecoda: 'decisione',
 };
 const BOX_URL = 'https://kartlabpro.com/admin/#';
 function vistaBox(id) { return DA_MIGRARE[id] && st.vista[id] === 'box' ? 'box' : 'rapida'; }
@@ -256,8 +297,9 @@ function voceRapida(id, c) {
   return h('div', { 'data-voce': id }, sotto,
     st.esito ? esito(st.esito) : null,
     !aperta ? formNuovo(c, id) : null,
+    !aperta ? funzioniGenerali(c, id) : null,
     aperta ? (AZ[id] ? riquadroAzione(id, c, aperta) : riquadroDettaglio(id, c, aperta)) : null,
-    !aperta ? h('p', { class: 'piccolo' }, AZ[id] ? 'Tocca una riga per leggere e rispondere.' : MODIFICHE[id] && MODIFICHE[id].mod ? 'Tocca una riga per vedere i dettagli e modificarla.' : 'Tocca una riga per vedere tutti i dettagli.') : null,
+    !aperta ? h('p', { class: 'piccolo' }, AZ[id] ? 'Tocca una riga per leggere e rispondere.' : MODIFICHE[id] && MODIFICHE[id].mod || (FUNZIONI[id] || []).some(f => !f.generale) ? 'Tocca una riga per vedere i dettagli e modificarla.' : 'Tocca una riga per vedere tutti i dettagli.') : null,
     h('div', { class: 'kp-filtri' },
       v.cerca ? h('label', { class: 'kp-campo' }, h('span', null, 'Cerca'), h('input', { id: idCerca, type: 'search', value: st.q[id] || '',
         onInput: e => { st.q[id] = e.target.value; c.ridisegna(); setTimeout(() => { const el = document.getElementById(idCerca); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }, 0); } })) : null,

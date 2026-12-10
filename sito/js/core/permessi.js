@@ -82,6 +82,7 @@ const AZIONI_ADMIN = {
   'ikb.circuiti': ['dir', 'adm'],
   'preventivi.salva': ['dir', 'adm'],
   'klp.modifica': ['dir', 'adm'],
+  'klp.affiliazioni': ['dir'],                    // MIGRA-BOX-01: percentuale delle piste, solo con un accordo approvato
   'incidente.prendi_in_carico': ['dir', 'adm', 'ass', 'tec'],
   'assistenza.prendi_in_carico': ['dir', 'adm', 'ass'],
   'comunicazioni.fase': ['dir'],
