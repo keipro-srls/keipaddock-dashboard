@@ -202,20 +202,26 @@ function riquadroAzione(id, c, r) {
 /* Box incorporato (Salvo, 09/12/2026 08:40: «mancano un po' di funzioni»): ogni voce si può gestire con il Box di
    kartlabpro.com dentro KeiPaddock, con tutte le sue azioni, finché la versione nativa non c'è. Stesso codice e stessi dati:
    il Box resta com'è. Di partenza «Gestisci» per le voci che Salvo ha chiesto per prime. */
-const BOX_PRIMA = new Set(['tracciati', 'pistecoda', 'piste', 'team', 'abbonamenti', 'fondatori', 'sistema', 'utenti', 'whatsapp']);
+// MIGRA-BOX-01 (Salvo, 10/12/2026 09:36: «non voglio vedere questo»): si apre sempre la vista della Dashboard.
+// Il Box resta solo come pulsante sulle voci che hanno ancora azioni da portare qui, e sparisce voce per voce.
+const DA_MIGRARE = {
+  utenti: 'piano, tipo, telefono e turni', team: 'contatti, posti e passaggio di piano', videochiamate: 'chiusura', whatsapp: 'segna inviato',
+  fondatori: 'gestione con Stripe', preventivo: 'crea e modifica', amici: 'segna premiato', codici: 'crea e modifica', news: 'invio vero',
+  social: 'pubblicazione', sistema: 'chiave delle mappe', piste: 'nuova pista', tracciati: 'editor del tracciato', pistecoda: 'decisione',
+};
 const BOX_URL = 'https://kartlabpro.com/admin/#';
-function vistaBox(id) { return st.vista[id] || (BOX_PRIMA.has(id) && L.stato() === 'pronta' ? 'box' : 'rapida'); }
+function vistaBox(id) { return DA_MIGRARE[id] && st.vista[id] === 'box' ? 'box' : 'rapida'; }
 function selettoreVista(id, c) {
-  const v = vistaBox(id);
-  return h('div', { class: 'kp-vista', role: 'group', 'aria-label': 'Come vuoi vedere ' + VOCI_KLP[id].t },
-    [['rapida', 'Vista rapida'], ['box', 'Gestisci (Box)']].map(([k, t]) => h('button', { class: 'btn' + (v === k ? ' pieno' : ''), type: 'button', 'aria-pressed': v === k ? 'true' : 'false',
-      onClick: () => { st.vista[id] = k; c.ridisegna(); } }, t)));
+  if (!DA_MIGRARE[id]) return null;
+  const box = vistaBox(id) === 'box';
+  return h('div', { class: 'kp-vista', role: 'group', 'aria-label': 'Azioni non ancora nella Dashboard' },
+    h('span', { class: 'piccolo' }, 'Ancora solo nel vecchio Box: ' + DA_MIGRARE[id] + '. '),
+    h('button', { class: 'btn', type: 'button', 'data-box': id, 'aria-pressed': box ? 'true' : 'false', onClick: () => { st.vista[id] = box ? 'rapida' : 'box'; c.ridisegna(); } },
+      box ? 'Torna alla Dashboard' : 'Apri nel vecchio Box'));
 }
 function boxIncorporato(id) {
-  if (L.stato() !== 'pronta') return h('p', { class: 'kp-vuoto' }, 'Il Box si apre qui su keipaddock.com, con i dati veri.');
+  if (L.stato() !== 'pronta') return h('p', { class: 'kp-vuoto' }, 'Il Box si apre qui su dashboard.keipaddock.com, con i dati veri.');
   return h('div', { class: 'kp-box-wrap' },
-    h('p', { class: 'piccolo' }, 'È il Box di kartlabpro.com: la prima volta entra con il tuo account KartLab Pro. Quello che fai qui vale anche nel Box. ',
-      h('a', { href: BOX_URL + id, target: '_blank', rel: 'noopener' }, 'Apri in una scheda')),
     h('iframe', { class: 'kp-box', src: BOX_URL + id, title: 'Box di KartLab Pro · ' + VOCI_KLP[id].t, referrerpolicy: 'no-referrer' }));
 }
 
