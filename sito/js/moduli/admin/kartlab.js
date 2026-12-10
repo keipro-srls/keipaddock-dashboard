@@ -37,6 +37,16 @@ function tabellaAuto(righe, etichetta, dati) {
   const chiavi = [...new Set(righe.flatMap(r => Object.keys(r || {})))].filter(k => dati || !PERS.test(k)).filter(k => !/(^id$|_id$|^user_id$)/.test(k)).slice(0, 8);
   return tabella(chiavi.map(k => ({ t: umano(k), num: righe.some(r => typeof (r || {})[k] === 'number'), v: r => fmt((r || {})[k], tipoDi(k, (r || {})[k])) })), righe, { etichetta });
 }
+const testoScalare = (k, v, tipo) => v === null ? null : typeof v === 'number'
+  ? (tipo === 'eur' || /cent$/.test(k) ? (v / 100).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €' : num(v))
+  : typeof v === 'boolean' ? (v ? 'Sì' : 'No') : String(v);
+/** Numeri di una voce: con «campi» nell'ordine e con i nomi scelti (un nome null = non si mostra), il resto in fondo; senza, i primi 12. */
+function numeriVoce(scalari, voce) {
+  if (!voce.campi) return scalari.slice(0, 12).map(([k, v]) => [umano(k), testoScalare(k, v)]);
+  const m = new Map(scalari), noti = new Set(voce.campi.map(c => c[0]));
+  return voce.campi.filter(([k, t]) => t && m.has(k)).map(([k, t, tipo, nota]) => [t, testoScalare(k, m.get(k), tipo), nota || null])
+    .concat(scalari.filter(([k]) => !noti.has(k)).map(([k, v]) => [umano(k), testoScalare(k, v)]));
+}
 function generico(d, voce, dati) {
   if (Array.isArray(d)) return d.length ? tabellaAuto(d, voce.t, dati) : h('p', { class: 'kp-vuoto' }, 'Nessuna riga.');
   if (!d || typeof d !== 'object') return h('p', null, fmt(d));
@@ -44,7 +54,7 @@ function generico(d, voce, dati) {
   const liste = Object.entries(d).filter(([, v]) => Array.isArray(v) && v.length && typeof v[0] === 'object');
   const oggetti = Object.entries(d).filter(([, v]) => v && typeof v === 'object' && !Array.isArray(v));
   return h('div', null,
-    scalari.length ? riquadri(scalari.slice(0, 12).map(([k, v]) => [umano(k), v === null ? null : (typeof v === 'number' ? (/cent$/.test(k) ? (v / 100).toLocaleString('it-IT') + ' €' : num(v)) : typeof v === 'boolean' ? (v ? 'Sì' : 'No') : String(v))])) : null,
+    scalari.length ? riquadri(numeriVoce(scalari, voce)) : null,
     oggetti.map(([k, v]) => h('section', { class: 'kp-blocco' }, h('h3', { class: 'h-sez' }, umano(k)), generico(v, voce, dati))),
     liste.map(([k, v]) => h('section', { class: 'kp-blocco' }, h('h3', { class: 'h-sez' }, umano(k) + ' · ' + v.length), tabellaAuto(v, umano(k), dati))));
 }

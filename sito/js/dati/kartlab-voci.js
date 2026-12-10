@@ -17,7 +17,15 @@ export const GRUPPI_KLP = [
 
 const P = 'pers';
 export const VOCI_KLP = {
-  panoramica: { t: 'Panoramica', rpc: 'admin_oggi', sotto: 'Il riassunto di oggi: iscritti, prove, pagamenti, caricamenti.' },
+  // campi: ordine e nomi chiari dei numeri di karting.admin_oggi (Salvo, 10/12/2026: «oggi non si è iscritto nessuno» e la pagina diceva «Reg oggi 3»,
+  // che erano le aperture della pagina Registrati, non iscrizioni). Le chiavi non elencate seguono in fondo con il nome tecnico.
+  panoramica: { t: 'Panoramica', rpc: 'admin_oggi', sotto: 'Il riassunto di oggi: iscritti, visite, caricamenti, pagamenti e cose da leggere.',
+    campi: [['iscritti_oggi', 'Iscritti oggi', 'num', 'account nuovi, senza admin e collaudi'], ['iscritti_ieri', 'Iscritti ieri', 'num'], ['iscritti_tot', 'Iscritti in tutto', 'num'],
+      ['reg_oggi', 'Pagina Registrati aperta', 'num', 'oggi: visite alla pagina, non iscrizioni'], ['visite_oggi', 'Visite oggi', 'num'], ['visite_ieri', 'Visite ieri', 'num'],
+      ['turni_oggi', 'Turni caricati oggi', 'num'], ['piloti_oggi', 'Piloti che hanno caricato oggi', 'num'], ['senza_giri', 'Iscritti senza giri', 'num', 'iscritti da più di 2 giorni'],
+      ['incassi_oggi', 'Incassi oggi', 'eur', 'abbonamenti pagati iniziati oggi'], ['pagamenti_aperti', 'Pagamenti lasciati a metà', 'num', 'oggi'], ['pagamenti_problemi', 'Pagamenti non riusciti', 'num', 'abbonamenti in ritardo su Stripe'],
+      ['messaggi', 'Messaggi nuovi', 'num'], ['segnalazioni', 'Segnalazioni nuove', 'num'], ['chat', 'Chat da leggere', 'num'], ['vc_richieste', 'Videochiamate da confermare', 'num'],
+      ['giorno', null]] },
   statistiche: { t: 'Statistiche', rpc: 'admin_statistiche', args: { p_giorni: 30 }, sotto: 'Gli ultimi 30 giorni.' },
   sessioni: { t: 'Sessioni in pista', rpc: 'admin_sessioni', args: { p_giorni: 30 }, cerca: ['nome', 'pista'],
     col: [['data', 'Giorno', 'dt'], ['nome', 'Pilota'], ['pista', 'Pista'], ['sessione', 'Sessione'], ['giri', 'Giri', 'num'], ['best', 'Best', 'tempo'], ['file_origine', 'Cronometro']] },
