@@ -10,16 +10,15 @@ import { avviaTabelleOrdinabili } from './core/ordina-tabelle.js';
 // «reale» cambia solo la fonte dei dati e l'accesso.
 const REALE = CONFIG.modo === 'reale';
 // PADDOCK-DASHBOARD-01 (Salvo, 10/12/2026): manager.keipaddock.com è solo per gli affiliati (#/p/…).
-// L'area interna #/admin è passata a dashboard.keipaddock.com: chi ci arriva qui viene mandato lì, stesso indirizzo interno.
-if (typeof location !== 'undefined' && location.hostname === 'manager.keipaddock.com' && /^#\/?admin/.test(location.hash)) {
-  location.replace('https://dashboard.keipaddock.com/' + location.hash); await new Promise(() => {});
-}
-if (typeof location !== 'undefined' && location.hostname === 'manager.keipaddock.com') window.addEventListener('hashchange', () => {
-  if (/^#\/?admin/.test(location.hash)) location.replace('https://dashboard.keipaddock.com/' + location.hash);
-});
+// L'area interna #/admin vive solo su dashboard.keipaddock.com (vedi sotto per keipaddock.com/admin).
+// MANAGER-SEPARATO-01 (Salvo, 10/12/2026 15:32: «manager.keipaddock.com mi riporta su dashboard. Non va bene»; 15:28: «manager e
+// dashboard devono essere due cose distinte e separate»): il Manager non porta mai alla Dashboard. Un vecchio indirizzo #/admin
+// sul Manager torna alla pagina iniziale del Manager (le piste dell'utente).
+const MANAGER = typeof location !== 'undefined' && location.hostname === 'manager.keipaddock.com';
+if (MANAGER && /^#\/?admin/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search);
+if (MANAGER) window.addEventListener('hashchange', () => { if (/^#\/?admin/.test(location.hash)) location.replace('#/'); });
 // PADDOCK-DASHBOARD-01: l'interno di KeiPRO vive su dashboard.keipaddock.com. manager.keipaddock.com resta per le piste (#/p/…).
 const VERSO_DASHBOARD = (() => { const d = CONFIG.dashboard; if (!d || !d.attiva || typeof location === 'undefined') return null;
-  if (location.hostname === 'manager.keipaddock.com' && /^#\/?admin/.test(location.hash)) return d.url + '/' + location.hash;
   if (/^(www\.)?keipaddock\.com$/.test(location.hostname) && /\/admin(\/|$)/.test(location.pathname)) return d.url + '/' + (location.hash || '#/admin/control-room');
   return null; })();
 if (VERSO_DASHBOARD) { location.replace(VERSO_DASHBOARD); await new Promise(() => {}); }
@@ -129,6 +128,7 @@ function percorso() {
 function rottaPredefinita() {
   // DIR-MANAGER-01: sul Manager (manager.keipaddock.com) la Direzione entra nelle piste come amministratore, non nell'interno
   if (REALE && !CONFIG.soloAdmin && ruoloInternoValido(sessione.interno) && sessione.membri.length) return '#/p/' + sessione.membri[0].partnerId + '/mezzi';
+  if (MANAGER) return sessione.membri.length ? '#/p/' + sessione.membri[0].partnerId + '/oggi' : '#/negato';   // sul Manager mai l'interno
   if (ruoloInternoValido(sessione.interno)) return REALE && !CONFIG.soloAdmin ? '#/admin/' + (vedeSezioneAdmin(sessione, 'partner') ? 'partner' : 'catalogo') : (conP0() ? '#/admin/home' : '#/admin/control-room');   // Dashboard: si apre la Control Room; P0: Decisioni
   if (sessione.membri.length) return '#/p/' + sessione.membri[0].partnerId + '/oggi';
   return '#/negato';
