@@ -278,7 +278,16 @@ body.ikm .gruppo-et{font-size:13px;color:var(--ink3);padding:16px 12px 6px}
 .ikm-riepilogo{background:var(--bg);border-radius:20px;padding:22px;display:flex;flex-direction:column;gap:10px;box-shadow:var(--ik-ombra)}
 .ikm-riep-tit{font-size:19px;font-weight:600}
 @media (min-width:900px){ .ikm-due{grid-template-columns:minmax(0,1fr) 320px} .ikm-riepilogo{position:sticky;top:16px} }
-@media (max-width:899px){ .ikm-riepilogo{position:sticky;bottom:72px;z-index:2;box-shadow:0 8px 30px rgba(0,0,0,.18)} }
+@media (max-width:899px){ .ikm-riepilogo{position:static;box-shadow:0 8px 30px rgba(0,0,0,.12);padding:14px 16px;gap:6px;border-radius:18px}
+  .ikm-riepilogo .num{font-size:30px!important;line-height:1.1}
+  .ikm-riepilogo .ikm-riep-tit{font-size:16px}
+  .ikm-riepilogo label{font-size:13px!important;margin-top:0!important}
+  .ikm-riepilogo input{height:44px!important;font-size:18px!important}
+  .ikm-riepilogo .btn{min-height:52px!important;font-size:18px!important} }
+/* Manager: un campo di ricerca dentro una colonna non si allunga (lasciava un buco sopra l'elenco dei clienti) */
+[style*="flex-direction:column"]>.cerca-campo{flex:0 0 auto}
+/* Manager sul telefono: nelle tabelle i valori non vanno a capo (il telefono si spezzava in tre righe), la tabella scorre di lato */
+@media (max-width:700px){ .tab-scroll table.dati td{white-space:nowrap} }
 .ikm-tessere{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
 .ikm-tessera{display:flex;align-items:center;gap:14px;min-height:72px;padding:14px 20px;border-radius:18px;background:var(--bg);color:var(--ink);text-decoration:none;box-shadow:var(--ik-ombra)}
 .ikm-tessera > span{display:flex;flex-direction:column;gap:2px}
@@ -287,3 +296,36 @@ body.ikm .gruppo-et{font-size:13px;color:var(--ink3);padding:16px 12px 6px}
 .ikm-tessera svg{color:var(--az);flex:none}
 .ikm-tessera:hover{background:var(--surf)}
 .ikm-tessera:focus-visible{outline:2px solid var(--az);outline-offset:2px}
+/* KeiPaddock Manager: la scritta «Manager» sotto il logo (Salvo, 09/12/2026 11:14) */
+@media (min-width:900px){ body.ikm .lato .marchio{flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;height:auto;padding:0 12px} }
+/* Calendario › Mese (stile Manager TheFork, Salvo 09/12/2026) */
+.cm-barra{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.cm-sel{display:flex;align-items:center;gap:4px;border:1px solid var(--line2);border-radius:var(--r-control);background:var(--surf);height:var(--touch);padding:0 6px}
+.cm-sel b{min-width:140px;text-align:center;font-weight:600}
+.cm-sel b.cm-mese::first-letter{text-transform:uppercase}
+.cm-sel .btn-testo{min-width:36px;font-size:20px;text-decoration:none}
+.cm-spazio{flex:1}
+.cm-tot{display:flex;flex-direction:column;font-size:13px;color:var(--ink2);line-height:1.35}
+.cm-tot b{color:var(--ink);font-weight:600}
+.cal-mese{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-left:1px solid var(--line2);border-top:1px solid var(--line2)}
+.cm-tg{padding:10px 0;text-align:center;font-weight:600;font-size:14px;border-right:1px solid var(--line2);border-bottom:1px solid var(--line2);background:var(--bg)}
+.cm-g{all:unset;box-sizing:border-box;display:flex;flex-direction:column;gap:6px;min-height:128px;padding:10px 8px;border-right:1px solid var(--line2);border-bottom:1px solid var(--line2);background:var(--surf);cursor:pointer;min-width:0}
+.cm-g:hover{background:var(--bg)}
+.cm-g:focus-visible{outline:2px solid var(--azione,#0071E3);outline-offset:-2px}
+.cm-g.chiuso{background:var(--card2,#EEF0F0)}
+.cm-g.fuori .cm-num,.cm-g.fuori .cm-voce,.cm-g.passato .cm-voce{opacity:.5}
+.cm-num{font-size:13px;color:var(--ink2);width:24px;height:24px;display:flex;align-items:center;justify-content:center;border-radius:50%}
+.cm-num.oggi{background:var(--ink);color:var(--surf);font-weight:700}
+.cm-chiuso{display:inline-flex;align-items:center;gap:6px;align-self:flex-start;padding:3px 8px;border-radius:6px;background:var(--line2);font-size:13px;color:var(--ink2)}
+.cm-voce{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:4px 8px;border-radius:6px;background:var(--bg);font-size:13px;min-width:0}
+.cm-nome{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cm-n{display:inline-flex;align-items:center;gap:3px;font-weight:600;flex:none}
+.cm-ev{background:rgba(0,113,227,.08)}
+@media (max-width:899px){ .cm-g{min-height:72px;padding:6px 4px} .cm-nome{display:none} .cm-voce{justify-content:center;padding:3px} .cm-chiuso{font-size:0;padding:4px} .cm-tot{flex-direction:row;gap:12px} }
+/* Amministrazione: schede come le Impostazioni di TheFork */
+.amm-schede{columns:4 260px;column-gap:16px}
+.amm-scheda{break-inside:avoid;display:flex;flex-direction:column;margin:0 0 16px;padding:20px;border:1px solid var(--line2);border-radius:12px;background:var(--surf)}
+.amm-scheda h2{display:flex;align-items:center;gap:10px;font-size:18px;font-weight:600;margin:0 0 10px}
+.amm-scheda a{color:inherit;text-decoration:none;padding:9px 0;font-size:15px}
+.amm-scheda a:hover{text-decoration:underline}
+.amm-scheda a:focus-visible{outline:2px solid var(--ink);outline-offset:2px;border-radius:4px}

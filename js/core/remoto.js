@@ -31,9 +31,28 @@ async function chiama(percorso, opz = {}) {
   }
   return dati;
 }
+// Ricaricando si resta dentro (Salvo 08/12). Dal 10/12 (Salvo: «ogni volta che ricarico mi richiede l'accesso») il token di rinnovo
+// sta in localStorage: si resta dentro anche aprendo una scheda nuova o riaprendo il browser, finché non si preme Esci.
+// Solo il token di rinnovo, mai la password; Esci lo cancella e lo revoca sul server.
+const CHIAVE_MEMO = 'ikmR';
+const memo = {
+  get() { try { return localStorage.getItem(CHIAVE_MEMO) || sessionStorage.getItem(CHIAVE_MEMO) || null; } catch { return null; } },
+  set(v) { try { if (v) localStorage.setItem(CHIAVE_MEMO, v); else localStorage.removeItem(CHIAVE_MEMO); sessionStorage.removeItem(CHIAVE_MEMO); } catch { /* */ } },
+};
+// un solo rinnovo alla volta: più richieste insieme alla scadenza non usano due volte lo stesso token di rinnovo
+let rinnovoInCorso = null;
 function salvaSessione(d) {
   sessione = { access_token: d.access_token, refresh_token: d.refresh_token, scade: Date.now() + (d.expires_in || 3600) * 1000, utente: d.user, aal: aal(d.access_token) };
-  avvisa(); return sessione;
+  memo.set(d.refresh_token); avvisa(); return sessione;
+}
+export async function ripristina(fattore) {
+  const r = memo.get(); if (!r) return null;
+  try { const s = salvaSessione(await chiama('/auth/v1/token?grant_type=refresh_token', { method: 'POST', headers: intestazioni(), body: JSON.stringify({ refresh_token: r }) })); return fattore === false || s.aal === 'aal2' ? s : null; }
+  catch (e) {
+    // si cancella solo se il server dice che il token non vale più; senza rete si riprova al prossimo caricamento
+    if (e && e.stato >= 400 && e.stato < 500 && memo.get() === r) memo.set(null);
+    return null;
+  }
 }
 
 /** Accesso con l'account KartLab Pro. Se l'account ha il TOTP, la sessione resta aal1 finché non si verifica il codice. */
@@ -43,7 +62,7 @@ export async function accedi(email, password) {
 }
 export async function esci() {
   if (sessione) { try { await chiama('/auth/v1/logout', { method: 'POST', headers: intestazioni(sessione.access_token) }); } catch { /* la sessione si chiude comunque */ } }
-  sessione = null; avvisa();
+  sessione = null; memo.set(null); avvisa();
 }
 /** Fattori TOTP verificati dell'utente (Supabase li espone nell'utente). */
 export function fattoriTotp() { return ((sessione && sessione.utente && sessione.utente.factors) || []).filter(f => f.factor_type === 'totp' && f.status === 'verified'); }
@@ -70,8 +89,13 @@ export async function verificaCodice(codice, fattoreId) {
 }
 async function rinnova() {
   if (!sessione || Date.now() < sessione.scade - 60000) return;
-  const d = await chiama('/auth/v1/token?grant_type=refresh_token', { method: 'POST', headers: intestazioni(), body: JSON.stringify({ refresh_token: sessione.refresh_token }) });
-  salvaSessione(d);
+  if (!rinnovoInCorso) {
+    // un'altra scheda può aver già rinnovato: in quel caso si usa il suo token, quello vecchio non vale più
+    const altro = memo.get(), token = altro && altro !== sessione.refresh_token ? altro : sessione.refresh_token;
+    rinnovoInCorso = chiama('/auth/v1/token?grant_type=refresh_token', { method: 'POST', headers: intestazioni(), body: JSON.stringify({ refresh_token: token }) })
+      .then(salvaSessione).finally(() => { rinnovoInCorso = null; });
+  }
+  await rinnovoInCorso;
 }
 export const sessioneAttiva = () => sessione;
 /** Token valido della sessione (rinnovato se sta per scadere): per le letture di KartLab Pro in KeiPaddock. */

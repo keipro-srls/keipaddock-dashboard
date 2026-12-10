@@ -8,7 +8,7 @@ export function setEsito(voce, t) { esitoUltimo = { voce, t }; }
 export function testata(c, voce, titolo, sotto, destra) {
   return [
     h('div', { stile: 'display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap' },
-      h('div', { stile: 'display:flex;flex-direction:column;gap:4px' }, h('p', { class: 'data' }, c.F.nomePartner(c.pid) + (sotto ? ' · ' + sotto : '')), h('h1', { class: 'h-pag' }, titolo),
+      h('div', { stile: 'display:flex;flex-direction:column;gap:4px' }, h('p', { class: 'data' }, c.F.nomePartner(c.pid) + (sotto && sotto !== c.F.nomePartner(c.pid) ? ' · ' + sotto : '')), h('h1', { class: 'h-pag' }, titolo),
         descrizione(voce, titolo) ? h('p', { class: 'testo2 desc-pag', stile: 'margin:2px 0 0;font-size:15px;max-width:640px' }, descrizione(voce, titolo)) : null),
       destra || null),
     esitoUltimo.voce === voce && esitoUltimo.t ? esito(esitoUltimo.t) : null,

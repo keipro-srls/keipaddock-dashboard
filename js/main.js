@@ -8,6 +8,14 @@ import { RUOLI_INTERNI, RUOLI_PARTNER, vedeSezioneAdmin, ruoloInternoValido, ved
 import { CONFIG } from './config.js';
 // «reale» cambia solo la fonte dei dati e l'accesso.
 const REALE = CONFIG.modo === 'reale';
+// PADDOCK-DASHBOARD-01 (Salvo, 10/12/2026): manager.keipaddock.com è solo per gli affiliati (#/p/…).
+// L'area interna #/admin è passata a dashboard.keipaddock.com: chi ci arriva qui viene mandato lì, stesso indirizzo interno.
+if (typeof location !== 'undefined' && location.hostname === 'manager.keipaddock.com' && /^#\/?admin/.test(location.hash)) {
+  location.replace('https://dashboard.keipaddock.com/' + location.hash); await new Promise(() => {});
+}
+if (typeof location !== 'undefined' && location.hostname === 'manager.keipaddock.com') window.addEventListener('hashchange', () => {
+  if (/^#\/?admin/.test(location.hash)) location.replace('https://dashboard.keipaddock.com/' + location.hash);
+});
 // PADDOCK-DASHBOARD-01: l'interno di KeiPRO vive su dashboard.keipaddock.com. manager.keipaddock.com resta per le piste (#/p/…).
 const VERSO_DASHBOARD = (() => { const d = CONFIG.dashboard; if (!d || !d.attiva || typeof location === 'undefined') return null;
   if (location.hostname === 'manager.keipaddock.com' && /^#\/?admin/.test(location.hash)) return d.url + '/' + location.hash;
@@ -303,7 +311,7 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => di
 // ═══ Modalità reale: accesso con l'account KartLab Pro ═══
 // Admin reale: solo le sezioni collegate al database (D1–D4).
 // Le altre lavorano ancora su dati dimostrativi e nella modalità reale non compaiono.
-const SEZIONI_ADMIN_REALI = [...(CONFIG.dashboardDb ? ['approvazioni'] : []), 'control-room', 'sagome', 'catalogo', 'partner', 'ikb-circuiti', 'preventivi', 'klp-oggi', 'klp-persone', 'klp-soldi', 'klp-comunicazione', 'klp-sito', 'klp-piste', 'klp-tecnica', 'resa-piste'];
+const SEZIONI_ADMIN_REALI = [...(CONFIG.dashboardDb ? ['approvazioni'] : []), 'control-room', 'sagome', 'catalogo', 'partner', 'ikb-circuiti', 'preventivi', 'klp-oggi', 'klp-persone', 'klp-soldi', 'klp-comunicazione', 'klp-sito', 'klp-piste', 'klp-tecnica', 'resa-piste', 'calendario-pagamenti'];
 if (REALE) F.suAggiornamento(e => { if (e && e.errore) erroreServer = e.errore; disegna(); });
 async function aggiorna() {
   if (REALE) {
@@ -312,12 +320,12 @@ async function aggiorna() {
   }
   disegna();
 }
-async function costruisciSessione() {
+async function costruisciSessione(r) {
   const s = RM.sessioneAttiva();
   const [circuiti, interno] = await Promise.all([F.caricaCircuiti(), RM.rpc('ruolo_interno').catch(() => null)]);
   sessioneReale = { id: s.utente.id, nome: s.utente.email, interno: interno || null, oggi: F.oggi(), delegaAttiva: null,
     membri: circuiti.map(c => ({ partnerId: c.circuito_id, ruolo: ['titolare', 'amministratore'].includes(c.ruolo) ? 'titolare' : c.ruolo === 'cassa' ? 'cassa' : 'operatore', permessi: [] })) };
-  sessione = sessioneReale; location.hash = rottaPredefinita(); aggiorna();
+  sessione = sessioneReale; if (!r || location.hash.length < 3) location.hash = rottaPredefinita(); aggiorna();
 }
 function accessoReale() {
   const st = passoAccesso;
@@ -343,4 +351,4 @@ function accessoReale() {
     MARCHIO_IKERBS ? h('p', { class: 'piccolo', 'data-marchio-accesso': '' }, 'KeiPaddock Manager') : null, h('h1', { class: 'h-pag' }, 'Accesso al gestionale'), corpo);
 }
 
-aggiorna();
+REALE && await RM.ripristina(CONFIG.secondoFattore) ? costruisciSessione(1).catch(esci) : aggiorna();

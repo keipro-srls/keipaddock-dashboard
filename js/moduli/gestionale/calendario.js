@@ -1,19 +1,20 @@
 // Calendario · decisione 5: barra di capacità, «Vendibili ora»; riduzione con risorsa, decorrenza, durata e motivo.
 // 0.2: celle e capacità dal motore unico; blocchi del calendario (manutenzione, evento) con motivo, visibili in timeline e orari.
-import { h, ICONE, conferma, schedeTab } from '../../core/ui.js';
+import { h, ICONE, conferma, schedeTab, icona } from '../../core/ui.js';
 import { puoPartner } from '../../core/permessi.js';
 import * as M from '../../core/motore.js';
 import { testata, nessunDato, agisci, vista, navigaGiorni, menu } from './_voce.js';
 
 let nuovoBlocco = null;
-let scheda = 'settimana';
+let scheda = 'mese';
 export default {
   id: 'calendario', titolo: 'Calendario', icona: ICONE.calendario,
   render(c) {
     const d = c.dati;
     if (!d || !d.sede) return h('div', null, testata(c, 'calendario', 'Calendario'), nessunDato(c));
-    if (c.id && ['settimana', 'speciali', 'giornata'].includes(c.id)) scheda = c.id;
-    const tabs = schedeTab([['settimana', 'Settimana tipo'], ['speciali', 'Chiusure, eventi e gare'], ['giornata', 'Giornata']], scheda, x => { scheda = x; c.ridisegna(); });
+    if (c.id && ['mese', 'settimana', 'speciali', 'giornata'].includes(c.id)) scheda = c.id;
+    const tabs = schedeTab([['mese', 'Mese'], ['settimana', 'Settimana tipo'], ['speciali', 'Chiusure, eventi e gare'], ['giornata', 'Giornata']], scheda, x => { scheda = x; c.ridisegna(); });
+    if (scheda === 'mese') return h('div', { class: 'colonna' }, tabs, meseVista(c));
     if (scheda === 'settimana') return h('div', { class: 'colonna' }, testata(c, 'calendario', 'Calendario', scheda === 'settimana' ? 'settimana tipo' : 'giorni speciali'), tabs, settimana(c));
     if (scheda === 'speciali') return h('div', { class: 'colonna' }, testata(c, 'calendario', 'Calendario', scheda === 'settimana' ? 'settimana tipo' : 'giorni speciali'), tabs, speciali(c));
     return h('div', { class: 'colonna' }, tabs, giornata(c));
@@ -183,4 +184,80 @@ function speciali(c) {
         ne.errore ? h('p', { class: 'avviso', role: 'alert', stile: 'flex-basis:100%' }, ne.errore) : null)
         : h('button', { class: 'btn', stile: 'align-self:flex-start', id: 'ev-nuovo', onClick: () => { nuovoEvento = { tipo: 'Gara', nome: '', data: M.piuGiorni(oggi, 7), da: '09:00', a: '18:00', riservata: true }; c.ridisegna(); } }, '+ Evento o gara')) : null),
     h('p', { class: 'piccolo' }, 'Una chiusura non annulla le prenotazioni già prese: restano valide e compaiono in Pista › Da gestire.'));
+}
+
+// ---------- Mese: come il calendario dei servizi del Manager di TheFork (Salvo, 09/12/2026 11:15).
+// Ogni giorno mostra le fasce aperte con i piloti prenotati; i giorni chiusi sono grigi; un clic apre la giornata.
+const MESI = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];
+let mese = null, filtroSv = '', nuovaChiusura = null;
+const contaPren = (b) => M.VALIDE.includes(b.stato) || b.stato === 'In attesa';
+function meseVista(c) {
+  const sede = c.dati.sede, oggi = c.F.oggi(), puo = puoPartner(c.ctx, 'calendario.configura');
+  if (!mese) mese = oggi.slice(0, 7);
+  const [anno, mm] = mese.split('-').map(Number);
+  const primo = mese + '-01', ultimo = mese + '-' + String(new Date(Date.UTC(anno, mm, 0)).getUTCDate()).padStart(2, '0');
+  const inizio = M.piuGiorni(primo, -((M.giornoSett(primo) + 6) % 7)), fine = M.piuGiorni(ultimo, (7 - M.giornoSett(ultimo)) % 7);
+  const servizi = sede.servizi.filter(sv => M.servizioAttivo(sv));
+  const sv = servizi.find(x => x.id === filtroSv) || null;
+  const pren = sede.prenotazioni.filter(b => contaPren(b) && (!sv || b.servizio === sv.id));
+  const delMese = pren.filter(b => b.data >= primo && b.data <= ultimo);
+  const piloti = delMese.reduce((n, b) => n + (b.piloti || 0), 0);
+  const cambiaMese = (n) => { const d = new Date(Date.UTC(anno, mm - 1 + n, 1)); mese = d.toISOString().slice(0, 7); c.ridisegna(); };
+  const cambiaSv = (n) => { const l = ['', ...servizi.map(x => x.id)]; filtroSv = l[(l.indexOf(filtroSv) + n + l.length) % l.length]; c.ridisegna(); };
+  const apri = (d) => { vista(c).data = d; scheda = 'giornata'; c.ridisegna(); };
+  const settimane = [];
+  for (let d = inizio; d <= fine; d = M.piuGiorni(d, 7)) settimane.push(Array.from({ length: 7 }, (_, i) => M.piuGiorni(d, i)));
+  const giorno = (d) => {
+    const fs = M.fasce(sede, d), chiusa = !fs.length || (sede.operativo && sede.operativo[d] && sede.operativo[d].stato === 'chiusa');
+    const fuori = d < primo || d > ultimo, passato = d < oggi;
+    const ev = (sede.eventi || []).filter(e => e.data === d);
+    const voci = chiusa ? [] : fs.map(f => {
+      const n = pren.filter(b => b.data === d && b.ora >= f.da && b.ora < f.a).reduce((t, b) => t + (b.piloti || 0), 0);
+      return h('span', { class: 'cm-voce', title: (f.nome || nomeFascia(f.da)) + ' ' + f.da + '–' + f.a + ' · ' + n + ' piloti' }, h('span', { class: 'cm-nome' }, f.nome || nomeFascia(f.da)),
+        h('span', { class: 'cm-n', 'aria-label': n + ' piloti' }, icona(ICONE.clienti, 13), String(n)));
+    });
+    return h('button', { type: 'button', class: 'cm-g' + (chiusa ? ' chiuso' : '') + (fuori ? ' fuori' : '') + (passato ? ' passato' : ''), 'data-giorno': d,
+      'aria-label': M.dataLunga(d) + (chiusa ? ', chiuso' : ''), onClick: () => apri(d) },
+      h('span', { class: 'cm-num' + (d === oggi ? ' oggi' : '') }, String(Number(d.slice(8)))),
+      chiusa ? h('span', { class: 'cm-chiuso' }, icona(ICONE.lucchetto, 13), 'Chiuso') : null,
+      voci, ev.map(e => h('span', { class: 'cm-voce cm-ev' }, h('span', { class: 'cm-nome' }, e.tipo + ' · ' + e.nome))));
+  };
+  const nc = nuovaChiusura;
+  const salvaChiusura = async () => {
+    if (!nc.dal || !nc.al || nc.al < nc.dal || nc.dal < oggi || !nc.motivo.trim()) { nc.errore = 'Scegli le date (da oggi in poi, «al» non prima di «dal») e scrivi il motivo.'; c.ridisegna(); return; }
+    const giorni = []; for (let d = nc.dal; d <= nc.al; d = M.piuGiorni(d, 1)) giorni.push(d);
+    if (giorni.length > 366) { nc.errore = 'Al massimo un anno alla volta.'; c.ridisegna(); return; }
+    const prese = sede.prenotazioni.filter(b => giorni.includes(b.data) && contaPren(b) && b.stato !== 'Completata').length;
+    const r = await conferma({ titolo: 'Chiudere la pista dal ' + M.dataBreve(nc.dal) + ' al ' + M.dataBreve(nc.al) + '?', etichetta: 'Chiudi il periodo', azione: 'togliere ' + giorni.length + (giorni.length === 1 ? ' giorno' : ' giorni') + ' dalla vendita',
+      perimetro: sede.nome + ' · ' + M.dataLunga(nc.dal) + ' – ' + M.dataLunga(nc.al),
+      conseguenze: [prese ? prese + ' prenotazioni già prese restano valide e vanno in «Da gestire»: nessun annullamento automatico' : 'nessuna prenotazione già presa in quei giorni', 'la pagina pubblica mostra i giorni come chiusi'], responsabilita: 'personale del circuito' });
+    if (!r) return;
+    c.F.scriviSede(c.pid, s => { const l = s.cfg.orari.chiusure = s.cfg.orari.chiusure || []; s.cfg.orari.motivi = s.cfg.orari.motivi || {};
+      for (const d of giorni) { if (!l.includes(d)) l.push(d); s.cfg.orari.motivi[d] = nc.motivo.trim(); } });
+    agisci(c, 'calendario', 'calendario.configura', sede.nome + ' · ' + M.dataBreve(nc.dal) + '–' + M.dataBreve(nc.al) + ' · ' + nc.motivo.trim(), 'Periodo di chiusura registrato'); nuovaChiusura = null; c.ridisegna();
+  };
+  return h('div', { class: 'colonna cal-mese-vista' },
+    testata(c, 'calendario', 'Calendario', MESI[mm - 1] + ' ' + anno),
+    h('div', { class: 'cm-barra' },
+      h('button', { class: 'btn', onClick: () => { mese = oggi.slice(0, 7); c.ridisegna(); } }, 'Oggi'),
+      h('div', { class: 'cm-sel', role: 'group', 'aria-label': 'Mese' },
+        h('button', { class: 'btn-testo', 'aria-label': 'Mese precedente', onClick: () => cambiaMese(-1) }, '‹'), h('b', { class: 'cm-mese' }, MESI[mm - 1] + ' ' + anno),
+        h('button', { class: 'btn-testo', 'aria-label': 'Mese successivo', onClick: () => cambiaMese(1) }, '›')),
+      servizi.length ? h('div', { class: 'cm-sel', role: 'group', 'aria-label': 'Servizio' },
+        h('button', { class: 'btn-testo', 'aria-label': 'Servizio precedente', onClick: () => cambiaSv(-1) }, '‹'), h('b', null, sv ? sv.nome : 'Tutti i servizi'),
+        h('button', { class: 'btn-testo', 'aria-label': 'Servizio successivo', onClick: () => cambiaSv(1) }, '›')) : null,
+      h('span', { class: 'cm-spazio' }),
+      h('span', { class: 'cm-tot' }, h('span', null, 'Piloti: ', h('b', null, String(piloti))), h('span', null, 'Prenotazioni: ', h('b', null, String(delMese.length)))),
+      puo ? h('button', { class: 'btn pieno', id: 'cm-chiusura', onClick: () => { nuovaChiusura = { dal: M.piuGiorni(oggi, 1), al: M.piuGiorni(oggi, 1), motivo: '' }; c.ridisegna(); } }, 'Aggiungi periodo di chiusura') : null,
+      puo ? h('button', { class: 'btn', id: 'cm-crea', onClick: () => { nuovoEvento = { tipo: 'Gara', nome: '', data: M.piuGiorni(oggi, 7), da: '09:00', a: '18:00', riservata: true }; scheda = 'speciali'; c.ridisegna(); } }, 'Crea evento o gara') : null),
+    nc ? h('div', { class: 'riga blocco-nuovo' },
+      h('div', { class: 'campo compatto' }, h('label', { for: 'cm-dal' }, 'Dal'), h('input', { id: 'cm-dal', type: 'date', min: oggi, value: nc.dal, onChange: e => { nc.dal = e.target.value; if (nc.al < nc.dal) nc.al = nc.dal; c.ridisegna(); } })),
+      h('div', { class: 'campo compatto' }, h('label', { for: 'cm-al' }, 'Al'), h('input', { id: 'cm-al', type: 'date', min: nc.dal || oggi, value: nc.al, onChange: e => { nc.al = e.target.value; } })),
+      h('div', { class: 'campo compatto', stile: 'flex:1;min-width:180px' }, h('label', { for: 'cm-mot' }, 'Motivo'), h('input', { id: 'cm-mot', value: nc.motivo, onInput: e => { nc.motivo = e.target.value; } })),
+      h('button', { class: 'btn pieno', onClick: salvaChiusura }, 'Chiudi il periodo'), h('button', { class: 'btn', onClick: () => { nuovaChiusura = null; c.ridisegna(); } }, 'Annulla'),
+      nc.errore ? h('p', { class: 'avviso', role: 'alert', stile: 'flex-basis:100%' }, nc.errore) : null) : null,
+    h('div', { class: 'cal-mese', role: 'grid', 'aria-label': 'Calendario di ' + MESI[mm - 1] + ' ' + anno },
+      ['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom'].map(g => h('div', { class: 'cm-tg', role: 'columnheader' }, g)),
+      settimane.flat().map(giorno)),
+    h('p', { class: 'piccolo' }, 'Tocca un giorno per aprire turni e posti. Una chiusura non annulla le prenotazioni già prese: restano valide e compaiono in Pista › Da gestire.'));
 }

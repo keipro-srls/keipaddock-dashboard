@@ -22,6 +22,7 @@ import { MODULI_KLP } from './admin/kartlab.js';
 import ikbCircuiti from './admin/ikb-circuiti.js';
 import preventivi from './admin/preventivi.js';
 import resaPisteSez from './admin/resa-piste.js';
+import calendarioPagamenti from './admin/calendario-pagamenti.js';
 import sagome from './admin/sagome.js';
 import controlRoom from './admin/control-room.js';
 import approvazioni from './admin/approvazioni.js';
@@ -38,7 +39,7 @@ const g = (m, gruppo, titolo) => ({ ...m, gruppo, titolo: titolo || m.titolo });
 export const MODULI_ADMIN = [
   controlRoom, approvazioni, ecosistema, g(home, undefined, 'Decisioni'),
   persone, g(partner, 'Persone', 'Circuiti'),
-  soldi, g(economia, 'Soldi', 'Gare e KeiPaddock'), resaPisteSez, prezzi,
+  soldi, g(economia, 'Soldi', 'Gare e KeiPaddock'), resaPisteSez, g(calendarioPagamenti, 'Soldi'), prezzi,
   social, g(comunicazioni, 'Comunicazione'), sagome, ...MODULI_KLP, ikbCircuiti, preventivi,
   squadra, g(operativita, 'Sistema'), g(catalogo, 'Sistema'), g(conformita, 'Sistema'), g(configurazione, 'Sistema'),
 ];
@@ -52,7 +53,7 @@ export const AREE_ADMIN = [
   { id: 'b0', n: '0', titolo: 'Control Room', breve: 'Control', icona: IC_CR,
     sezioni: [['control-room', 'Control Room'], ['ecosistema', 'Stato dell’ecosistema'], ['home', 'Decisioni e anomalie']] },
   { id: 'b1', n: '1', titolo: 'Direzione ed Economia', breve: 'Economia', icona: ICONE_KP.soldi,
-    sezioni: [['approvazioni', 'Approvazioni'], ['klp-soldi', 'Abbonamenti'], ['soldi', 'Entrate e quote'], ['resa-piste', 'Resa delle piste'], ['economia', 'Gare e KeiPaddock'], ['preventivi', 'Preventivi']] },
+    sezioni: [['approvazioni', 'Approvazioni'], ['klp-soldi', 'Abbonamenti'], ['calendario-pagamenti', 'Calendario pagamenti'], ['soldi', 'Entrate e quote'], ['resa-piste', 'Resa delle piste'], ['economia', 'Gare e KeiPaddock'], ['preventivi', 'Preventivi']] },
   { id: 'b2', n: '2', titolo: 'Prodotti e Hardware', breve: 'Prodotti', icona: ICONE.catalogo,
     sezioni: [['klp-oggi', 'KartLab Pro'], ['klp-piste', 'Piste e gare'], ['klp-tecnica', 'Telai, motori e sistema'], ['ikb-circuiti', 'KeiPaddock e Manager'], ['catalogo', 'Catalogo']] },
   { id: 'b3', n: '3', titolo: 'Partner e Commerciale', breve: 'Piste', icona: ICONE.partner,

@@ -2,7 +2,7 @@
 // Catalogo completo, configurazione della sede, personale e autorizzazioni, attrezzature, dashboard, reputazione,
 // valore generato da KeiPRO, notifiche e integrazioni: le funzioni della 0.2 restano tutte, raggiungibili quando servono.
 // Le sezioni seguono le autorizzazioni; un prezzo mancante non diventa mai zero.
-import { h, ICONE, riga, stato, conferma, esito } from '../../core/ui.js';
+import { h, ICONE, riga, stato, conferma, esito, icona } from '../../core/ui.js';
 import { puoPartner } from '../../core/permessi.js';
 import { testata, nessunDato } from './_voce.js';
 import vistaCatalogo from './viste/catalogo.js';
@@ -22,6 +22,16 @@ const SEZIONI = [
   ['keipro', 'Valore generato da KeiPRO', 'Turni ed extra arrivati dai canali KeiPRO'],
   ['not', 'Notifiche', 'Conferme, promemoria e avvisi al gestore'],
   ['int', 'Integrazioni', 'Collegamenti autorizzati e loro stato'],
+];
+
+// Schede raggruppate come le Impostazioni del Manager di TheFork (Salvo, 09/12/2026): titolo con icona e voci sotto.
+const GRUPPI = [
+  ['pista', 'Profilo della pista', [['Dati generali', 'sede'], ['Grafica della pagina', 'sede'], ['Regole delle prenotazioni', 'sede'], ['Tracciamenti', 'sede']]],
+  ['mezzi', 'Catalogo e prezzi', [['Kart, servizi e listini', 'cat'], ['Servizi aggiuntivi', 'cat'], ['Attrezzature', 'attrezzature']]],
+  ['calendario', 'Calendario', [['Settimana tipo', 'cal-settimana'], ['Chiusure, eventi e gare', 'cal-speciali']]],
+  ['clienti', 'Utenti', [['Personale e autorizzazioni', 'pers'], ['Deleghe a KeiPRO', 'pers']]],
+  ['valore', 'Rendimento', [['Dashboard statistica', 'dashboard'], ['Valore generato da KeiPRO', 'keipro'], ['Centro reputazione', 'reputazione']]],
+  ['comunicazioni', 'Comunicazione e strumenti', [['Notifiche', 'not'], ['Integrazioni', 'int']]],
 ];
 
 // Deleghe a KeiPRO (decisione 6, modalità reale): le propone KeiPRO, le decide e le revoca il Titolare. Le verifica il database a ogni azione.
@@ -60,10 +70,19 @@ export default {
     const titolare = c.ctx.tipo === 'membro' && c.ctx.ruolo === 'titolare';
     const visibili = SEZIONI.filter(([id]) => ['cat', 'attrezzature'].includes(id) ? true : id === 'pers' ? titolare : ['sede', 'not', 'int'].includes(id) ? c.ctx.tipo === 'membro' : puoPartner(c.ctx, 'rapporti.vedi'));
     const sez = visibili.find(x => x[0] === c.id);
+    const visti = new Set();
     if (!sez) return h('div', { class: 'colonna' },
       testata(c, 'gestione', 'Amministrazione', 'ufficio'),
-      h('p', { class: 'piccolo' }, 'Configurazione e controllo. Per il lavoro di tutti i giorni usa Pista, Calendario, Prenotazioni e Mezzi e prezzi.'),
-      h('div', { class: 'amm-griglia' }, visibili.map(([id, t, s]) => h('a', { class: 'amm-voce', href: '#/p/' + c.pid + '/gestione/' + id, 'data-amm': id }, h('b', null, t), h('span', { class: 'piccolo' }, s)))));
+      h('p', { class: 'piccolo' }, 'Per il lavoro di tutti i giorni usa Pista, Calendario, Prenotazioni e Mezzi e prezzi.'),
+      h('div', { class: 'amm-schede' }, GRUPPI.map(([icon, titolo, voci]) => {
+        const vv = voci.filter(([, dove]) => dove.startsWith('cal') ? puoPartner(c.ctx, 'calendario.configura') || c.ctx.tipo === 'membro' : visibili.some(x => x[0] === dove));
+        if (!vv.length) return null;
+        return h('section', { class: 'amm-scheda' }, h('h2', null, icona(ICONE[icon] || ICONE.gestione, 20), titolo),
+          vv.map(([et, dove]) => {
+            const primo = !dove.startsWith('cal') && !visti.has(dove) && visti.add(dove);
+            return h('a', { href: '#/p/' + c.pid + (dove.startsWith('cal') ? '/calendario/' + dove.slice(4) : '/gestione/' + dove), 'data-amm': primo ? dove : null }, et);
+          }));
+      })));
     let corpo;
     const [id, titolo] = sez;
     if (id === 'cat') corpo = vistaCatalogo(c);

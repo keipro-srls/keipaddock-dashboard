@@ -173,3 +173,21 @@ kbd{font:inherit;font-size:12px;border:1px solid var(--line2);border-radius:var(
 .kp-boxmod .chip{display:inline-block;border:1px solid var(--line2);border-radius:99px;padding:2px 8px;font-size:12px}
 .kp-boxmod details{border:1px solid var(--line);border-radius:var(--r-el);padding:8px 10px;margin:8px 0;background:var(--surf)}
 .kp-boxmod .leaflet-container{font:inherit}
+/* Direzione ed Economia › Calendario pagamenti (10/12/2026): griglia del mese, stati con parola e bordo, mai il solo colore */
+.cp{display:flex;flex-direction:column;gap:16px}
+.cp-mese{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.cp-mese h2{margin:0 8px;min-width:160px;text-align:center;text-transform:capitalize}
+.cp-griglia{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.cp-dow{font-size:12px;color:var(--ink2);text-transform:uppercase;padding:0 6px}
+.cp-cella{background:var(--surf);border:1px solid var(--line);border-radius:var(--r-el);min-height:84px;padding:6px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.cp-cella.vuota{background:transparent;border-color:transparent}
+.cp-cella.oggi{border-color:var(--ink)}
+.cp-num{font-size:13px;color:var(--ink2);display:flex;gap:6px;align-items:center}
+.cp-oggi{font-size:11px;color:var(--ink);font-weight:600}
+.cp-ev{display:flex;flex-direction:column;font-size:12px;line-height:1.25;padding:3px 5px;border-radius:4px;background:var(--alt);border-left:3px solid var(--line2);min-width:0}
+.cp-ev span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink2)}
+.cp-ev b{font-weight:600;font-variant-numeric:tabular-nums}
+.cp-ev.cp-incassato{background:var(--ok-bg);border-left-color:var(--ok)}
+.cp-ev.cp-ritardo,.cp-ev.cp-verifica{background:var(--warn-bg);border-left-color:var(--warn)}
+.cp-ev.cp-termina{opacity:.7;text-decoration:line-through}
+@media (max-width:760px){.cp-griglia{display:none}}

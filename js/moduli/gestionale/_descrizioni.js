@@ -1,7 +1,5 @@
-// Una riga sotto il titolo di ogni pagina del Manager: cosa fa quella funzione (Salvo, 08/12/2026 20:48: «metti una mini descrizione ogni funzione»).
-// Chiave: il titolo della pagina; se manca, la voce del menu.
+// Descrizione sotto il titolo di ogni pagina (Salvo 08/12): chiave = titolo, altrimenti voce del menu.
 export const DESCRIZIONI = {
-  // voci del menu
   oggi: 'La giornata della pista: chi arriva, cosa c’è da gestire adesso, le urgenze in cima.',
   corse: 'Crei turni e Mini GP con un codice di 5 cifre: i piloti entrano dall’app e i tempi arrivano qui.',
   calendario: 'Il mese della pista: aperture, chiusure, posti vendibili e turni prenotati giorno per giorno.',
@@ -16,7 +14,6 @@ export const DESCRIZIONI = {
   clienti: 'La rubrica dei clienti della sede: visite, mancate presentazioni, lingua e note.',
   sicurezza: 'Fermi la pista o un kart per sicurezza, in due tempi; la riapertura passa sempre dalle verifiche.',
   schermo: 'La classifica da mostrare sul televisore della pista: si aggiorna da sola.',
-  // pagine interne
   'Turni e Mini GP': 'Crei turni e Mini GP con un codice di 5 cifre: i piloti entrano dall’app e i tempi arrivano qui.',
   'Oggi': 'Turni e Mini GP di oggi: in pista, da confermare, finiti. Tocca una riga per aprirla.',
   'Nuovo turno': 'Scegli kart e durata: compaiono codice e QR, il pilota li scrive nell’app e parte.',

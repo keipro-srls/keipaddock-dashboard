@@ -25,9 +25,9 @@ export const PERMESSI_AGGIUNTIVI = ['prezzi', 'riapertura', 'catalogo', 'rapport
 // KeiPaddock, gestionale dell'ecosistema (1/12/2026): stessa logica D4
 /* KartLab Pro: il Box in sola lettura */
 const SEZIONI_KLP = ['klp-oggi', 'klp-persone', 'klp-soldi', 'klp-comunicazione', 'klp-sito', 'klp-piste', 'klp-tecnica', 'ikb-circuiti', 'preventivi'];
-export const SEZIONI_ADMIN = ['control-room', 'approvazioni', 'ecosistema', 'home', 'persone', 'partner', 'soldi', 'economia', 'resa-piste', 'prezzi', 'social', 'sagome', 'comunicazioni', 'squadra', 'catalogo', 'operativita', 'conformita', 'configurazione', ...SEZIONI_KLP];
-const NASCOSTE = { ass: ['economia', 'resa-piste', 'conformita', 'soldi', 'prezzi', 'squadra', 'klp-soldi', 'klp-tecnica', 'preventivi'],
-  tec: ['catalogo', 'economia', 'resa-piste', 'soldi', 'prezzi', 'persone', 'social', 'squadra', ...SEZIONI_KLP.slice(0, 5), 'preventivi'] };
+export const SEZIONI_ADMIN = ['control-room', 'approvazioni', 'ecosistema', 'home', 'persone', 'partner', 'soldi', 'economia', 'resa-piste', 'calendario-pagamenti', 'prezzi', 'social', 'sagome', 'comunicazioni', 'squadra', 'catalogo', 'operativita', 'conformita', 'configurazione', ...SEZIONI_KLP];
+const NASCOSTE = { ass: ['economia', 'resa-piste', 'calendario-pagamenti', 'conformita', 'soldi', 'prezzi', 'squadra', 'klp-soldi', 'klp-tecnica', 'preventivi'],
+  tec: ['catalogo', 'economia', 'resa-piste', 'calendario-pagamenti', 'soldi', 'prezzi', 'persone', 'social', 'squadra', ...SEZIONI_KLP.slice(0, 5), 'preventivi'] };
 // PADDOCK-DASHBOARD-01 · reparti: per Commerciale e Marketing si elencano le sezioni VISTE (tutto il resto è negato).
 const SOLO = {
   com: ['control-room', 'ecosistema', 'partner', 'persone', 'ikb-circuiti', 'prezzi', 'sagome', 'catalogo'],

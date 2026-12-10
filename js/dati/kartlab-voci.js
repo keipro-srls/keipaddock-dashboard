@@ -37,7 +37,7 @@ export const VOCI_KLP = {
   gokart: { t: 'Go-kart dei piloti', rpc: 'admin_gokart', cerca: ['marca', 'modello', 'motore'],
     col: [['marca', 'Marca'], ['modello', 'Modello'], ['anno', 'Anno'], ['categoria', 'Categoria'], ['motore', 'Motore'], ['setup_propri', 'Setup propri', 'num']] },
 
-  abbonamenti: { t: 'Abbonamenti', tab: 'abbonamenti', sel: 'stripe_subscription,email,piano,stato,prezzo_cent,durata_mesi,fine_periodo,disdetta_a_fine,fondatore_numero,livemode,team,updated_at', ord: 'updated_at.desc', cerca: ['email', 'piano'], filtro: 'stato',
+  abbonamenti: { t: 'Abbonamenti', tab: 'abbonamenti', sel: 'stripe_subscription,email,piano,stato,prezzo_cent,durata_mesi,intervallo,fine_periodo,disdetta_a_fine,fondatore_numero,livemode,team,updated_at', ord: 'updated_at.desc', cerca: ['email', 'piano'], filtro: 'stato',
     col: [['email', 'Email', P], ['piano', 'Piano'], ['stato', 'Stato'], ['prezzo_cent', 'Prezzo', 'eur'], ['durata_mesi', 'Mesi', 'num'], ['fine_periodo', 'Rinnovo', 'dt'], ['disdetta_a_fine', 'Disdetto', 'bool'], ['livemode', 'Pagamento vero', 'bool']] },
   fondatori: { t: 'Fondatori', tab: 'fondatori', sel: 'numero,nome,categoria,mostra,email,importo_cent,livemode,created_at', ord: 'numero.asc', cerca: ['nome', 'categoria'],
     col: [['numero', '#', 'num'], ['nome', 'Nome'], ['categoria', 'Categoria'], ['mostra', 'Sul sito', 'bool'], ['email', 'Email', P], ['importo_cent', 'Importo', 'eur'], ['created_at', 'Data', 'dt']] },

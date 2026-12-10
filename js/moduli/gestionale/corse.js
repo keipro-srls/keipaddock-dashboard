@@ -166,7 +166,7 @@ function listino(c) {
     const disegna = () => metti(box, 
       avviso(),
       h('p', { class: 'testo2', stile: 'margin:0' }, 'I prezzi li decide la pista; il cliente paga alla cassa.'),
-      pannello([etichetta('TURNI · UNA RIGA PER KART E DURATA'), righe.map((r, i) => h('div', { 'data-riga-listino': i, stile: 'display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr) auto;gap:10px;align-items:end;padding:8px 0;border-top:1px solid var(--line)' },
+      pannello([etichetta('TURNI · UNA RIGA PER KART E DURATA'), righe.map((r, i) => h('div', { 'data-riga-listino': i, stile: 'display:grid;grid-template-columns:minmax(0,1.5fr) minmax(64px,.7fr) minmax(100px,1fr) auto;gap:10px;align-items:end;padding:8px 0;border-top:1px solid var(--line)' },
         campo('Kart', 'li-cat-' + i, r.categoria, v => { r.categoria = v; }),
         campo('Minuti', 'li-dur-' + i, r.durata_min, v => { r.durata_min = parseInt(v, 10) || null; }, 'numeric'),
         campo('Prezzo €', 'li-prz-' + i, euroCampo(r.prezzo_cent), v => { r.prezzo_cent = centesimi(v); }, 'decimal'),
@@ -423,7 +423,7 @@ function vistaGP(c, g) {
       h('span', { stile: 'color:var(--warn);font-size:17px' }, h('b', null, p.nome), ' si è mosso ' + (p.falsa_partenza_ms / 1000).toFixed(1).replace('.', ',') + ' s prima del gruppo. Falsa partenza?'),
       h('span', { stile: 'display:flex;gap:10px' }, btn('+5 s alla fine', () => fai(c, () => K.penalita(g.id, p.numero, 'secondi', 5, 'falsa partenza')), { pieno: true }),
         btn('Ignora', () => { st.ignora[g.id + '-' + p.numero] = true; c.ridisegna(); }))));
-  const tab = h('section', { id: 'gp-classifica', stile: 'background:var(--bg);border-radius:20px;padding:6px 20px 14px' },
+  const tab = h('section', { id: 'gp-classifica', stile: 'background:var(--bg);border-radius:20px;padding:6px 20px 14px;overflow-x:auto' }, h('div', { stile: 'min-width:560px' },
     h('div', { stile: 'display:grid;grid-template-columns:50px minmax(0,1fr) 60px 110px 110px 130px;gap:10px;padding:12px 0 6px;font-size:13px;font-weight:600;color:var(--ink3)' },
       ['POS', 'PILOTA', 'GIRI', 'TEMPO', 'DISTACCO', ''].map(t => h('span', null, t))),
     g.piloti.map(p => [h('div', { 'data-pos': p.pos, stile: 'display:grid;grid-template-columns:50px minmax(0,1fr) 60px 110px 110px 130px;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)' },
@@ -433,7 +433,7 @@ function vistaGP(c, g) {
       h('span', null, String(p.giri || 0)), h('span', null, K.tempo(p.totale_ms)),
       h('span', null, p.giri_dietro ? p.giri_dietro + (p.giri_dietro === 1 ? ' giro' : ' giri') : K.distacco(p.distacco_ms)),
       g.corsa === 'confermata' ? h('span') : h('button', { type: 'button', class: 'btn', 'data-penalita': p.numero, onClick: () => { st.pen = st.pen === p.numero ? null : p.numero; c.ridisegna(); }, stile: 'min-height:44px;border-radius:999px' }, 'Penalità')),
-      st.pen === p.numero && g.corsa !== 'confermata' ? pannelloPenalita(c, g, p) : null]),
+      st.pen === p.numero && g.corsa !== 'confermata' ? pannelloPenalita(c, g, p) : null])),
     h('p', { class: 'testo2', stile: 'margin:10px 0 0;font-size:14px' }, 'Ordine: più giri, a parità il tempo totale dal via. Tempi dal GPS del telefono: indicativi.'));
   if (g.corsa === 'in_gara' || g.corsa === 'verde') {
     out.push(h('div', { stile: 'display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start' }, h('div', { stile: 'flex:999 1 560px;min-width:0' }, tab),
