@@ -540,3 +540,13 @@ label.p-mezzo.scelto{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
 .schermo-box { display: flex; flex-direction: column; gap: 18px; }
 .schermo-dati td, .schermo-dati th { font-size: clamp(1.1rem, 2.2vw, 2rem); padding: 10px 14px; }
 .schermo-dati td.num { font-variant-numeric: tabular-nums; }
+/* Tabelle ordinabili (core/ordina-tabelle.js, 10/12/2026): l'intestazione è un pulsante; la freccia dice il verso, aria-sort lo dice ai lettori di schermo */
+th.ordinabile{padding:0}
+th.ordinabile>button.ordina{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:4px;width:100%;padding:10px 12px;cursor:pointer;font:inherit;color:inherit;text-align:inherit}
+th.ordinabile.num>button.ordina{justify-content:flex-end}
+th.ordinabile>button.ordina:hover{color:var(--ink)}
+th.ordinabile>button.ordina:focus-visible{outline:2px solid var(--ink);outline-offset:-2px}
+th.ordinabile>button.ordina::after{content:'↕';opacity:.35;font-size:11px}
+th[aria-sort=ascending]>button.ordina::after{content:'▲';opacity:1}
+th[aria-sort=descending]>button.ordina::after{content:'▼';opacity:1}
+th[aria-sort=ascending]>button.ordina,th[aria-sort=descending]>button.ordina{color:var(--ink)}

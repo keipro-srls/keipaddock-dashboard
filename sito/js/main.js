@@ -6,6 +6,7 @@
 import { h, icona, ICONE, accessoNegato } from './core/ui.js';
 import { RUOLI_INTERNI, RUOLI_PARTNER, vedeSezioneAdmin, ruoloInternoValido, vedeVoceGestionale } from './core/permessi.js';
 import { CONFIG } from './config.js';
+import { avviaTabelleOrdinabili } from './core/ordina-tabelle.js';
 // «reale» cambia solo la fonte dei dati e l'accesso.
 const REALE = CONFIG.modo === 'reale';
 // PADDOCK-DASHBOARD-01 (Salvo, 10/12/2026): manager.keipaddock.com è solo per gli affiliati (#/p/…).
@@ -351,4 +352,5 @@ function accessoReale() {
     MARCHIO_IKERBS ? h('p', { class: 'piccolo', 'data-marchio-accesso': '' }, 'KeiPaddock Manager') : null, h('h1', { class: 'h-pag' }, 'Accesso al gestionale'), corpo);
 }
 
+avviaTabelleOrdinabili();   // tutte le tabelle ordinabili toccando l'intestazione (Salvo, 10/12/2026)
 REALE && await RM.ripristina(CONFIG.secondoFattore) ? costruisciSessione(1).catch(esci) : aggiorna();
