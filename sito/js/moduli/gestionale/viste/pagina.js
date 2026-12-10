@@ -1,5 +1,5 @@
 // Manager › Amministrazione › Pagina su KeiPaddock (DIR-MANAGER-01, Salvo 10/12/2026 15:14: «devo entrare come admin da manager»).
-// Quello che il pilota vede sul portale: descrizione, regione, provincia, posizione, lunghezza, foto di copertina. Si salva con la sede
+// Quello che il pilota vede sul portale: descrizione, regione, provincia, foto di copertina; posizione e lunghezza dal catalogo (POS-01). Si salva con la sede
 // (keipaddock.salva_sede, permesso sede.configura). Pubblicare o ritirare la pagina spetta solo alla Direzione KeiPRO:
 // lo controlla il database; qui il pulsante compare solo alla Direzione.
 // Per pubblicare: orari, almeno un turno pubblicato e prenotabile online con il prezzo di 1 turno, descrizione.
@@ -9,19 +9,16 @@ import { puoPartner } from '../../../core/permessi.js';
 const REGIONI = ['Abruzzo', 'Basilicata', 'Calabria', 'Campania', 'Emilia-Romagna', 'Friuli-Venezia Giulia', 'Lazio', 'Liguria', 'Lombardia', 'Marche', 'Molise',
   'Piemonte', 'Puglia', 'Sardegna', 'Sicilia', 'Toscana', 'Trentino-Alto Adige', 'Umbria', "Valle d'Aosta", 'Veneto'];
 const st = { bozza: null, sede: null, esito: '', errore: '' };
-const numero = (v) => { const t = String(v ?? '').trim().replace(',', '.'); if (t === '') return null; const n = Number(t); return Number.isFinite(n) ? n : NaN; };
 
 function inBozza(p) {
-  return { descrizione: typeof p.descrizione === 'string' ? p.descrizione : (p.descrizione && p.descrizione.it) || '', regione: p.regione || '', provincia: p.provincia || '', lat: p.lat ?? '', lon: p.lon ?? '', lunghezza: p.lunghezza ?? '', foto: typeof p.foto === 'string' ? p.foto : '' };
+  return { descrizione: typeof p.descrizione === 'string' ? p.descrizione : (p.descrizione && p.descrizione.it) || '', regione: p.regione || '', provincia: p.provincia || '', foto: typeof p.foto === 'string' ? p.foto : '' };
 }
 function inPortale(b, pubblicato) {
-  const lat = numero(b.lat), lon = numero(b.lon), lun = numero(b.lunghezza);
-  if ([lat, lon, lun].some(Number.isNaN)) return { errore: 'Posizione o lunghezza non valide: usa solo numeri' };
   const foto = b.foto.trim() || null;   // il portale usa una sola foto di copertina (portale.foto, indirizzo)
   if (foto && !/^https:\/\//.test(foto)) return { errore: 'Foto: solo un indirizzo che inizia con https://' };
   const it = b.descrizione.trim();
-  const p = { pubblicato, descrizione: it ? { it } : null,   // il portale la legge come { it, en } (senza en mostra l'italiano)
-    regione: b.regione || null, provincia: b.provincia.trim().toUpperCase() || null, lat, lon, lunghezza: lun, foto };
+  // POS-01: posizione e lunghezza non si scrivono qui, vengono dal catalogo piste (keipaddock.pubblico_sede le aggiunge da sé)
+  const p = { pubblicato, descrizione: it ? { it } : null, regione: b.regione || null, provincia: b.provincia.trim().toUpperCase() || null, foto };
   for (const k of Object.keys(p)) if (p[k] === null) delete p[k];
   return { portale: p };
 }
@@ -34,6 +31,18 @@ export function mancaPerPubblicare(sede, b) {
   else if (!vendibili.some(s => (s.varianti || []).some(v => v.prezzo && v.prezzo.modo === 'importo' && typeof v.prezzo.euro === 'number'))) manca.push('il prezzo da pagare in pista di almeno un turno');
   if (!b.descrizione.trim()) manca.push('una descrizione breve della pista');
   return manca;
+}
+
+/** POS-01: posizione e lunghezza dal catalogo piste, in sola lettura. */
+function posizione(c, sede) {
+  const ci = (sede.cfg && sede.cfg.circuito) || {};
+  const d = c.F.pistaCircuito ? c.F.pistaCircuito(c.pid) : { lat: ci.lat, lon: ci.lon, lunghezza: ci.lunghezza, nome: ci.nome };
+  const val = (x, fmt) => d === undefined ? 'Carico…' : !d ? 'Non letta' : x === undefined || x === null ? h('span', { class: 'na' }, 'Non nel catalogo') : fmt(x);
+  const coord = (x) => Number(x).toFixed(5);
+  return h('div', { class: 'pannello', 'data-posizione-catalogo': '', stile: 'display:flex;flex-direction:column;gap:6px' },
+    h('div', { class: 'kv' }, h('span', null, 'Latitudine e longitudine'), h('b', null, d && d.lat != null && d.lon != null ? coord(d.lat) + ', ' + coord(d.lon) : val(null))),
+    h('div', { class: 'kv' }, h('span', null, 'Lunghezza della pista'), h('b', null, val(d && d.lunghezza, x => Math.round(x).toLocaleString('it-IT') + ' m'))),
+    h('p', { class: 'piccolo' }, 'Arrivano in automatico dal catalogo piste di KeiPRO' + (d && d.nome ? ' (' + d.nome + ')' : '') + ', lo stesso di KartLab Pro. Se sono sbagliate o mancano, si correggono nel catalogo.'));
 }
 
 export default function vistaPagina(c) {
@@ -58,7 +67,7 @@ export default function vistaPagina(c) {
       if (!ok) return;
     }
     st.errore = '';
-    const fatto = c.F.scriviSede(c.pid, s => { s.portale = { ...(s.portale || {}), ...r.portale }; if (!r.portale.foto) delete s.portale.foto; });
+    const fatto = c.F.scriviSede(c.pid, s => { s.portale = { ...(s.portale || {}), ...r.portale }; for (const k of ['lat', 'lon', 'lunghezza']) delete s.portale[k]; if (!r.portale.foto) delete s.portale.foto; });
     st.esito = testo ? testo.fatto : 'Pagina salvata';
     if (fatto && fatto.then) fatto.then(() => { st.bozza = null; c.ridisegna(); });
     c.ridisegna();
@@ -73,10 +82,8 @@ export default function vistaPagina(c) {
     campo('Descrizione breve', h('textarea', { rows: '3', maxlength: '600', disabled: dis, onChange: cambia('descrizione') }, b.descrizione), true),
     h('div', { class: 'griglia2' },
       campo('Regione', h('select', { disabled: dis, onChange: cambia('regione') }, [h('option', { value: '' }, '—')].concat(REGIONI.map(r => h('option', { value: r, selected: r === b.regione ? true : null }, r))))),
-      campo('Provincia (sigla)', inp('provincia', { maxlength: '2' })),
-      campo('Latitudine', inp('lat', { inputmode: 'decimal' })),
-      campo('Longitudine', inp('lon', { inputmode: 'decimal' })),
-      campo('Lunghezza della pista (m)', inp('lunghezza', { inputmode: 'numeric' }))),
+      campo('Provincia (sigla)', inp('provincia', { maxlength: '2' }))),
+    posizione(c, sede),
     campo('Foto di copertina, vera, della pista (indirizzo https)', inp('foto', { type: 'url', placeholder: 'https://…' }), true),
     st.errore ? h('p', { class: 'avviso', role: 'alert' }, st.errore) : null,
     puo ? h('div', { stile: 'display:flex;gap:8px;flex-wrap:wrap' },

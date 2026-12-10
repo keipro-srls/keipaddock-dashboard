@@ -25,6 +25,10 @@ export default {
     const d = c.dati;
     if (!d || !d.sede) return h('div', null, testata(c, 'nuova', 'Nuova prenotazione'), nessunDato(c));
     if (!puoPartner(c.ctx, 'prenotazione.nuova')) return h('div', null, testata(c, 'nuova', 'Nuova prenotazione'), h('p', { class: 'testo2' }, 'Inserimento non disponibile con questa delega.'));
+    // BASE-SEDE-01: pista appena aperta, ancora senza kart né turni
+    if (!d.sede.tipologie.length || !d.sede.servizi.length) return h('div', null, testata(c, 'nuova', 'Nuova prenotazione'),
+      h('p', { class: 'testo2', 'data-senza-listino': '' }, 'Prima di prenotare servono kart e turni: aggiungili in Mezzi e prezzi.'),
+      h('a', { class: 'btn pieno', href: '#/p/' + c.pid + '/mezzi/nuovo' }, 'Aggiungi il primo kart'));
     const sede = d.sede, oggi = c.F.oggi(), cfg = sede.cfg.prenotazioni;
     const b = bozze[sede.id] || (bozze[sede.id] = nuovaBozza(sede, oggi));
     const agg = () => c.ridisegna();

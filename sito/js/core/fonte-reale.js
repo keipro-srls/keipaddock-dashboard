@@ -32,6 +32,12 @@ function inSede(doc) {
   s.fermi = s.fermi || [];
   s.prenotazioni = s.prenotazioni.map(b => ({ ...b, kart: b.kart || [] }));
   s.portale = { classifiche: [], recensioni: [], ...(s.portale || {}), slug: s.slug };
+  // BASE-SEDE-01: voci di configurazione mancanti (sedi create dalla Dashboard) completate con quelle di partenza
+  s.cfg = s.cfg || {};
+  for (const [k, v] of Object.entries(CFG_BASE)) if (s.cfg[k] === undefined || s.cfg[k] === null) s.cfg[k] = copia(v);
+  if (!s.cfg.circuito) s.cfg.circuito = { id: null, nome: s.nome, fonte: 'Catalogo piste KeiPRO', lat: null, lon: null, tracciato: 'Non disponibile' };
+  if (!s.cfg.orari) s.cfg.orari = { fasce: [], chiusura: [], chiusure: [] };
+  if (!s.cfg.generali) s.cfg.generali = { nomeCommerciale: s.nome };
   s.partnerId = s.id;
   return s;
 }
@@ -57,6 +63,7 @@ export function circuitiPubblici() {
     da: M.daPrezzo(s.servizi), daProve: M.daPrezzo(s.servizi, true), foto: s.portale.foto || null, apertoOggi: M.aperto(s, oggi()) })).sort((a, b) => a.nome.localeCompare(b.nome));
 }
 import * as GG from './giornata.js';
+import { CFG_BASE } from './cfg-base.js';
 /** Giornata intera: stessa verifica della demo sul documento pubblico; la scrittura passa da keipaddock.invia_giornata (migrazione 20261201150000). */
 export function giornataPortale(slug, q) {
   const s = cache.pubblico[slug]; if (!s) return null;
@@ -152,6 +159,12 @@ export function gestionale(sessione, circuito) {
   const sede = cache.sedi[circuito] ? copia(cache.sedi[circuito]) : null;
   if (cache.soloRental) return { ctx, dati: { soloRental: true, slug: c.slug, nomeCircuito: c.nome, sedi: [{ id: circuito, nome: c.nome }], personale: [], sede: null } };
   return { ctx, dati: sede ? { slug: c.slug, nomeCircuito: c.nome, personale: [], sedi: [{ id: circuito, nome: c.nome }], sede, mascherato: ctx.tipo === 'delega' && !(ctx.permessi || []).includes('dati_personali') } : null };
+}
+// POS-01: posizione e lunghezza della pista dal catalogo (keipaddock.pista_circuito); undefined = in caricamento, null = non letta
+const cachePista = {};
+export function pistaCircuito(circuito) {
+  if (!(circuito in cachePista)) { cachePista[circuito] = undefined; rpc('pista_circuito', { p_circuito: circuito }).then(d => { cachePista[circuito] = d || {}; notifica('pista'); }, () => { cachePista[circuito] = null; notifica('pista'); }); }
+  return cachePista[circuito];
 }
 export const nomePartner = (id) => { const c = (cache.circuiti || []).find(x => x.circuito_id === id); return c ? c.nome : null; };
 export function nomeCliente(sede, b) {

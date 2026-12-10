@@ -108,7 +108,7 @@ const ESPERIENZA = ['Principiante', 'Intermedio', 'Esperto'];
 function bozzaDa(sede, m) {
   if (!m) {
     const t0 = sede.tipologie.find(t => t.categoria === 'Kart' && !t.propri) || sede.tipologie[0];
-    return { nuovo: true, categoria: 'Kart', tipologia: t0.id, nuovaTip: '', marca: '', modello: '', nome: '', descrizione: '', immagini: [], video: '', motore: '', cilindrata: '', potenza: '', eta: '', altezza: '',
+    return { nuovo: true, categoria: 'Kart', tipologia: t0 ? t0.id : 'nuova', nuovaTip: '', marca: '', modello: '', nome: '', descrizione: '', immagini: [], video: '', motore: '', cilindrata: '', potenza: '', eta: '', altezza: '',
       esperienza: 'Principiante', requisiti: '', sicurezza: '', quantita: '', turno: 'nuovo', durata: '10', prezzo: '', varianti: [], pubblica: true, online: true };
   }
   const t = M.tipologia(sede, m.tipologia) || {}; const sv = turnoPrincipale(sede, m);

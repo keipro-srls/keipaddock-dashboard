@@ -27,9 +27,9 @@ export default function vistaSede(c, solo) {
     corpo = [
       h('div', { class: 'pannello circuito-condiviso' },
         h('div', { class: 'r1' }, h('b', null, ci.nome), stato('neu', ci.fonte)),
-        h('div', { class: 'kv' }, h('span', null, 'Latitudine e longitudine'), h('b', null, ci.lat.toFixed(5) + ', ' + ci.lon.toFixed(5))),
+        h('div', { class: 'kv' }, h('span', null, 'Latitudine e longitudine'), h('b', null, ci.lat != null && ci.lon != null ? Number(ci.lat).toFixed(5) + ', ' + Number(ci.lon).toFixed(5) : 'Dal catalogo piste: vedi Pagina su KeiPaddock')),
         h('div', { class: 'kv' }, h('span', null, 'Tracciato'), h('b', null, ci.tracciato)),
-        h('div', { stile: 'display:flex;gap:12px;flex-wrap:wrap' },
+        ci.lat == null || ci.lon == null ? null : h('div', { stile: 'display:flex;gap:12px;flex-wrap:wrap' },
           h('a', { class: 'btn', href: 'https://www.openstreetmap.org/?mlat=' + ci.lat + '&mlon=' + ci.lon + '#map=17/' + ci.lat + '/' + ci.lon, target: '_blank', rel: 'noopener noreferrer' }, 'Mappa'),
           h('a', { class: 'btn', href: 'https://www.google.com/maps/@' + ci.lat + ',' + ci.lon + ',300m/data=!3m1!1e3', target: '_blank', rel: 'noopener noreferrer' }, 'Satellite'),
           puo ? h('button', { class: 'btn', onClick: () => { agisci(c, 'gestione', 'circuito.proponi_correzione', ci.id, 'Correzione proposta al catalogo condiviso'); c.ridisegna(); } }, 'Proponi una correzione') : null),
