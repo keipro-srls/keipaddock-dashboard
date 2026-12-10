@@ -79,7 +79,7 @@ function portale(parti) {
     v = parti[2] === 'campionato' ? portaleGare.campionatoPagina(c, parti[3]) : parti[2] ? portaleGare.dettaglio(c, parti[2]) : portaleGare.elenco(c);
   }
   else if (parti[1] === 'kart-proprio') { impostaTipo('kart-proprio'); v = portaleHome(c); }
-  else if (parti[1] === 'c') v = portaleCircuito(c, parti[2]);
+  else if (parti[1] === 'c') { cssPlus(); v = portaleCircuito(c, parti[2]); }   // la testata con la foto vive in ikerbs-plus.css (Salvo, 10/12/2026: senza, il velo copriva tutta la pagina)
   else if (parti[1] === 'p') v = portalePrenotazione(c, parti[2]);
   else if (parti[1] === 'regala') v = regala(c);
   else if (parti[1] === 'buono') v = verificaBuono(c);

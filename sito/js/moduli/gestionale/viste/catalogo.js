@@ -110,7 +110,9 @@ function editorServizio(c, sede, modCat, modPrezzi) {
   const salva = () => {
     if (!b.nome.trim()) { b.errore = 'Scrivi il nome del servizio.'; c.ridisegna(); return; }
     c.F.scriviSede(c.pid, s => { let x = s.servizi.find(y => y.id === b.id);
-      if (!x) { x = { id: b.id, tipologia: b.tipologia, tipoRisorsa: 'Unità singola', stato: 'Bozza', varianti: [] }; s.servizi.push(x); }
+      // la tipologia «Kart proprio» si crea insieme al primo servizio di prove libere (una sola scrittura)
+      if (b.tipologia === 'kart-proprio' && !s.tipologie.find(t => t.id === 'kart-proprio')) s.tipologie.push({ id: 'kart-proprio', nome: 'Kart proprio', categoria: 'Kart', risorsa: b.risorsa, classe: 'racing', propri: true });
+      if (!x) { const tp = s.tipologie.find(t => t.id === b.tipologia); x = { id: b.id, tipologia: b.tipologia, tipoRisorsa: tp && tp.propri ? 'Capacità' : 'Unità singola', stato: 'Bozza', varianti: [] }; s.servizi.push(x); }
       if (b.nuovo) x.tipologia = b.tipologia;
       const gia = x.stato === 'Pubblicato' || x.giaPubblicato;
       Object.assign(x, { nome: b.nome, durata: num(b.durata) || 1, intervallo: num(b.intervallo), capacita: num(b.capacita), riservaCassa: num(b.riservaCassa), online: !!b.online, risorsa: b.risorsa,
@@ -123,7 +125,7 @@ function editorServizio(c, sede, modCat, modPrezzi) {
   return h('div', { class: 'pannello editor-sv colonna', 'data-editor-servizio': '' }, h('h2', { class: 'h-blk' }, b.nuovo ? 'Nuovo servizio' : 'Servizio · ' + b.nome),
     b.errore ? h('p', { class: 'avviso', role: 'alert' }, b.errore) : null,
     h('div', { class: 'griglia2' },
-      b.nuovo ? campo('sv-tip', 'Tipologia di mezzo', h('select', { id: 'sv-tip', onChange: e => { b.tipologia = e.target.value; const t = M.tipologia(sede, b.tipologia); if (t) b.risorsa = t.risorsa; } }, sede.tipologie.filter(t => !t.archiviata).map(t => h('option', { value: t.id, selected: t.id === b.tipologia ? true : null }, t.categoria + ' · ' + t.nome)))) : null,
+      b.nuovo && b.tipologia === 'kart-proprio' ? campo('sv-tip', 'Tipologia di mezzo', h('span', { id: 'sv-tip' }, 'Kart · Kart proprio (i kart sono dei piloti)')) : b.nuovo ? campo('sv-tip', 'Tipologia di mezzo', h('select', { id: 'sv-tip', onChange: e => { b.tipologia = e.target.value; const t = M.tipologia(sede, b.tipologia); if (t) b.risorsa = t.risorsa; } }, sede.tipologie.filter(t => !t.archiviata).map(t => h('option', { value: t.id, selected: t.id === b.tipologia ? true : null }, t.categoria + ' · ' + t.nome)))) : null,
       campo('sv-nome', 'Nome', h('input', { id: 'sv-nome', value: b.nome, onInput: e => { b.nome = e.target.value; } })),
       campo('sv-ris', 'Calendario associato', h('select', { id: 'sv-ris', onChange: e => { b.risorsa = e.target.value; } }, sede.risorse.map(r => h('option', { value: r.id, selected: r.id === b.risorsa ? true : null }, r.nome)))),
       campo('sv-dur', 'Durata (min)', inp('sv-dur', b.durata, v => { b.durata = v; }, { type: 'number', min: '1' })),
@@ -235,6 +237,12 @@ export default function vistaCatalogo(c) {
     mod && !st.svAperto ? h('button', { class: 'btn pieno', id: 'sv-nuovo', stile: 'align-self:flex-start', onClick: () => { const t = sede.tipologie.find(x => !x.archiviata) || sede.tipologie[0];
       st.svAperto = 'nuovo'; st.svBozza = { nuovo: true, id: nid(sede, 'sv'), nome: '', tipologia: t.id, risorsa: t.risorsa, durata: 10, intervallo: 5, capacita: (M.risorsa(sede, t.risorsa) || sede.risorse[0]).limite, riservaCassa: 0, online: true, stato: 'Bozza',
         varianti: [{ id: 'v1', nome: '1 turno', turni: 1, modo: 'importo', euro: '' }] }; c.ridisegna(); } }, '+ Nuovo servizio') : null,
+    // Prove libere col kart dei piloti: la tipologia «Kart proprio» (mezzi dei piloti, nessuna flotta) si crea da sola la prima volta.
+    // Sul portale (keipaddock.com) il servizio pubblicato fa comparire «Con il mio kart» e la sezione della pista.
+    mod && !st.svAperto ? h('button', { class: 'btn', id: 'sv-nuovo-proprio', stile: 'align-self:flex-start', onClick: () => {
+      const ris = sede.risorse.find(r => /pista|tracciato/i.test(r.nome || '')) || sede.risorse[0];
+      st.svAperto = 'nuovo'; st.svBozza = { nuovo: true, id: nid(sede, 'sv'), nome: 'Prove libere con kart proprio', tipologia: 'kart-proprio', risorsa: ris.id, durata: 165, intervallo: 15, capacita: 8, riservaCassa: 0, online: true, stato: 'Bozza',
+        varianti: [{ id: 'v1', nome: 'Mezza giornata', turni: 1, modo: 'importo', euro: '' }] }; c.ridisegna(); } }, '+ Prove libere con kart proprio') : null,
     st.svAperto && st.svBozza ? editorServizio(c, sede, mod, prezzi) : null,
     h('div', { class: 'colonna' }, sede.servizi.filter(vedi).map(r => h('div', { class: 'riga cat-riga', 'data-servizio-cat': r.id },
       h('div', { class: 'c' }, h('span', { class: 'tipo' }, (M.tipologia(sede, r.tipologia) || { nome: '—' }).nome + ' · ' + r.durata + ' + ' + r.intervallo + ' min · capacità ' + r.capacita),

@@ -20,27 +20,7 @@ export const registra = () => {};                 // il registro vero lo scrivon
 /** Codice personale generato dal dispositivo: serve anche da chiave di idempotenza. Mai salvato, solo mostrato al cliente. */
 export function nuovoCodice() { const a = new Uint8Array(24); crypto.getRandomValues(a); return btoa(String.fromCharCode(...a)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
 
-// ───────── Documento del server → sede del motore ─────────
-function inSede(doc) {
-  const s = copia(doc);
-  s.prenotazioni = (s.prenotazioni || []).map(b => ({ ...b, cliente: b.cliente_id || null, data: String(b.data).slice(0, 10) }));
-  s.clienti = s.clienti || []; s.contatti = []; s.feedback = []; s.attrezzature = []; s.recensioni = null; s.coupon = null;
-  s.blocchi = (s.blocchi || []).map(b => ({ ...b, data: String(b.data).slice(0, 10) }));
-  s.riduzioni = (s.riduzioni || []).map(r => ({ ...r, data: String(r.data).slice(0, 10) }));
-  s.eventi = (s.eventi || []).map(e => ({ ...e, data: String(e.data).slice(0, 10) }));
-  s.operativo = s.operativo || {};
-  s.fermi = s.fermi || [];
-  s.prenotazioni = s.prenotazioni.map(b => ({ ...b, kart: b.kart || [] }));
-  s.portale = { classifiche: [], recensioni: [], ...(s.portale || {}), slug: s.slug };
-  // BASE-SEDE-01: voci di configurazione mancanti (sedi create dalla Dashboard) completate con quelle di partenza
-  s.cfg = s.cfg || {};
-  for (const [k, v] of Object.entries(CFG_BASE)) if (s.cfg[k] === undefined || s.cfg[k] === null) s.cfg[k] = copia(v);
-  if (!s.cfg.circuito) s.cfg.circuito = { id: null, nome: s.nome, fonte: 'Catalogo piste KeiPRO', lat: null, lon: null, tracciato: 'Non disponibile' };
-  if (!s.cfg.orari) s.cfg.orari = { fasce: [], chiusura: [], chiusure: [] };
-  if (!s.cfg.generali) s.cfg.generali = { nomeCommerciale: s.nome };
-  s.partnerId = s.id;
-  return s;
-}
+// Documento del server → sede del motore: in core/sede-pubblica.js, lo stesso file che usa il portale su keipaddock.com
 
 // ═════════ Portale ═════════
 export async function caricaPubblico(slug) { const d = await rpc('pubblico_sede', { p_slug: slug }, { anonimo: true }); cache.pubblico[slug] = d ? inSede(d) : null; return cache.pubblico[slug]; }
@@ -63,7 +43,7 @@ export function circuitiPubblici() {
     da: M.daPrezzo(s.servizi), daProve: M.daPrezzo(s.servizi, true), foto: s.portale.foto || null, apertoOggi: M.aperto(s, oggi()) })).sort((a, b) => a.nome.localeCompare(b.nome));
 }
 import * as GG from './giornata.js';
-import { CFG_BASE } from './cfg-base.js';
+import { inSede } from './sede-pubblica.js';
 /** Giornata intera: stessa verifica della demo sul documento pubblico; la scrittura passa da keipaddock.invia_giornata (migrazione 20261201150000). */
 export function giornataPortale(slug, q) {
   const s = cache.pubblico[slug]; if (!s) return null;
