@@ -1,6 +1,7 @@
 // KeiPaddock · KartLab Pro: le voci del Box di kartlabpro.com/admin, in sola lettura (Salvo, 1/12/2026).
 // Le azioni passano qui una alla volta, ognuna con il suo ok. Prime due (1/12/2026 17:55): rispondere in Chiedi al campione
 // e in Chat piloti, con conferma. Tutto il resto si fa ancora nel Box.
+import { NOMI_CAMPI, NOMI_VALORI } from '../../dati/nomi-campi.js';
 import { h, stato, tabella, notaRuolo, conferma, esito } from '../../core/ui.js';
 import { vedeDatiPersonaliAdmin, puoAdmin } from '../../core/permessi.js';
 import { GRUPPI_KLP, VOCI_KLP, MODIFICHE, FUNZIONI } from '../../dati/kartlab-voci.js';
@@ -24,22 +25,26 @@ function fmt(v, tipo) {
     case 'bool': return v ? stato('ok', 'Sì') : h('span', null, 'No');
     case 'arr': return Array.isArray(v) ? v.join(', ') : String(v);
     case 'lung': { const s = String(v); return s.length > 70 ? h('span', { title: s }, s.slice(0, 68) + '…') : s; }
-    default: return typeof v === 'object' ? JSON.stringify(v) : String(v);
+    default: return Array.isArray(v) ? v.map(x => typeof x === 'object' ? JSON.stringify(x) : NOMI_VALORI[x] || String(x)).join(', ')
+      : typeof v === 'object' ? JSON.stringify(v) : NOMI_VALORI[v] || String(v);
   }
 }
-const umano = (k) => { const s = String(k).replace(/_/g, ' '); return s.charAt(0).toUpperCase() + s.slice(1); };
+const umano = (k) => { if (NOMI_CAMPI[k]) return NOMI_CAMPI[k]; const s = String(k).replace(/_cent$/, '').replace(/_/g, ' '); return s.charAt(0).toUpperCase() + s.slice(1); };
 const tipoDi = (k, v) => typeof v === 'number' ? (/cent$/.test(k) ? 'eur' : 'num') : typeof v === 'boolean' ? 'bool'
   : typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(v) ? 'dtt' : typeof v === 'string' && v.length > 70 ? 'lung' : null;
 const PERS = /(^|_)(email|telefono|cellulare|phone)$/;
 
 /** Tabella per una lista di oggetti con le colonne prese dai dati (funzioni che restituiscono jsonb o righe senza schema). */
 function tabellaAuto(righe, etichetta, dati) {
-  const chiavi = [...new Set(righe.flatMap(r => Object.keys(r || {})))].filter(k => dati || !PERS.test(k)).filter(k => !/(^id$|_id$|^user_id$)/.test(k)).slice(0, 8);
+  const chiavi = [...new Set(righe.flatMap(r => Object.keys(r || {})))].filter(k => dati || !PERS.test(k)).filter(k => !/(^id$|_id$|^user_id$)/.test(k))
+    .filter(k => !righe.every(r => r == null || r[k] == null || (typeof r[k] === 'string' && UUIDRE.test(r[k].toLowerCase()))))   // colonne di soli identificativi: non dicono niente
+    .filter(k => !righe.every(r => r == null || r[k] == null || r[k] === '' || (Array.isArray(r[k]) && !r[k].length)))   // colonne vuote
+    .slice(0, 8);
   return tabella(chiavi.map(k => ({ t: umano(k), num: righe.some(r => typeof (r || {})[k] === 'number'), v: r => fmt((r || {})[k], tipoDi(k, (r || {})[k])) })), righe, { etichetta });
 }
 const testoScalare = (k, v, tipo) => v === null ? null : typeof v === 'number'
   ? (tipo === 'eur' || /cent$/.test(k) ? (v / 100).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €' : num(v))
-  : typeof v === 'boolean' ? (v ? 'Sì' : 'No') : String(v);
+  : typeof v === 'boolean' ? (v ? 'Sì' : 'No') : NOMI_VALORI[v] || (/^\d{4}-\d{2}-\d{2}T/.test(v) ? new Date(v).toLocaleString('it-IT', { ...TZ, day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : String(v));
 /** Numeri di una voce: con «campi» nell'ordine e con i nomi scelti (un nome null = non si mostra), il resto in fondo; senza, i primi 12. */
 function numeriVoce(scalari, voce) {
   if (!voce.campi) return scalari.slice(0, 12).map(([k, v]) => [umano(k), testoScalare(k, v)]);
@@ -299,6 +304,11 @@ function voceRapida(id, c) {
   const valoriFiltro = v.filtro ? [...new Set(tutte.map(r => r[v.filtro]).filter(z => z !== null && z !== undefined && z !== ''))].sort() : [];
   const righe = tutte.filter(r => (!f || String(r[v.filtro]) === f) && (!q || (v.cerca || []).some(k => String(r[k] || '').toLowerCase().includes(q))));
   const idCerca = 'klp-cerca-' + id;
+  if (st.apriDopo && st.apriDopo.id === id) {   // arrivati dalla ricerca ⌘K: si apre la scheda di quel pilota o team
+    const r = tutte.find(x => String(x[st.apriDopo.campo] || '').toLowerCase() === String(st.apriDopo.valore).toLowerCase());
+    if (r) st.aperta[id] = chiaveRiga(id, r, tutte);
+    st.apriDopo = null;
+  }
   const aperta = st.aperta[id] !== undefined ? tutte.find(r => chiaveRiga(id, r, tutte) === st.aperta[id]) : null;
   return h('div', { 'data-voce': id }, sotto,
     st.esito ? esito(st.esito) : null,
@@ -336,6 +346,11 @@ function collegamento(c) {
 }
 
 /** Un modulo di KeiPaddock per ogni gruppo di voci del Box. */
+/** Dalla ricerca ⌘K: apre la voce (Utenti o Team) filtrata e, appena i dati ci sono, la scheda della riga con quel valore. */
+export function apriDaRicerca(gruppo, id, campo, valore) {
+  schedaKlp(gruppo, id); st.q[id] = String(valore); st.f[id] = ''; st.aperta = {}; st.apriDopo = { id, campo, valore };
+}
+
 export const MODULI_KLP = GRUPPI_KLP.map(gr => ({
   id: gr.id, titolo: gr.titolo, breve: gr.breve, icona: ICONA, gruppo: 'KartLab Pro',
   render(c) {

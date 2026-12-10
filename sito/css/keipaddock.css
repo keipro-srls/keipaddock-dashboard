@@ -191,3 +191,5 @@ kbd{font:inherit;font-size:12px;border:1px solid var(--line2);border-radius:var(
 .cp-ev.cp-ritardo,.cp-ev.cp-verifica{background:var(--warn-bg);border-left-color:var(--warn)}
 .cp-ev.cp-termina{opacity:.7;text-decoration:line-through}
 @media (max-width:760px){.cp-griglia{display:none}}
+.cp-testa-incassi{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:8px}
+.cp-testa-incassi h2{margin:0}

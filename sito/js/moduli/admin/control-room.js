@@ -20,6 +20,17 @@ function resaMese(c, mese) {
   return d && Array.isArray(d.piste) ? d : null;
 }
 
+/** Incassato vero del mese da Stripe (keipaddock.incassi_mesi): solo senza pista scelta, perché Stripe non sa da quale pista arriva un pagamento. */
+function incassatoStripe(c, mese, pista) {
+  if (pista || !c.F.incassiMesi) return [];
+  const d = c.F.incassiMesi();
+  if (!d || d.errore) return [['Incassato su Stripe', null, d && d.errore ? 'non letto' : 'caricamento…']];
+  const m = (d.mesi || []).find(x => x.mese === mese);
+  if (!m) return [['Incassato su Stripe', eur(0), 'nessun pagamento questo mese']];
+  const netto = m.commissioni_cent == null ? null : m.lordo_cent - (m.rimborsi_cent || 0) - m.commissioni_cent;
+  return [['Incassato su Stripe', eur(m.lordo_cent), m.pagati + ' pagamenti' + (netto == null ? '' : ' · netto ' + eur(netto)) + (m.falliti ? ' · ' + m.falliti + ' non riusciti' : '')]];
+}
+
 function blocco(titolo, attr, ...figli) {
   return h('section', { class: 'kp-blocco cr-blocco', ...attr }, h('h2', { class: 'h-blk' }, titolo), ...figli);
 }
@@ -60,6 +71,7 @@ export default {
         ['Abbonati paganti', abbonati === null ? null : abbonati.toLocaleString('it-IT'), abbonati === null ? null : 'Rental ' + (attivi ?? '—') + ' · Privati ' + (privati ?? '—')],
         ['Resa netta KeiPRO', incasso === null || allePiste === null ? null : eur(incasso - allePiste), note || 'dopo le quote alle piste'],
         ['Alle piste', eur(allePiste), note ? note + (noteSomma ? ' · ' + eur(noteSomma) + ' sulle altre' : '') : null],
+        ...incassatoStripe(c, mese, pista),
       ])));
 
       // ---------- Resa delle piste (le prime cinque; il dettaglio resta nel blocco 1)

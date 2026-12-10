@@ -4,7 +4,7 @@
 // le funzioni del database corrispondenti. Il server riverifica tutto; se rifiuta, la sede si ricarica e l'errore si mostra.
 // Nessun dato personale resta nel browser oltre la sessione; il codice personale del cliente non si salva da nessuna parte.
 import * as M from './motore.js';
-import { rpc, accedi, esci, sessioneAttiva } from './remoto.js';
+import { rpc, accedi, esci, sessioneAttiva, tokenFresco } from './remoto.js';
 import { CONFIG } from '../config.js';
 
 const cache = { pubblico: {}, sedi: {}, circuiti: null, link: {}, approvare: null, partner: null, tappe: {}, deleghe: {} };
@@ -443,4 +443,34 @@ export function pisteDashboard() {
   if (r && Array.isArray(r.piste)) return r.piste.map(p => ({ id: p.circuito_id, nome: p.nome }));
   if (Array.isArray(cache.partner)) return cache.partner.map(p => ({ id: p.id || p.organizzazione_id, nome: p.nome })).filter(p => p.id && p.nome);
   return [];
+}
+
+// ---------- Cassa: storico vero dei pagamenti di Stripe (keipaddock.pagamenti, migrazione 20261210150000, funzione keipaddock-cassa)
+// undefined = in caricamento; { errore } = non letto: mai un elenco vuoto o uno zero al posto di un dato che non c'è.
+const cacheCassa = { incassi: undefined, chiesti: false, mesi: {} };
+const ultimoGiorno = (mese) => { const [a, m] = mese.split('-').map(Number); return mese + '-' + String(new Date(Date.UTC(a, m, 0)).getUTCDate()).padStart(2, '0'); };
+export function incassiMesi() {
+  if (!cacheCassa.chiesti) {
+    cacheCassa.chiesti = true;
+    rpc('incassi_mesi', { p_mesi: 12 }).then(d => { cacheCassa.incassi = d; }, e => { cacheCassa.incassi = { errore: e.message }; }).then(() => notifica('cassa'));
+  }
+  return cacheCassa.incassi;
+}
+export function pagamentiMese(mese) {
+  if (!(mese in cacheCassa.mesi)) {
+    cacheCassa.mesi[mese] = undefined;
+    rpc('pagamenti_elenco', { p_da: mese + '-01', p_a: ultimoGiorno(mese) }).then(d => { cacheCassa.mesi[mese] = d || []; }, e => { cacheCassa.mesi[mese] = { errore: e.message }; }).then(() => notifica('cassa'));
+  }
+  return cacheCassa.mesi[mese];
+}
+/** «Aggiorna da Stripe»: la funzione keipaddock-cassa rilegge Stripe (sola lettura) e la pagina ricarica i numeri. */
+export async function aggiornaCassa() {
+  const t = await tokenFresco();
+  const r = await fetch(String(CONFIG.supabase.url).replace(/\/$/, '') + '/functions/v1/keipaddock-cassa', { method: 'POST',
+    headers: { Authorization: 'Bearer ' + t, apikey: CONFIG.supabase.chiave, 'Content-Type': 'application/json' }, body: JSON.stringify({ azione: 'storico' }) });
+  const d = await r.json().catch(() => ({}));
+  cacheCassa.chiesti = false; cacheCassa.incassi = undefined; cacheCassa.mesi = {};
+  notifica('cassa');
+  if (!r.ok || !d.storico || !d.storico.ok) throw new Error((d.storico && d.storico.errore) || d.errore || 'Stripe non letto');
+  return d.storico;
 }

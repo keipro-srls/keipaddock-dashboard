@@ -763,3 +763,23 @@ export function funnelQr(sessione, mese, pista) {
 }
 /** Piste per il selettore in alto della Dashboard. */
 export const pisteDashboard = () => stato.partner.filter(p => p.vita !== 'sosp').map(p => ({ id: p.id, nome: p.nome }));
+
+// ---------- Cassa (dimostrativa): storico dei pagamenti com'è nel prodotto (keipaddock.pagamenti). Numeri inventati, marcati come tali nella pagina.
+const PAG_DEMO = [
+  ['2026-11-04T14:58:00Z', 'abbonamento', 'pagato', 6930, 0, 129, 'racing'], ['2026-11-06T19:46:00Z', 'abbonamento', 'pagato', 3129, 0, 72, 'pro'],
+  ['2026-11-09T10:00:00Z', 'abbonamento', 'fallito', 6930, 0, null, null], ['2026-11-17T18:45:00Z', 'abbonamento', 'pagato', 1043, 0, 41, 'pro'],
+  ['2026-11-23T09:01:00Z', 'abbonamento', 'pagato', 5215, 0, 103, 'pro'], ['2026-12-02T11:00:00Z', 'pass', 'pagato', 490, 490, 32, 'pass24'],
+  ['2026-12-05T17:59:00Z', 'abbonamento', 'pagato', 1043, 0, 82, 'pro'],
+].map(([quando, tipo, esito, importo_cent, rimborsato_cent, commissioni_cent, piano], i) => ({ stripe_id: 'ch_demo' + i, quando, tipo, esito, importo_cent, rimborsato_cent, commissioni_cent, piano,
+  email: 'pilota' + (i + 1) + '@esempio.it', motivo_fallito: esito === 'fallito' ? 'Carta rifiutata' : null, demo: true }));
+export function pagamentiMese(mese) { return PAG_DEMO.filter(p => p.quando.slice(0, 7) === mese); }
+export function incassiMesi() {
+  const mesi = [...new Set(PAG_DEMO.map(p => p.quando.slice(0, 7)))].sort().map(mese => {
+    const r = PAG_DEMO.filter(p => p.quando.slice(0, 7) === mese), ok = r.filter(p => p.esito === 'pagato');
+    return { mese, lordo_cent: ok.reduce((s, p) => s + p.importo_cent, 0), rimborsi_cent: ok.reduce((s, p) => s + p.rimborsato_cent, 0),
+      commissioni_cent: ok.reduce((s, p) => s + p.commissioni_cent, 0), pagati: ok.length, falliti: r.length - ok.length,
+      abbonamenti_cent: ok.filter(p => p.tipo === 'abbonamento').reduce((s, p) => s + p.importo_cent, 0), pass_cent: ok.filter(p => p.tipo === 'pass').reduce((s, p) => s + p.importo_cent, 0) };
+  });
+  return { mesi, letto_il: D.OGGI + 'T09:00:00Z', demo: true };
+}
+export async function aggiornaCassa() { return { ok: true, letti: PAG_DEMO.length, demo: true }; }
