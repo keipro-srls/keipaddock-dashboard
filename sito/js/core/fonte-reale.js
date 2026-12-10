@@ -474,3 +474,25 @@ export async function aggiornaCassa() {
   if (!r.ok || !d.storico || !d.storico.ok) throw new Error((d.storico && d.storico.errore) || d.errore || 'Stripe non letto');
   return d.storico;
 }
+
+// ---------- Quota sulle prenotazioni del portale (Direzione 10/12/2026 punto 3: «le condizioni contrattuali delle piste —
+// percentuale sui pass e quota prenotazioni — le imposta Salvo dalla Dashboard»). Lettura dal riepilogo del mese
+// (keipaddock.riepilogo_quote, condizioni in vigore nel mese), scrittura con keipaddock.imposta_condizione_quota (solo Direzione,
+// motivo obbligatorio, periodi che non si sovrappongono, nel registro). Nessuna migrazione: le funzioni esistono già.
+const cacheQuota = { mese: null, perPista: undefined };
+export function condizioniQuota(circuitoId) {
+  const mese = oggi().slice(0, 7);
+  if (cacheQuota.mese !== mese) {
+    cacheQuota.mese = mese; cacheQuota.perPista = undefined;
+    rpc('riepilogo_quote', { p_mese: mese + '-01' }).then(d => { cacheQuota.perPista = Object.fromEntries((d || []).map(m => [m.circuito_id, m.condizioni || []])); },
+      e => { cacheQuota.perPista = { errore: e.message }; }).then(() => notifica('quota'));
+  }
+  if (cacheQuota.perPista === undefined) return undefined;
+  if (cacheQuota.perPista.errore) return { errore: cacheQuota.perPista.errore };
+  return cacheQuota.perPista[circuitoId] || [];
+}
+export const impostaQuotaPrenotazioni = (sessione, circuitoId, pct, dal, al, motivo) => {
+  if (!sessione || sessione.interno !== 'dir') return Promise.resolve({ ok: false, motivo: 'Solo la Direzione' });
+  return rpc('imposta_condizione_quota', { p_circuito: circuitoId, p_pct: pct, p_dal: dal, p_al: al || null, p_motivo: motivo, p_riferimento: null })
+    .then(() => { cacheQuota.mese = null; condizioniQuota(circuitoId); return { ok: true }; }, e => ({ ok: false, motivo: e.message }));
+};

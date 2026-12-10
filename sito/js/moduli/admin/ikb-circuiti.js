@@ -93,8 +93,51 @@ function condizioni(c, x, demo) {
       h('button', { class: 'btn', type: 'button', onClick: () => { stC.apri = null; stC.err = ''; c.ridisegna(); } }, 'Annulla'))
       : puo ? h('div', { class: 'kp-azioni' }, h('button', { class: 'btn', type: 'button', 'data-imposta-pct': x.slug, onClick: () => { stC.apri = x.id; stC.err = ''; stC.esito = ''; c.ridisegna(); } }, pct == null ? 'Imposta la percentuale' : 'Cambia la percentuale')) : null,
     aperto && stC.err ? h('p', { class: 'avviso', role: 'alert' }, stC.err) : (!aperto && stC.err && !d ? h('p', { class: 'piccolo' }, 'Condizioni non caricate: ' + stC.err) : null),
-    h('p', { class: 'piccolo' }, 'La percentuale la imposta la Direzione dal contratto. I 5 € per abbonamento sono la regola KeiPRO, uguale per tutte le piste. Quanto ha prodotto la pista: Soldi › Resa delle piste.'));
+    h('p', { class: 'piccolo' }, 'La percentuale la imposta la Direzione dal contratto. I 5 € per abbonamento sono la regola KeiPRO, uguale per tutte le piste. Quanto ha prodotto la pista: Soldi › Resa delle piste.'),
+    quotaPrenotazioni(c, x, demo));
 }
+
+// Quota KeiPaddock sulle prenotazioni del portale (Direzione 10/12/2026 punto 3): percentuale sul prezzo del turno senza IVA, per ogni pilota
+// presentato, fatturata alla pista a fine mese. La imposta la Direzione dal contratto, con periodo (dal, fino al facoltativo) e motivo.
+const stQ = { apri: null, err: '', esito: '' };
+function quotaPrenotazioni(c, x, demo) {
+  if (!c.F.condizioniQuota || c.sessione.interno !== 'dir') return null;   // condizioni economiche: solo Direzione, come la Resa delle piste
+  const cond = c.F.condizioniQuota(x.id);
+  const puo = !demo && !guasto(cond) && c.sessione.interno === 'dir';   // come la percentuale sui pass: con i dati dimostrativi non si imposta
+  const aperto = stQ.apri === x.id;
+  const testo = (q) => String(q.pct).replace('.', ',') + '% dal ' + q.dal.split('-').reverse().join('/') + (q.al ? ' al ' + q.al.split('-').reverse().join('/') : '') + (q.motivo ? ' · ' + q.motivo : '');
+  const salva = async (e) => {
+    e.preventDefault(); const f = new FormData(e.target);
+    const v = Number(String(f.get('pct') || '').replace(',', '.')), dal = String(f.get('dal') || ''), al = String(f.get('al') || '');
+    if (String(f.get('pct') || '').trim() === '' || !(v >= 0 && v <= 100)) { stQ.err = 'Percentuale non valida: da 0 a 100'; c.ridisegna(); return; }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dal)) { stQ.err = 'Scegli da quando vale'; c.ridisegna(); return; }
+    if (al && al < dal) { stQ.err = 'La fine viene prima dell’inizio'; c.ridisegna(); return; }
+    const ok = await conferma({ titolo: String(v).replace('.', ',') + '% sulle prenotazioni per ' + x.nome + '?', etichetta: 'Imposta', azione: 'registrare la quota KeiPaddock sulle prenotazioni del portale',
+      perimetro: x.nome + ' · dal ' + dal.split('-').reverse().join('/') + (al ? ' al ' + al.split('-').reverse().join('/') : ' senza scadenza'),
+      conseguenze: ['vale sui turni dei piloti presentati in quel periodo, calcolata sul prezzo senza IVA', 'un periodo che si sovrappone a uno già registrato viene rifiutato', 'nessuna fattura parte da qui'],
+      responsabilita: 'Direzione KeiPRO', campoMotivo: 'Contratto o motivo' });
+    if (!ok) return;
+    const r = await c.F.impostaQuotaPrenotazioni(c.sessione, x.id, v, dal, al || null, ok.motivo);
+    if (r && r.ok) { stQ.apri = null; stQ.err = ''; stQ.esito = 'Quota salvata · ' + x.nome; } else stQ.err = 'Non salvata: ' + ((r && r.motivo) || 'errore');
+    c.ridisegna();
+  };
+  return h('div', { 'data-quota-prenotazioni': x.slug, stile: 'display:flex;flex-direction:column;gap:8px;padding-top:8px' },
+    stQ.esito === 'Quota salvata · ' + x.nome ? esito(stQ.esito) : null,
+    h('dl', { class: 'kp-campi' }, h('dt', null, 'Quota sulle prenotazioni (portale)'),
+      h('dd', { 'data-quota-pista': x.slug }, cond === undefined ? 'Carico…' : guasto(cond) ? h('span', { class: 'na' }, 'Non disponibile: ' + cond.errore)
+        : cond.length ? cond.map(testo).join(' · ') : h('span', { class: 'na' }, 'Da impostare'))),
+    aperto ? h('form', { class: 'kp-azioni', onSubmit: salva, 'aria-label': 'Quota sulle prenotazioni per ' + x.nome },
+      h('label', { class: 'kp-campo' }, h('span', null, '% sul turno'), h('input', { name: 'pct', type: 'number', min: '0', max: '100', step: '0.5', inputmode: 'decimal', required: true, stile: 'width:90px' })),
+      h('label', { class: 'kp-campo' }, h('span', null, 'Vale dal'), h('input', { name: 'dal', type: 'date', value: c.F.oggi().slice(0, 7) + '-01', required: true })),
+      h('label', { class: 'kp-campo' }, h('span', null, 'Fino al (facoltativo)'), h('input', { name: 'al', type: 'date' })),
+      h('button', { class: 'btn pieno', type: 'submit' }, 'Salva'),
+      h('button', { class: 'btn', type: 'button', onClick: () => { stQ.apri = null; stQ.err = ''; c.ridisegna(); } }, 'Annulla'))
+      : puo ? h('div', { class: 'kp-azioni' }, h('button', { class: 'btn', type: 'button', 'data-imposta-quota': x.slug, onClick: () => { stQ.apri = x.id; stQ.err = ''; stQ.esito = ''; c.ridisegna(); } },
+        cond && cond.length ? 'Aggiungi un periodo' : 'Imposta la quota')) : null,
+    aperto && stQ.err ? h('p', { class: 'avviso', role: 'alert' }, stQ.err) : null,
+    h('p', { class: 'piccolo' }, 'Percentuale sul prezzo del turno senza IVA, per ogni pilota presentato, fatturata alla pista a fine mese. Niente quota su disdette e mancate presentazioni.'));
+}
+const guasto = (cond) => !!(cond && !Array.isArray(cond) && cond.errore);
 
 // Grafica della pista (Salvo, 09/12/2026 17:43: «qui inserisci la sezione grafica, con roll-up modificabile e qr modificabile.
 // oltre al roll up fai lo stesso con i banner»): lo stesso editor di Messaggi › Sagome e roll-up, con il QR della pista già

@@ -783,3 +783,12 @@ export function incassiMesi() {
   return { mesi, letto_il: D.OGGI + 'T09:00:00Z', demo: true };
 }
 export async function aggiornaCassa() { return { ok: true, letti: PAG_DEMO.length, demo: true }; }
+
+// Quota sulle prenotazioni (dimostrativa): nella demo non si salva, la scheda lo dice.
+const QUOTA_DEMO = {};
+export function condizioniQuota(circuitoId) { return QUOTA_DEMO[circuitoId] || []; }
+export async function impostaQuotaPrenotazioni(sessione, circuitoId, pct, dal, al, motivo) {
+  if (!sessione || sessione.interno !== 'dir') return { ok: false, motivo: 'Solo la Direzione' };
+  (QUOTA_DEMO[circuitoId] = QUOTA_DEMO[circuitoId] || []).push({ pct, dal, al: al || null, motivo });
+  return { ok: true };
+}
