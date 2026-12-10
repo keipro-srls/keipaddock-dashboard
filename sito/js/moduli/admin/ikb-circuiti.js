@@ -12,7 +12,6 @@ import * as L from '../../core/kartlab-lettura.js';
 import * as RM from '../../core/remoto.js';
 import { testa, riquadri, num } from './_kp.js';
 import { graficaPista } from './sagome.js';
-import { listinoCircuito } from './listino-circuito.js';
 
 const ICONA = 'M4 20V8l8-5 8 5v12M9 20v-6h6v6';
 const st = { dati: null, inCorso: false, errore: '', esito: '', nuovo: false, err: '', invio: false, piste: null, q: '', pubblici: {} };
@@ -186,10 +185,32 @@ function schedaCircuito(c, x, d, puo) {
               responsabilita: 'Direzione KeiPRO', fatto: t + (on ? ' spento' : ' acceso') + ': ' + x.nome },
               (motivo) => RM.rpc('imposta_modulo', { p_org: x.organizzazione_id, p_modulo: m, p_attivo: !on, p_motivo: motivo }, { schema: 'comune' })) },
             on ? 'Spegni' : 'Accendi')); })),
-    listinoCircuito(c, x, d.demo, puo),
+    apriNelManager(c, x, d.demo, puo),
     condizioni(c, x, d.demo),
     grafica(c, x),
-    h('p', { class: 'piccolo' }, 'DIR-CIRCUITI-01: il listino lo configura la Direzione qui sopra. Cosa potrà fare il gestore dal suo Manager è ancora da decidere; le voci che invia restano da approvare in Catalogo.'));
+    h('p', { class: 'piccolo' }, 'Listino, orari e pagina su KeiPaddock si configurano nel Manager della pista: la Direzione ci entra come amministratore, il gestore con i permessi «catalogo» e «prezzi» (le sue voci nuove le approvi in Catalogo).'));
+}
+
+// DIR-MANAGER-01 (Salvo, 10/12/2026 15:14): «qui su dashboard creo solo la pista», poi si entra nel Manager come amministratore.
+// La Dashboard crea la pista e la sua sede vuota (keipaddock.direzione_salva_sede, versione 0); tutto il resto si fa nel Manager.
+const MANAGER = 'https://manager.keipaddock.com/';
+async function preparaSede(id, motivo) {
+  if (!id) return;
+  const d = await RM.rpc('direzione_sede', { p_circuito: id }, { schema: 'keipaddock' });
+  if (d && d.versione === 0) await RM.rpc('direzione_salva_sede', { p_circuito: id, p_versione: 0, doc: {}, p_motivo: motivo }, { schema: 'keipaddock' });
+}
+const stM = { apre: null, err: {} };
+function apriNelManager(c, x, demo, puo) {
+  const dove = (demo ? '#/p/' : MANAGER + '#/p/') + encodeURIComponent(x.id) + '/mezzi';
+  const apri = async () => {
+    stM.apre = x.id; stM.err[x.id] = ''; c.ridisegna();
+    try { if (!demo) await preparaSede(x.id, 'Prima apertura nel Manager'); window.open(dove, demo ? '_self' : '_blank', 'noopener'); }
+    catch (e) { stM.err[x.id] = 'Non riesco a preparare la pista: ' + e.message; }
+    stM.apre = null; c.ridisegna();
+  };
+  return h('div', { class: 'kp-int', 'data-manager-pista': x.slug, stile: 'border-top:1px solid var(--line);padding-top:12px' },
+    h('span', null, h('b', null, 'Listino e pagina su KeiPaddock'), h('span', { class: 'piccolo' }, stM.err[x.id] || 'Kart, turni, prezzi, orari e pubblicazione: nel Manager della pista, dove entri come amministratore.')),
+    h('button', { class: 'btn pieno', type: 'button', disabled: puo && stM.apre !== x.id ? null : true, 'data-apri-manager': x.slug, onClick: apri }, stM.apre === x.id ? 'Apro…' : 'Apri nel Manager'));
 }
 
 function nuovoCircuito(c, d, puo) {
@@ -210,7 +231,8 @@ function nuovoCircuito(c, d, puo) {
     st.invio = true; c.ridisegna();
     try {
       const org = await RM.rpc('crea_organizzazione', { p_nome: nome, p_tipo: 'circuito' }, { schema: 'comune' });
-      await RM.rpc('crea_circuito', { p_org: org, p_slug: slug, p_pista: pista, p_nome: nome, p_nome_breve: breve }, { schema: 'comune' });
+      const id = await RM.rpc('crea_circuito', { p_org: org, p_slug: slug, p_pista: pista, p_nome: nome, p_nome_breve: breve }, { schema: 'comune' });
+      await preparaSede(id, 'Creazione del circuito dalla Dashboard');   // DIR-MANAGER-01: la sede serve al Manager
       st.nuovo = false; st.esito = 'Creato in bozza: ' + nome; ricarica(c);
     } catch (er) { st.err = er.message; }
     st.invio = false; c.ridisegna();

@@ -127,6 +127,8 @@ function percorso() {
   return parti;
 }
 function rottaPredefinita() {
+  // DIR-MANAGER-01: sul Manager (manager.keipaddock.com) la Direzione entra nelle piste come amministratore, non nell'interno
+  if (REALE && !CONFIG.soloAdmin && ruoloInternoValido(sessione.interno) && sessione.membri.length) return '#/p/' + sessione.membri[0].partnerId + '/mezzi';
   if (ruoloInternoValido(sessione.interno)) return REALE && !CONFIG.soloAdmin ? '#/admin/' + (vedeSezioneAdmin(sessione, 'partner') ? 'partner' : 'catalogo') : (conP0() ? '#/admin/home' : '#/admin/control-room');   // Dashboard: si apre la Control Room; P0: Decisioni
   if (sessione.membri.length) return '#/p/' + sessione.membri[0].partnerId + '/oggi';
   return '#/negato';

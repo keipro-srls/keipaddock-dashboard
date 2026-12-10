@@ -11,9 +11,11 @@ import vistaKeipro from './viste/keipro.js';
 import vistaReputazione from './viste/reputazione.js';
 import vistaSede from './viste/sede.js';
 import vistaAttrezzature from './viste/attrezzature.js';
+import vistaPagina from './viste/pagina.js';
 
 const SEZIONI = [
   ['cat', 'Catalogo completo', 'Kart e moto, servizi e listini, servizi aggiuntivi, tipologie, archivio'],
+  ['pagina', 'Pagina su KeiPaddock', 'Descrizione, posizione e foto della pista sul portale; pubblicazione'],
   ['sede', 'Configurazione sede', 'Dati generali, grafica della pagina, regole delle prenotazioni, tracciamenti'],
   ['pers', 'Personale e autorizzazioni', 'Chi lavora in pista e cosa può fare'],
   ['attrezzature', 'Attrezzature', 'Action camera, mentoniere e altre unità, con lo storico'],
@@ -26,7 +28,7 @@ const SEZIONI = [
 
 // Schede raggruppate come le Impostazioni del Manager di TheFork (Salvo, 09/12/2026): titolo con icona e voci sotto.
 const GRUPPI = [
-  ['pista', 'Profilo della pista', [['Dati generali', 'sede'], ['Grafica della pagina', 'sede'], ['Regole delle prenotazioni', 'sede'], ['Tracciamenti', 'sede']]],
+  ['pista', 'Profilo della pista', [['Pagina su KeiPaddock', 'pagina'], ['Dati generali', 'sede'], ['Grafica della pagina', 'sede'], ['Regole delle prenotazioni', 'sede'], ['Tracciamenti', 'sede']]],
   ['mezzi', 'Catalogo e prezzi', [['Kart, servizi e listini', 'cat'], ['Servizi aggiuntivi', 'cat'], ['Attrezzature', 'attrezzature']]],
   ['calendario', 'Calendario', [['Settimana tipo', 'cal-settimana'], ['Chiusure, eventi e gare', 'cal-speciali']]],
   ['clienti', 'Utenti', [['Personale e autorizzazioni', 'pers'], ['Deleghe a KeiPRO', 'pers']]],
@@ -68,7 +70,7 @@ export default {
     const d = c.dati;
     if (!d || !d.sede) return h('div', null, testata(c, 'gestione', 'Amministrazione'), nessunDato(c));
     const titolare = c.ctx.tipo === 'membro' && c.ctx.ruolo === 'titolare';
-    const visibili = SEZIONI.filter(([id]) => ['cat', 'attrezzature'].includes(id) ? true : id === 'pers' ? titolare : ['sede', 'not', 'int'].includes(id) ? c.ctx.tipo === 'membro' : puoPartner(c.ctx, 'rapporti.vedi'));
+    const visibili = SEZIONI.filter(([id]) => ['cat', 'attrezzature'].includes(id) ? true : id === 'pers' ? titolare : ['sede', 'not', 'int', 'pagina'].includes(id) ? c.ctx.tipo === 'membro' : puoPartner(c.ctx, 'rapporti.vedi'));
     const sez = visibili.find(x => x[0] === c.id);
     const visti = new Set();
     if (!sez) return h('div', { class: 'colonna' },
@@ -90,6 +92,7 @@ export default {
     else if (id === 'dashboard') corpo = dashboard(c);
     else if (id === 'keipro') corpo = vistaKeipro(c);
     else if (id === 'reputazione') corpo = vistaReputazione(c);
+    else if (id === 'pagina') corpo = vistaPagina(c);
     else if (id === 'sede') corpo = vistaSede(c);
     else if (id === 'not') corpo = vistaSede(c, 'not');
     else if (id === 'int') corpo = h('div', { class: 'colonna' },
