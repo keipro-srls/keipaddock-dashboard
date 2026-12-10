@@ -147,3 +147,29 @@ kbd{font:inherit;font-size:12px;border:1px solid var(--line2);border-radius:var(
 .kp-funzioni{display:flex;flex-direction:column;gap:8px}
 .kp-funzione{border-top:1px solid var(--line);padding-top:12px}
 .kp-funzione.pericolo .btn{color:var(--stop);border-color:var(--stop)}
+/* MIGRA-BOX-01 · Fase C: i moduli delle piste del Box (js/box/) dentro la Dashboard, con i token KEI-GRA-09.1 */
+.kp-boxmod{--linea:var(--line);--card:var(--surf);--muted:var(--ink2);--soft:var(--alt);--testo:inherit;color:var(--ink)}
+.kp-boxmod h1{font-size:22px;font-weight:600;margin:0 0 8px}
+.kp-boxmod h2{font-size:17px;font-weight:600;margin:16px 0 8px}
+.kp-boxmod h3{font-size:15px;font-weight:600;margin:12px 0 6px}
+.kp-boxmod .sub,.kp-boxmod .muted{color:var(--ink2)}
+.kp-boxmod .sub{margin:0 0 16px;max-width:70ch}
+.kp-boxmod .vuoto{padding:24px 16px;text-align:center;color:var(--ink2)}
+.kp-boxmod .btn{display:inline-flex;align-items:center;gap:6px;min-height:var(--btn-h);border:1px solid var(--line2);background:var(--surf);color:var(--ink);border-radius:var(--r-el);padding:6px 12px;font:inherit;font-weight:600;font-size:14px;cursor:pointer}
+.kp-boxmod .btn.p{background:var(--ink);color:var(--on-ink);border-color:var(--ink)}
+.kp-boxmod .btn.ghost{background:transparent}
+.kp-boxmod .btn.d{color:var(--stop);border-color:var(--stop)}
+.kp-boxmod .btn:disabled{opacity:.5;cursor:default}
+.kp-boxmod .pill{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;padding:3px 7px;border-radius:99px;background:var(--alt);color:var(--ink2);white-space:nowrap}
+.kp-boxmod .pill.ok{background:var(--ok-bg);color:var(--ok)} .kp-boxmod .pill.ko{background:var(--stop-bg);color:var(--stop)} .kp-boxmod .pill.wa{background:var(--warn-bg);color:var(--warn)}
+.kp-boxmod .box{background:var(--surf);border:1px solid var(--line);border-radius:var(--r-panel);padding:12px 14px}
+.kp-boxmod .tw{background:var(--surf);border:1px solid var(--line);border-radius:var(--r-panel);overflow:auto;max-width:100%}
+.kp-boxmod table{border-collapse:collapse;width:100%;font-size:14px} .kp-boxmod th,.kp-boxmod td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.kp-boxmod th{font-weight:600;color:var(--ink2);font-size:13px}
+.kp-boxmod input,.kp-boxmod select,.kp-boxmod textarea{font:inherit;border:1px solid var(--line2);border-radius:var(--r-control);padding:6px 8px;background:var(--surf);color:var(--ink);min-height:36px}
+.kp-boxmod label{display:inline-flex;flex-direction:column;gap:4px;font-size:13px}
+.kp-boxmod .kpi{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;margin-bottom:16px}
+.kp-boxmod .kpi>div{background:var(--surf);border:1px solid var(--line);border-radius:var(--r-panel);padding:12px} .kp-boxmod .kpi b{display:block;font-size:22px}
+.kp-boxmod .chip{display:inline-block;border:1px solid var(--line2);border-radius:99px;padding:2px 8px;font-size:12px}
+.kp-boxmod details{border:1px solid var(--line);border-radius:var(--r-el);padding:8px 10px;margin:8px 0;background:var(--surf)}
+.kp-boxmod .leaflet-container{font:inherit}

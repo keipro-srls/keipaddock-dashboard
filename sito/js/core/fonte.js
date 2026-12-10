@@ -710,7 +710,7 @@ export function impostaPctPass(sessione, partnerId, pct, dal, motivo) {
 // ---------- PADDOCK-DASHBOARD-01 · Coda di approvazioni (nel prodotto keipaddock.approvazioni, migrazione 20261210090000)
 // Esempi dimostrativi: le richieste vere arriveranno dalle sezioni (Prezzi, Resa, Partner, pubblicazioni).
 import { puoAdmin as puoAdminA } from './permessi.js';
-const TIPI_APPROVAZIONE = { pagamento: 'Pagamento in uscita', contratto: 'Contratto', prezzo: 'Cambio di prezzo', pubblicazione: 'Pubblicazione' };
+const TIPI_APPROVAZIONE = { pagamento: 'Pagamento in uscita', contratto: 'Contratto', prezzo: 'Cambio di prezzo', pubblicazione: 'Pubblicazione', azione: 'Azione su KartLab Pro' };
 const codaApprovazioni = [
   { id: 'ap1', tipo: 'pagamento', titolo: 'Versamento del mese alla pista', pista: 'p13', chi: 'Amministratore', quando: '09/12 18:20', dettaglio: 'Quote del mese di novembre secondo la Resa delle piste.', stato: 'in_attesa' },
   { id: 'ap2', tipo: 'contratto', titolo: 'Accordo di adesione della pista', pista: 'p14', chi: 'Commerciale', quando: '09/12 16:05', dettaglio: 'Bozza da firmare alla demo del 17/12.', stato: 'in_attesa' },
@@ -737,6 +737,22 @@ export function chiediApprovazione(sessione, r) {
   const a = { id: 'ap' + (codaApprovazioni.length + 1), tipo: r.tipo, titolo: r.titolo.trim(), pista: r.pista || null, chi: sessione.nome, quando: D.OGGI.split('-').reverse().join('/').slice(0, 5) + ' ' + D.ORA, dettaglio: r.dettaglio || null, stato: 'in_attesa' };
   codaApprovazioni.unshift(a); registra(sessione, 'approvazioni.chiedi', a.pista || 'keipro', a.titolo);
   return { ok: true, id: a.id };
+}
+/** MIGRA-BOX-01 Fase B · un'azione del Box in coda (nel prodotto keipaddock.chiedi_azione). */
+export function chiediAzione(sessione, r) {
+  if (!['dir', 'adm'].includes(sessione && sessione.interno)) return { ok: false, motivo: 'Le azioni su KartLab Pro le chiedono Direzione e Amministratore' };
+  const a = { id: 'ap' + (codaApprovazioni.length + 1), tipo: 'azione', titolo: r.titolo, pista: null, chi: sessione.nome, quando: D.OGGI.split('-').reverse().join('/').slice(0, 5) + ' ' + D.ORA,
+    dettaglio: r.dettaglio || null, stato: 'in_attesa', azione: r.azione };
+  codaApprovazioni.unshift(a); registra(sessione, 'approvazioni.chiedi', 'keipro', a.titolo);
+  return { ok: true, id: a.id };
+}
+/** Esito dell'esecuzione dopo l'ok (nel prodotto keipaddock.registra_esito). */
+export function registraEsito(sessione, id, ok, dati) {
+  const a = codaApprovazioni.find(x => x.id === id);
+  if (!a || a.stato !== 'approvata' || a.eseguita) return { ok: false };
+  a.esito = { ok, dati }; if (ok) a.eseguita = D.OGGI.split('-').reverse().join('/') + ' ' + D.ORA;
+  registra(sessione, ok ? 'approvazioni.eseguita' : 'approvazioni.non_eseguita', 'keipro', a.titolo);
+  return { ok: true };
 }
 /** Funnel del QR Rental (dimostrativo): scansioni e primi turni ricavati dai pagamenti della resa demo. */
 export function funnelQr(sessione, mese, pista) {

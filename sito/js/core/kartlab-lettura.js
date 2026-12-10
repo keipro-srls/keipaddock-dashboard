@@ -7,7 +7,7 @@
 //      rispondere in Chiedi al campione e rispondere in Chat piloti; nient'altro, nessuna Edge Function;
 //   2. il browser: la Content-Security-Policy lascia parlare la pagina solo con il progetto KartLab Pro;
 //   3. il database: decide RLS e karting.is_admin(); chi non è amministratore di KartLab Pro non legge niente.
-import { RPC_LETTURA, TABELLE_LETTURA, VOCI_KLP, SCRITTURE, RPC_SCRITTURA, SCHEMA_RPC } from '../dati/kartlab-voci.js';
+import { RPC_LETTURA, TABELLE_LETTURA, VOCI_KLP, SCRITTURE, RPC_SCRITTURA, SCHEMA_RPC, EDGE } from '../dati/kartlab-voci.js';
 import { demoVoce } from '../dati/kartlab-demo.js';
 import { CONFIG } from '../config.js';
 import * as RM from './remoto.js';
@@ -158,6 +158,23 @@ export async function funzione(nome, args) {
 export async function elimina(tab, chiave, valore) {
   if (stato() !== 'pronta') throw new Error('Serve l’accesso ai dati veri di KartLab Pro');
   return richiesta('DELETE', '/rest/v1/' + tab + '?' + chiave + '=eq.' + encodeURIComponent(String(valore)), {}, await tok());
+}
+
+/** MIGRA-BOX-01 · Fase B: un'Edge Function di KartLab Pro, SOLO quelle in EDGE (kartlab-voci.js) con l'azione e i campi elencati.
+    La chiama solo Approvazioni, dopo l'ok della Direzione; mai direttamente da una sezione. */
+export function edgeAmmessa(fn, corpo) {
+  const az = EDGE[fn] && corpo && typeof corpo === 'object' && !Array.isArray(corpo) ? EDGE[fn][corpo.azione] : null;
+  return !!az && Object.keys(corpo).every(k => k === 'azione' || az.includes(k));
+}
+export async function edge(fn, corpo) {
+  if (!edgeAmmessa(fn, corpo)) throw new Error('Bloccato: azione non prevista (' + fn + ')');
+  if (stato() !== 'pronta') throw new Error('Serve l’accesso ai dati veri di KartLab Pro');
+  let r;
+  try { r = await fetch(base() + '/functions/v1/' + fn, { method: 'POST', headers: { apikey: chiave(), Authorization: 'Bearer ' + await tok(), 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) }); }
+  catch { throw new Error('KartLab Pro non raggiungibile: controlla la connessione e riprova'); }
+  const testo = await r.text(); let d = null; try { d = testo ? JSON.parse(testo) : null; } catch { d = testo; }
+  if (!r.ok || (d && d.errore)) { const e = new Error((d && (d.errore || d.message || d.error)) || ('Errore ' + r.status)); e.stato = r.status; throw e; }
+  return d;
 }
 
 /** Filo della chat di un pilota (lettura). */

@@ -144,9 +144,12 @@ Object.assign(VOCI_KLP, {
     col: [['circuito', 'Circuito'], ['scansioni', 'Scansioni', 'num'], ['registrazioni', 'Registrazioni', 'num'], ['paganti', 'Paganti', 'num'], ['base_cent', 'Base', 'eur'], ['percentuale', 'Percentuale', 'num'], ['accordo', 'Accordo', 'lung']] },
 });
 // il team si gestisce riga per riga: admin_team restituisce l'elenco dei team (id, nome, livello, posti, fine, nota)
+VOCI_KLP.fondatori = { ...VOCI_KLP.fondatori, sotto: 'Per rendere fondatore un pilota o toglierlo: Utenti › scheda del pilota.' };
 VOCI_KLP.preventivo = { ...VOCI_KLP.preventivo, sotto: 'I preventivi del vecchio Box, in lettura. Quelli nuovi si fanno in Direzione ed Economia › Preventivi.' };
 VOCI_KLP.team = { ...VOCI_KLP.team, cerca: ['nome'], col: [['nome', 'Team'], ['livello', 'Livello', 'num'], ['posti', 'Posti', 'num'], ['piloti', 'Piloti', 'num'], ['fine', 'Fine', 'dt'], ['nota', 'Nota', 'lung']] };
-for (const [g, voci] of [['klp-persone', ['teamcontatti', 'postiteam', 'cronometri']], ['klp-comunicazione', ['vcchiusure']], ['klp-soldi', ['prodotti', 'affiliazioni']], ['klp-sito', ['powered']]])
+// Fase C: «Nuova pista» è il modulo del Box (js/box/admin-nuova-pista.js), come Tracciati e Piste segnalate
+VOCI_KLP.nuovapista = { t: 'Nuova pista', box: true };
+for (const [g, voci] of [['klp-piste', ['nuovapista']], ['klp-persone', ['teamcontatti', 'postiteam', 'cronometri']], ['klp-comunicazione', ['vcchiusure']], ['klp-soldi', ['prodotti', 'affiliazioni']], ['klp-sito', ['powered']]])
   GRUPPI_KLP.find(x => x.id === g).voci.push(...voci);
 
 Object.assign(MODIFICHE, {
@@ -218,6 +221,58 @@ export const FUNZIONI = {
     { id: 'segna', t: 'Segna come scritto', tab: 'wa_inviati', corpo: r => ({ user_id: r.user_id, tipo: 'fine_prova' }), quando: r => !!r.user_id },
   ],
 };
+/* ═════════ MIGRA-BOX-01 · Fase B (Salvo, 10/12/2026 10:05: «fai b e c») ═════════
+   Le azioni del Box che passano dalle Edge Functions di KartLab Pro. Qui non partono: diventano una richiesta in
+   Direzione ed Economia › Approvazioni (keipaddock.chiedi_azione) e si eseguono solo quando Salvo approva.
+   edge: { fn, azione }, corpo(r, v): il corpo della chiamata come nel Box; poi: una funzione da chiamare dopo (premio amici). */
+const DOMANI31 = () => new Date(Date.now() + 31 * 864e5).toISOString().slice(0, 10);
+const LIVELLI_OMAGGIO = [['pro', 'Pro'], ['base', 'Base']];
+FUNZIONI.utenti.push(
+  { id: 'admin', t: 'Chiedi: accesso amministratore', edge: { fn: 'admin-utenti', azione: 'ruolo' }, campi: [['admin', 'Amministratore (Box e app completa)', 'bool']],
+    val: r => ({ admin: !!r.is_admin }), corpo: (r, v) => ({ user_id: r.user_id, admin: !!v.admin }), quando: r => !!r.user_id },
+  { id: 'piano', t: 'Chiedi: livello in omaggio', edge: { fn: 'admin-utenti', azione: 'piano' }, campi: [['piano', 'Livello', 'sel', LIVELLI_OMAGGIO], ['fino', 'Fino al (vuoto = senza scadenza)', 'data']],
+    val: () => ({ piano: 'pro' }), corpo: (r, v) => ({ user_id: r.user_id, piano: v.piano, fino: v.fino || null }), quando: r => !!r.user_id },
+  { id: 'togli_piano', t: 'Chiedi: togli l’omaggio', edge: { fn: 'admin-utenti', azione: 'togli_piano' }, corpo: r => ({ user_id: r.user_id }), quando: r => !!r.user_id },
+  { id: 'fondatore', t: 'Chiedi: rendilo fondatore', edge: { fn: 'admin-utenti', azione: 'fondatore' },
+    campi: [['numero', 'Numero (vuoto = il primo libero)', 'num'], ['nome', 'Nome sul sito', 'testo'], ['categoria', 'Categoria', 'testo'], ['mostra', 'Mostra sul sito', 'bool']],
+    val: r => ({ nome: r.nome, mostra: true }), corpo: (r, v) => ({ user_id: r.user_id, numero: v.numero || null, nome: v.nome || '', categoria: v.categoria || '', mostra: !!v.mostra }), quando: r => !!r.user_id },
+  { id: 'togli_fondatore', t: 'Chiedi: togli dai fondatori', edge: { fn: 'admin-utenti', azione: 'togli_fondatore' }, corpo: r => ({ user_id: r.user_id, conferma: 'TOGLI' }), quando: r => !!r.user_id,
+    nota: 'Toglie il badge, non l’abbonamento né lo sconto su Stripe.' },
+  { id: 'sospendi', t: 'Chiedi: sospendi l’account', edge: { fn: 'admin-utenti', azione: 'sospendi' }, corpo: r => ({ user_id: r.user_id, conferma: true }), quando: r => !!r.user_id, pericolo: true },
+  { id: 'elimina', t: 'Chiedi: elimina l’account', edge: { fn: 'admin-utenti', azione: 'elimina' }, corpo: r => ({ user_id: r.user_id, conferma: 'ELIMINA', forza: false }), quando: r => !!r.user_id, pericolo: true,
+    nota: 'Se ha un abbonamento attivo su Stripe la funzione si ferma: va disdetto prima.' },
+);
+FUNZIONI.team.push(
+  { id: 'pilota', t: 'Chiedi: aggiungi un pilota al team', edge: { fn: 'team-spazio', azione: 'admin_aggiungi_pilota' },
+    campi: [['nome', 'Nome del pilota', 'testo'], ['email', 'Email (se è già iscritto)', 'testo'], ['numero', 'Numero di gara', 'testo'], ['categoria', 'Categoria', 'testo'], ['telaio', 'Telaio', 'testo'], ['motore', 'Motore', 'testo'], ['logger', 'Cronometro', 'testo']],
+    obbl: ['nome'], corpo: (r, v) => Object.fromEntries(Object.entries({ team: r.id, ...v }).filter(([, x]) => x !== null && x !== '')), quando: r => !!r.id },
+  { id: 'codice', t: 'Chiedi: codice sconto Stripe del team', edge: { fn: 'stripe-team', azione: 'crea' }, campi: [['codice', 'Codice (maiuscole e numeri)', 'testo']], obbl: ['codice'],
+    controlla: v => /^[A-Z0-9]{3,30}$/.test(v.codice || '') ? null : 'Il codice va in maiuscole e numeri, da 3 a 30', corpo: (r, v) => ({ team: r.id, codice: v.codice }), quando: r => !!r.id },
+);
+FUNZIONI.teamcontatti = [
+  { id: 'crea', t: 'Chiedi: crea lo spazio del team', edge: { fn: 'team-spazio', azione: 'admin_crea_team' }, corpo: r => ({ nome: r.nome, manager_email: null, livello: 0, posti: 0, nota: 'Da Team da contattare' }), quando: r => !!r.nome },
+];
+FUNZIONI.amici = [
+  { id: 'dato', t: 'Segna il premio come dato', rpc: 'admin_amico_premiato', chiavi: ['p_id'], args: r => ({ p_id: r.id }), quando: r => r.abbonato && !r.premiato_il && r.invitante_paga },
+  { id: 'premio', t: 'Chiedi: dai 1 mese di Pro', edge: { fn: 'admin-utenti', azione: 'piano' }, corpo: r => ({ user_id: r.invitante, piano: 'pro', fino: DOMANI31() }),
+    poi: r => ({ rpc: 'admin_amico_premiato', args: { p_id: r.id } }), quando: r => r.abbonato && !r.premiato_il && !r.invitante_paga && !!r.invitante },
+];
+FUNZIONI.news = [
+  { id: 'invia', generale: true, t: 'Chiedi: manda subito le notizie in coda', edge: { fn: 'news-invia', azione: 'invia' }, corpo: () => ({}),
+    nota: 'Senza questa richiesta le notizie con «Manda ai piloti» partono comunque entro 10 minuti.' },
+];
+FUNZIONI.sistema = [
+  { id: 'mappe', generale: true, t: 'Salva la chiave delle mappe Google', rpc: 'admin_maps_key_set', chiavi: ['p_key'], campi: [['p_key', 'Chiave Google Maps (vuota = mappa Esri)', 'testo']], args: (r, v) => ({ p_key: v.p_key || '' }) },
+];
+/** Edge Functions ammesse, con le azioni e i campi del corpo: la barriera di kartlab-lettura.js non lascia passare altro. */
+export const EDGE = Object.freeze({
+  'admin-utenti': { ruolo: ['user_id', 'admin'], piano: ['user_id', 'piano', 'fino'], togli_piano: ['user_id'], fondatore: ['user_id', 'numero', 'nome', 'categoria', 'mostra'],
+    togli_fondatore: ['user_id', 'conferma'], sospendi: ['user_id', 'conferma'], elimina: ['user_id', 'conferma', 'forza'] },
+  'team-spazio': { admin_crea_team: ['nome', 'manager_email', 'livello', 'posti', 'nota'], admin_aggiungi_pilota: ['team', 'nome', 'email', 'numero', 'categoria', 'telaio', 'motore', 'logger'] },
+  'stripe-team': { crea: ['team', 'codice'] },
+  'news-invia': { invia: [] },
+});
+
 function POWERED_CAMPI() {
   return [['nome', 'Partner', 'testo'], ['prodotto', 'Prodotto', 'sel', S('rental', 'pro', 'tutti')], ['posizione', 'Dove', 'sel', [['home', 'Home'], ['fine_turno', 'Fine turno'], ['riepilogo', 'Riepilogo'], ['sito', 'Sito']]],
     ['pista_id', 'Solo sulla pista (codice del catalogo, facoltativo)', 'testo'], ['logo_url', 'Logo (URL)', 'testo'], ['link', 'Link', 'testo'], ['dal', 'Dal', 'data'], ['al', 'Al', 'data'],

@@ -397,12 +397,13 @@ export const impostaPctPass = (sessione, pid, pct, dal, motivo) => rpc('imposta_
 // Si accendono con CONFIG.dashboardDb quando la migrazione è applicata in produzione (ok di Salvo). Finché è spento:
 // la coda risulta «non collegata» (null) e il funnel «Non collegato», mai vuoti o a zero per finta.
 const cacheDash = { coda: null, funnel: {}, chiesto: false };
-const TIPI_AP = { pagamento: 'Pagamento in uscita', contratto: 'Contratto', prezzo: 'Cambio di prezzo', pubblicazione: 'Pubblicazione' };
+const TIPI_AP = { pagamento: 'Pagamento in uscita', contratto: 'Contratto', prezzo: 'Cambio di prezzo', pubblicazione: 'Pubblicazione', azione: 'Azione su KartLab Pro' };
 const quando = (t) => t ? new Date(t).toLocaleString('it-IT', { ...ROMA, day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : null;
 export async function caricaApprovazioni() {
   const r = await rpc('approvazioni_elenco');
   cacheDash.coda = (r || []).map(a => ({ id: a.id, tipo: a.tipo, tipoNome: TIPI_AP[a.tipo] || a.tipo, titolo: a.titolo, dettaglio: a.dettaglio, pista: a.circuito_id, pistaNome: a.circuito,
-    chi: a.chi, quando: quando(a.chiesta_il), stato: a.stato, decisaIl: quando(a.decisa_il), motivo: a.motivo }));
+    chi: a.chi, quando: quando(a.chiesta_il), stato: a.stato, decisaIl: quando(a.decisa_il), motivo: a.motivo,
+    azione: a.azione || null, esito: a.esito || null, eseguita: quando(a.eseguita_il) }));
   return cacheDash.coda || undefined;   // undefined: in caricamento
 }
 export function approvazioni() {
@@ -413,10 +414,19 @@ export function approvazioni() {
 }
 export function decidiApprovazione(sessione, id, approva, motivo) {
   if (!CONFIG.dashboardDb) return { ok: false, motivo: 'Coda non ancora collegata al database' };
-  rpc('decidi_approvazione', { p_id: id, p_approva: approva, p_motivo: motivo || null })
-    .then(() => caricaApprovazioni(), e => notifica({ errore: e.message }))
-    .then(() => notifica('approvazioni'));
-  return { ok: true };
+  const p = rpc('decidi_approvazione', { p_id: id, p_approva: approva, p_motivo: motivo || null });
+  p.then(() => caricaApprovazioni(), e => notifica({ errore: e.message })).then(() => notifica('approvazioni'));
+  return { ok: true, attesa: p };
+}
+/** MIGRA-BOX-01 Fase B · un'azione del Box in coda (keipaddock.chiedi_azione, migrazione 20261210120000). */
+export async function chiediAzione(sessione, r) {
+  if (!CONFIG.dashboardDb) return { ok: false, motivo: 'Coda non ancora collegata al database' };
+  try { const id = await rpc('chiedi_azione', { p_titolo: r.titolo, p_dettaglio: r.dettaglio || null, p_azione: r.azione }); await caricaApprovazioni().catch(() => {}); notifica('approvazioni'); return { ok: true, id }; }
+  catch (e) { return { ok: false, motivo: e.message }; }
+}
+export async function registraEsito(sessione, id, ok, dati) {
+  try { await rpc('registra_esito', { p_id: id, p_ok: ok, p_esito: dati || {} }); } catch (e) { notifica({ errore: 'Esito non registrato: ' + e.message }); }
+  await caricaApprovazioni().catch(() => {}); notifica('approvazioni'); return { ok: true };
 }
 export function funnelQr(sessione, mese, pista) {
   if (!CONFIG.dashboardDb) return null;

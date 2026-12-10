@@ -6,6 +6,7 @@ import { vedeDatiPersonaliAdmin, puoAdmin } from '../../core/permessi.js';
 import { GRUPPI_KLP, VOCI_KLP, MODIFICHE, FUNZIONI } from '../../dati/kartlab-voci.js';
 import * as L from '../../core/kartlab-lettura.js';
 import { testa, riquadri, conSchede, num, scegliScheda } from './_kp.js';
+import { voceBox, VOCI_BOX } from './box-piste.js';
 import { vedeSezioneAdmin } from '../../core/permessi.js';
 
 const ICONA = 'M3 17h4l3-9 4 12 3-7h4';   // il giro: una linea che sale e scende
@@ -137,7 +138,21 @@ function formNuovo(c, id) {
 }
 
 /* ═══ MIGRA-BOX-01 · Fase A: le funzioni del Box (FUNZIONI in kartlab-voci.js) e «togli» (MODIFICHE.elimina) ═══ */
-const puoF = (c, f) => puoAdmin(c.sessione, f.permesso || 'klp.modifica') && L.stato() === 'pronta';
+const puoF = (c, f) => puoAdmin(c.sessione, f.permesso || 'klp.modifica') && (f.edge || L.stato() === 'pronta');
+/* Fase B: l'azione non parte da qui, va in Approvazioni con il suo corpo; la esegue Approvazioni dopo l'ok della Direzione */
+async function chiediEdge(c, id, f, r, v) {
+  const nome = r ? (r.nome || r.email || r.titolo || r.team || '') : '';
+  const titolo = f.t.replace(/^Chiedi: /, '') + (nome ? ' · ' + nome : '') + ' (' + VOCI_KLP[id].t + ')';
+  const corpo = { azione: f.edge.azione, ...f.corpo(r || {}, v) };
+  const dettaglio = Object.entries(corpo).filter(([k, x]) => k !== 'azione' && k !== 'user_id' && k !== 'team' && x !== null && x !== '').map(([k, x]) => umano(k) + ': ' + (x === true ? 'sì' : x === false ? 'no' : x)).join(' · ');
+  const ok = await conferma({ titolo: 'Mandi la richiesta in Approvazioni?', etichetta: 'Manda la richiesta', azione: titolo, perimetro: 'KartLab Pro · dati veri',
+    conseguenze: ['non parte adesso: parte quando la approvi in Direzione ed Economia › Approvazioni', f.pericolo ? 'una volta eseguita non si annulla' : null, f.conferma || null].filter(Boolean),
+    responsabilita: c.sessione.nome || 'KeiPRO' });
+  if (!ok) return;
+  const e = await c.F.chiediAzione(c.sessione, { titolo, dettaglio, azione: { fn: f.edge.fn, corpo, ...(f.poi ? { poi: f.poi(r || {}) } : {}) } });
+  if (e && e.ok) { st.esito = 'Richiesta in Approvazioni: ' + titolo; delete st.aperta[id]; st.gen = null; } else st.errAz = (e && e.motivo) || 'Richiesta non registrata';
+  c.ridisegna();
+}
 function formFunzione(c, id, f, r) {
   const campi = f.campi || [], pref = 'klp-f-' + f.id + '-', base = f.val ? f.val(r || {}) : {};
   const puo = puoF(c, f);
@@ -147,6 +162,7 @@ function formFunzione(c, id, f, r) {
     const manca = (f.obbl || []).find(k => v[k] === null || v[k] === undefined || v[k] === '');
     const err = manca ? 'Compila «' + (campi.find(x => x[0] === manca) || [, manca])[1] + '»' : f.controlla ? f.controlla(v) : null;
     if (err) { st.errAz = err; c.ridisegna(); return; }
+    if (f.edge) { chiediEdge(c, id, f, r, v); return; }
     const nome = r ? (r.nome || r.titolo || r.email || r.team || r.circuito || '') : '';
     scrivi(c, id, f.t + '?', f.t.toLowerCase() + (nome ? ' · ' + nome : ''),
       () => f.rpc ? L.funzione(f.rpc, f.args(r || {}, v)) : L.crea(f.tab, f.corpo(r || {}, v)), (f.pericolo ? 'Non si annulla: ' : '') + (f.conferma || ''));
@@ -244,31 +260,11 @@ function riquadroAzione(id, c, r) {
 /* Box incorporato (Salvo, 09/12/2026 08:40: «mancano un po' di funzioni»): ogni voce si può gestire con il Box di
    kartlabpro.com dentro KeiPaddock, con tutte le sue azioni, finché la versione nativa non c'è. Stesso codice e stessi dati:
    il Box resta com'è. Di partenza «Gestisci» per le voci che Salvo ha chiesto per prime. */
-// MIGRA-BOX-01 (Salvo, 10/12/2026 09:36: «non voglio vedere questo»): si apre sempre la vista della Dashboard.
-// Il Box resta solo come pulsante sulle voci che hanno ancora azioni da portare qui, e sparisce voce per voce.
-const DA_MIGRARE = {   // Fase A fatta (10/12/2026): restano le azioni della Fase B (Edge Functions) e della Fase C (piste)
-  utenti: 'piano e accesso amministratore (account)', team: 'piloti del team e codici Stripe', fondatori: 'gestione con Stripe', amici: 'premio di un mese Pro',
-  news: 'invio vero', social: 'pubblicazione su Facebook e Instagram', sistema: 'chiave delle mappe', piste: 'nuova pista', tracciati: 'editor del tracciato', pistecoda: 'decisione',
-};
-const BOX_URL = 'https://kartlabpro.com/admin/#';
-function vistaBox(id) { return DA_MIGRARE[id] && st.vista[id] === 'box' ? 'box' : 'rapida'; }
-function selettoreVista(id, c) {
-  if (!DA_MIGRARE[id]) return null;
-  const box = vistaBox(id) === 'box';
-  return h('div', { class: 'kp-vista', role: 'group', 'aria-label': 'Azioni non ancora nella Dashboard' },
-    h('span', { class: 'piccolo' }, 'Ancora solo nel vecchio Box: ' + DA_MIGRARE[id] + '. '),
-    h('button', { class: 'btn', type: 'button', 'data-box': id, 'aria-pressed': box ? 'true' : 'false', onClick: () => { st.vista[id] = box ? 'rapida' : 'box'; c.ridisegna(); } },
-      box ? 'Torna alla Dashboard' : 'Apri nel vecchio Box'));
-}
-function boxIncorporato(id) {
-  if (L.stato() !== 'pronta') return h('p', { class: 'kp-vuoto' }, 'Il Box si apre qui su dashboard.keipaddock.com, con i dati veri.');
-  return h('div', { class: 'kp-box-wrap' },
-    h('iframe', { class: 'kp-box', src: BOX_URL + id, title: 'Box di KartLab Pro · ' + VOCI_KLP[id].t, referrerpolicy: 'no-referrer' }));
-}
-
+// MIGRA-BOX-01 (Salvo, 10/12/2026): niente più vecchio Box incorporato. Le piste (Fase C) usano gli stessi moduli del Box,
+// montati nella Dashboard con l'accesso già fatto (box-piste.js); tutte le altre voci sono native.
 function voce(id, c) {
-  if (vistaBox(id) === 'box') return h('div', { 'data-voce': id }, selettoreVista(id, c), boxIncorporato(id));
-  return h('div', null, selettoreVista(id, c), voceRapida(id, c));
+  if (VOCI_BOX.includes(id)) return h('div', { 'data-voce': id }, voceBox(id, c));
+  return h('div', null, voceRapida(id, c));
 }
 
 function voceRapida(id, c) {
@@ -334,7 +330,7 @@ export const MODULI_KLP = GRUPPI_KLP.map(gr => ({
   id: gr.id, titolo: gr.titolo, breve: gr.breve, icona: ICONA, gruppo: 'KartLab Pro',
   render(c) {
     return h('div', { class: 'kp kp-klp', 'data-gruppo': gr.id },
-      testa(gr.sopra || 'KartLab Pro', gr.titolo, gr.id === 'klp-comunicazione' ? 'Rispondi in Chiedi al campione e in Chat piloti. Le altre azioni si fanno ancora nel Box.' : null),
+      testa(gr.sopra || 'KartLab Pro', gr.titolo, null),
       collegamento(c),
       conSchede(c, gr.id, gr.voci.map(id => ({ id, t: VOCI_KLP[id].t, render: (cc) => voce(id, cc) }))));
   },

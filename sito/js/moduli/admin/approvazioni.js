@@ -5,6 +5,26 @@
 import { h, stato, tabella, conferma, esito } from '../../core/ui.js';
 import { puoAdmin } from '../../core/permessi.js';
 import { testa, conSchede, riquadri } from './_kp.js';
+import * as L from '../../core/kartlab-lettura.js';
+
+/* MIGRA-BOX-01 Fase B: una richiesta con «azione» (Edge Function di KartLab Pro) si esegue qui, subito dopo l'ok della Direzione,
+   con l'accesso di chi approva. L'esito va nel registro (keipaddock.registra_esito); se fallisce si può riprovare, se riesce non si riesegue. */
+async function esegui(c, a) {
+  const s = c.sessione;
+  if (L.stato() !== 'pronta') {   // dati dimostrativi: nessuna chiamata, solo la simulazione dell'esito
+    await c.F.registraEsito(s, a.id, true, { simulata: true }); return 'Eseguita (simulazione dei dati dimostrativi): ' + a.titolo;
+  }
+  try {
+    const d = await L.edge(a.azione.fn, a.azione.corpo);
+    if (a.azione.poi && a.azione.poi.rpc) await L.funzione(a.azione.poi.rpc, a.azione.poi.args || {});
+    await c.F.registraEsito(s, a.id, true, { risposta: d && typeof d === 'object' ? Object.fromEntries(Object.entries(d).slice(0, 8)) : d });
+    return 'Eseguita: ' + a.titolo;
+  } catch (e) {
+    await c.F.registraEsito(s, a.id, false, { errore: e.message });
+    return 'Approvata ma non eseguita: ' + e.message + '. Puoi riprovare da Registro.';
+  }
+}
+const statoEsecuzione = (a) => !a.azione ? '—' : a.eseguita ? 'Eseguita il ' + a.eseguita : a.esito && a.esito.ok === false ? 'Non eseguita: ' + ((a.esito.dati && a.esito.dati.errore) || 'errore') : a.stato === 'approvata' ? 'Da eseguire' : '—';
 
 let ultimo = '';
 const ST = { in_attesa: ['dec', 'In attesa'], approvata: ['ok', 'Approvata'], rifiutata: ['stop', 'Rifiutata'] };
@@ -12,12 +32,17 @@ const ST = { in_attesa: ['dec', 'In attesa'], approvata: ['ok', 'Approvata'], ri
 function decidi(c, a, approva) {
   return conferma({ titolo: (approva ? 'Approvare' : 'Rifiutare') + ' «' + a.titolo + '»?', etichetta: approva ? 'Approva' : 'Rifiuta',
     azione: a.tipoNome + ' · ' + a.titolo, perimetro: a.pistaNome || 'KeiPRO',
-    conseguenze: [approva ? 'La richiesta passa a chi l’ha fatta, che può procedere.' : 'La richiesta si chiude: chi l’ha fatta riceve il motivo.', 'La decisione resta nel registro e non si può cancellare.'],
-    responsabilita: 'Direzione · la decisione è tua e porta il tuo nome', campoMotivo: approva ? null : 'Motivo del rifiuto' }).then(r => {
+    conseguenze: [approva ? (a.azione ? 'L’azione su KartLab Pro parte subito, con il tuo accesso.' : 'La richiesta passa a chi l’ha fatta, che può procedere.') : 'La richiesta si chiude: chi l’ha fatta riceve il motivo.', 'La decisione resta nel registro e non si può cancellare.'],
+    responsabilita: 'Direzione · la decisione è tua e porta il tuo nome', campoMotivo: approva ? null : 'Motivo del rifiuto' }).then(async r => {
     if (!r) return;
     const e = c.F.decidiApprovazione(c.sessione, a.id, approva, r.motivo || '');
     ultimo = e && e.ok ? (approva ? 'Approvata' : 'Rifiutata') + ': ' + a.titolo + ' · registrata nel registro' : 'Non registrata: ' + ((e && e.motivo) || 'errore');
     c.ridisegna();
+    if (e && e.ok && approva && a.azione) {
+      ultimo = 'Approvata: eseguo «' + a.titolo + '»…'; c.ridisegna();
+      try { if (e.attesa) await e.attesa; ultimo = await esegui(c, { ...a, stato: 'approvata' }); } catch (x) { ultimo = 'Decisione non registrata: ' + x.message; }
+      c.ridisegna();
+    }
   });
 }
 
@@ -50,6 +75,9 @@ export default {
           { t: 'Decisione', v: a => stato(...ST[a.stato]) },
           { t: 'Quando', v: a => a.decisaIl || '—' },
           { t: 'Motivo', v: a => a.motivo || '—' },
+          { t: 'Esecuzione', v: a => decide && a.azione && a.stato === 'approvata' && !a.eseguita
+            ? h('span', null, statoEsecuzione(a), ' ', h('button', { class: 'btn', type: 'button', 'data-riprova': a.id, onClick: async () => { ultimo = await esegui(c, a); c.ridisegna(); } }, 'Esegui ora'))
+            : statoEsecuzione(a) },
         ], lista, { etichetta: 'Registro delle approvazioni' }) },
       ]));
   },
