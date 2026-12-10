@@ -44,6 +44,13 @@ export function circuitoPubblico(slug) {
   x.modelli = x.modelli.filter(m => m.pubblico).map(m => ({ ...m, immagini: m.immagini || [], servizi: (m.servizi || []).filter(id => x.servizi.some(v => v.id === id)), disponibili: M.disponibili(m) }));
   return x;
 }
+/** Circuiti pubblicati (keipaddock.circuiti_pubblici, migrazione 20261210170000): una volta per visita, poi la pagina di ognuno. */
+let elencoCaricato = false;
+export async function caricaElencoPubblico() {
+  if (elencoCaricato) return; elencoCaricato = true;
+  const slugs = await rpc('circuiti_pubblici', {}, { anonimo: true }) || [];
+  await Promise.all(slugs.map(s => (typeof s === 'string' ? s : Object.values(s)[0])).filter(s => !(s in cache.pubblico)).map(s => caricaPubblico(s).catch(() => {})));
+}
 export function circuitiPubblici() {
   return Object.values(cache.pubblico).filter(Boolean).map(s => ({ slug: s.slug, nome: s.nome, regione: s.portale.regione, provincia: s.portale.provincia, lat: s.portale.lat, lon: s.portale.lon,
     descrizione: s.portale.descrizione, lunghezza: s.portale.lunghezza, servizi: s.servizi.map(v => v.nome),
@@ -305,6 +312,7 @@ export const decidiDelega = (id, approva, circuito) => rpc('decidi_delega', { p_
 export async function prepara(parti, connesso) {
   if (parti[0] === 'portale') {
     if (parti[1] === 'c' && parti[2]) await caricaPubblico(parti[2]);
+    else if (!parti[1] || parti[1] === 'kart-proprio') await caricaElencoPubblico().catch(() => {});   // DIR-CIRCUITI-01: la home elenca i circuiti pubblicati
     else if (parti[1] === 'gare') await (parti[2] === 'campionato' ? caricaCampionato(parti[3]) : parti[2] ? caricaGara(parti[2]) : Promise.all([caricaGare(), caricaCampionati().catch(() => {})]));
     else if (parti[1] === 'p' && parti[2]) await caricaDaCodice(parti[2]);
     if (account() && ['mie', 'account', 'gare'].includes(parti[1])) await caricaMie().catch(() => {});
