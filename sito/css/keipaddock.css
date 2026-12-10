@@ -105,3 +105,41 @@
 .kp-vista{display:flex;gap:8px;margin:0 0 12px}
 .kp-box-wrap{display:flex;flex-direction:column;gap:8px}
 .kp-box{width:100%;height:calc(100vh - 260px);min-height:520px;border:1px solid var(--line2);border-radius:var(--r-el);background:var(--surf)}
+
+/* ═══ PADDOCK-DASHBOARD-01 · Dashboard unica: numeri dei blocchi, selettore della pista, ricerca globale, Control Room ═══
+   Solo token KEI-GRA-09.1: nessun colore nuovo, l'azione resta --ink. */
+.num-blocco{flex:none;width:22px;height:22px;border-radius:var(--r-control);background:var(--alt);color:var(--ink2);display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:600}
+.voce[aria-current="page"] .num-blocco{background:var(--ink);color:var(--on-ink)}
+.voce[data-blocco]{height:auto;min-height:40px;padding-top:6px;padding-bottom:6px;line-height:1.25}
+.sel-pista{display:flex;align-items:center;gap:8px;flex:none}
+.sel-pista label{font-size:13px;color:var(--ink2);font-weight:600}
+.sel-pista select{height:38px;min-width:0;max-width:240px;border-radius:var(--r-el);border:1px solid var(--line2);background:var(--surf);color:var(--ink);padding:0 10px;font:inherit;font-size:14px}
+button.cerca-apri{font:inherit;font-size:14px;cursor:pointer;text-align:left}
+button.cerca-apri .cerca-testo{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+button.cerca-apri:hover{border-color:var(--ink3)}
+kbd{font:inherit;font-size:12px;border:1px solid var(--line2);border-radius:var(--r-control);padding:1px 6px;color:var(--ink2);background:var(--surf)}
+.paletta-velo{position:fixed;inset:0;background:rgba(14,16,18,.38);display:flex;justify-content:center;align-items:flex-start;padding:12vh 16px 16px;z-index:40}
+.paletta{width:100%;max-width:620px;background:var(--surf);color:var(--ink);border-radius:var(--r-dialog);border:1px solid var(--line);box-shadow:0 24px 64px rgba(0,0,0,.28);overflow:hidden}
+.paletta-campo{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line);color:var(--ink2)}
+.paletta-campo input{flex:1;min-width:0;border:0;outline:none;background:transparent;color:var(--ink);font:inherit;font-size:17px;height:var(--touch)}
+.paletta-lista{list-style:none;margin:0;padding:6px;max-height:min(52vh,460px);overflow:auto}
+.paletta-lista li[role="option"]{display:grid;grid-template-columns:72px minmax(0,1fr);column-gap:10px;padding:10px 12px;border-radius:var(--r-el);cursor:pointer;min-height:var(--touch);box-sizing:border-box}
+.paletta-lista li[aria-selected="true"]{background:var(--alt)}
+.paletta-lista .pr-tipo{grid-row:span 2;font-size:12px;font-weight:600;color:var(--ink2);align-self:center}
+.paletta-lista .pr-t{font-weight:600;font-size:15px}
+.paletta-lista .pr-s{font-size:13px;color:var(--ink2)}
+.paletta-lista .pr-vuoto{padding:14px 12px;color:var(--ink2)}
+.paletta-nota{margin:0;padding:8px 16px 12px;border-top:1px solid var(--line)}
+.cr .cr-blocco{display:flex;flex-direction:column;gap:10px}
+.cr a.cr-att{text-decoration:none;color:inherit}
+.azioni-riga{display:flex;gap:8px;flex-wrap:wrap}
+.azioni-riga .btn{min-height:var(--touch)}
+@media (max-width:1199px){ .voce .num-blocco{width:28px;height:28px;font-size:14px} .sel-pista label{display:none} }
+@media (max-width:767px){
+  button.cerca.cerca-apri{display:flex;flex:none;width:var(--touch);height:var(--touch);justify-content:center;padding:0}
+  button.cerca-apri .cerca-testo,button.cerca-apri kbd{display:none}
+  .sel-pista select{max-width:116px;height:var(--touch);padding:0 6px}
+  .testata{gap:8px}
+  .testata .tit-tel{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .paletta-velo{padding-top:8vh}
+}

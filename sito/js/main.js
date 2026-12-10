@@ -8,6 +8,12 @@ import { RUOLI_INTERNI, RUOLI_PARTNER, vedeSezioneAdmin, ruoloInternoValido, ved
 import { CONFIG } from './config.js';
 // «reale» cambia solo la fonte dei dati e l'accesso.
 const REALE = CONFIG.modo === 'reale';
+// PADDOCK-DASHBOARD-01: l'interno di KeiPRO vive su dashboard.keipaddock.com. manager.keipaddock.com resta per le piste (#/p/…).
+const VERSO_DASHBOARD = (() => { const d = CONFIG.dashboard; if (!d || !d.attiva || typeof location === 'undefined') return null;
+  if (location.hostname === 'manager.keipaddock.com' && /^#\/?admin/.test(location.hash)) return d.url + '/' + location.hash;
+  if (/^(www\.)?keipaddock\.com$/.test(location.hostname) && /\/admin(\/|$)/.test(location.pathname)) return d.url + '/' + (location.hash || '#/admin/control-room');
+  return null; })();
+if (VERSO_DASHBOARD) { location.replace(VERSO_DASHBOARD); await new Promise(() => {}); }
 // T7: Admin e gestionale si caricano solo quando servono
 let MODULI_ADMIN = null, MODULI_GESTIONALE = null, accesso = null, RA = null;
 const inArrivo = {};
@@ -112,7 +118,7 @@ function percorso() {
   return parti;
 }
 function rottaPredefinita() {
-  if (ruoloInternoValido(sessione.interno)) return REALE ? '#/admin/' + (CONFIG.soloAdmin ? 'klp-oggi' : vedeSezioneAdmin(sessione, 'partner') ? 'partner' : 'catalogo') : (conP0() ? '#/admin/home' : '#/admin/ecosistema');   // P0: si apre Decisioni
+  if (ruoloInternoValido(sessione.interno)) return REALE && !CONFIG.soloAdmin ? '#/admin/' + (vedeSezioneAdmin(sessione, 'partner') ? 'partner' : 'catalogo') : (conP0() ? '#/admin/home' : '#/admin/control-room');   // Dashboard: si apre la Control Room; P0: Decisioni
   if (sessione.membri.length) return '#/p/' + sessione.membri[0].partnerId + '/oggi';
   return '#/negato';
 }
@@ -124,8 +130,8 @@ const logo = (tipo) => { const scuro = document.documentElement.dataset.tema ===
 const logoIkerbs = () => logo('logo');
 
 function voceNav(m, attiva, href, conta) {
-  return h('a', { class: 'voce', href, 'aria-current': attiva ? 'page' : null, 'aria-label': t(m.titolo), title: m.desc || null },
-    icona(m.icona), h('span', { class: 'et' }, t(m.titolo)),
+  return h('a', { class: 'voce', href, 'aria-current': attiva ? 'page' : null, 'aria-label': t(m.titolo), title: m.desc || null, 'data-blocco': m.n || null },
+    m.n ? h('span', { class: 'num-blocco', 'aria-hidden': 'true' }, m.n) : icona(m.icona), h('span', { class: 'et' }, t(m.titolo)),
     conta && conta.n ? h('span', { class: 'conta ' + (conta.lvl >= 3 ? 'stop' : conta.lvl === 2 ? 'warn' : '') }, String(conta.n)) : null);
 }
 
@@ -145,7 +151,7 @@ function disegna() {
   tema(); lingua();
   app.replaceChildren();
   const parti = percorso();
-  if (CONFIG.soloAdmin && parti.length && parti[0] !== 'admin') { location.replace('#/admin/klp-oggi'); return; }   // keipaddock.com: solo l'interno
+  if (CONFIG.soloAdmin && parti.length && parti[0] !== 'admin') { location.replace('#/admin/control-room'); return; }   // keipaddock.com: solo l'interno
   // portale: scorre con la pagina; gestionale: a pannelli
   document.body.classList.toggle('p-doc', parti[0] === 'portale');
   // identità KeiPaddock nel portale e nel Manager; l'Admin resta KeiPaddock
@@ -166,7 +172,7 @@ function disegna() {
   let area, voci, attiva, contenuto, titoloPag, ctxPartner = null, pid = null, gCorrente = null;
   if (parti[0] === 'admin') {
     area = 'admin';
-    const sez = parti[1] || (CONFIG.soloAdmin ? 'klp-oggi' : REALE ? 'home' : 'ecosistema');
+    const sez = parti[1] || (REALE && !CONFIG.soloAdmin ? 'home' : 'control-room');
     const mod = MODULI_ADMIN.find(m => m.id === sez);
     const cont = contatori();
     const vede = (id) => vedeSezioneAdmin(sessione, id) && (!REALE || SEZIONI_ADMIN_REALI.includes(id));
@@ -174,7 +180,8 @@ function disegna() {
     if (!ruoloInternoValido(sessione.interno)) contenuto = accessoNegato('Ruolo non riconosciuto', 'Il ruolo «' + String(sessione.interno).slice(0, 24) + '» non è tra quelli previsti dalla matrice D4. Nel dubbio l’accesso è negato: nessuna sezione nel menu, nessun dato e nessuna azione.', false);
     else if (REALE && !SEZIONI_ADMIN_REALI.includes(sez)) contenuto = accessoNegato('Sezione non ancora collegata al database', 'Qui si usano solo le sezioni collegate ai dati veri. Le altre restano nell’anteprima con i dati dimostrativi.', false);
     else if (!mod || !vedeSezioneAdmin(sessione, sez)) contenuto = accessoNegato('Sezione non disponibile per il tuo ruolo', 'Questa sezione non fa parte del perimetro del ruolo ' + RUOLI_INTERNI[sessione.interno].nome + '. Anche gli accessi diretti all’indirizzo sono negati.');
-    else { contenuto = h('div', null, RA.schedeArea(sez, vede), mod.render({ sessione, F, id: parti[2], vai: (h_) => { location.hash = h_; }, ridisegna: disegna, avviaDelega, conP0: conP0() })); titoloPag = mod.titolo; }
+    else { const pista = pistaScelta(); contenuto = h('div', null, RA.schedeArea(sez, vede), mod.render({ sessione, F, id: parti[2], vai: (h_) => { location.hash = h_; }, ridisegna: disegna, avviaDelega, conP0: conP0(), pista: pista && pista.id, nomePista: pista && pista.nome })); titoloPag = mod.titolo; }
+    barra().impostaVoci(RA.vociRicerca(vede));
   } else if (parti[0] === 'p') {
     area = 'partner';
     pid = parti[1]; const voce = parti[2] || 'oggi';
@@ -212,8 +219,10 @@ function disegna() {
   const testata = h('header', { class: 'testata' },
     area === 'partner' ? h('img', { class: 'sim', src: logo('sim'), alt: 'KeiPaddock Manager' }) : h('img', { class: 'sim', src: logo('sim'), alt: 'KeiPaddock' }),
     h('b', { class: 'tit-tel' }, titoloPag || (area === 'partner' ? 'KeiPaddock Manager' : 'KeiPaddock')),
-    h('label', { class: 'cerca' }, icona(ICONE.cerca, 16, { spessore: '2' }),
-      h('input', { readonly: true, 'aria-disabled': 'true', 'aria-label': t('Ricerca globale · da implementare'), placeholder: t('Ricerca globale · da implementare'), title: 'La ricerca globale cercherà solo nel perimetro del ruolo (D4)' })),
+    area === 'admin' ? barra().selettorePista() : null,
+    area === 'admin' ? barra().pulsanteRicerca()
+      : h('label', { class: 'cerca' }, icona(ICONE.cerca, 16, { spessore: '2' }),
+        h('input', { readonly: true, 'aria-disabled': 'true', 'aria-label': t('Ricerca globale · da implementare'), placeholder: t('Ricerca globale · da implementare'), title: 'La ricerca globale cercherà solo nel perimetro del ruolo (D4)' })),
     h('button', { class: 'btn-testo lingua-tel', onClick: () => { const att = LINGUE.filter(l => l.attiva); const i = att.findIndex(l => l.id === lingua()); cambiaLingua(att[(i + 1) % att.length].id); disegna(); }, 'aria-label': lingua().toUpperCase() + ' · cambia lingua' }, lingua().toUpperCase()),
     h('span', { class: 'chip-demo', 'data-modo': REALE ? 'reale' : 'demo' }, REALE ? 'Dati reali' : t('Dati dimostrativi')));
 
@@ -239,11 +248,25 @@ function disegna() {
       h('select', { id: 'sel-sede', onChange: e => { F.scegliSede(pid, e.target.value); disegna(); } }, sd.sedi.map(s => h('option', { value: s.id, selected: sd.sede && s.id === sd.sede.id ? true : null }, s.nome))),
       h('span', { class: 'piccolo' }, 'Configurazione, catalogo, calendario e prenotazioni di ogni sede sono indipendenti.')));
   }
+  if (area === 'admin' && pistaScelta() && !['control-room', 'approvazioni', 'resa-piste'].includes(parti[1] || 'control-room'))
+    fasce.push(h('div', { class: 'fascia-sede', role: 'status', 'data-pista-non-filtrata': '' }, h('span', null, h('b', { stile: 'font-weight:600' }, pistaScelta().nome), ' · questa pagina mostra ancora tutte le piste: il filtro vale per Control Room, Approvazioni e Resa delle piste.')));
   const pagina = h('main', { class: 'pagina', id: 'contenuto', tabindex: '-1' }, contenuto);
   const corpo = h('div', { class: 'corpo' }, testata, fasce, pagina, barraBasso(area, voci, attiva));
   app.append(...[banda(), h('a', { class: 'vh', href: '#contenuto' }, 'Vai al contenuto'), h('div', { class: 'guscio' }, lato, corpo)].filter(Boolean));
   if (altroAperto) app.append(foglioAltro(area, voci));
+  if (area === 'admin' && barra().aperta()) app.append(barra().paletta());
+  if (area === 'admin' && REALE && sessione.interno === 'dir' && !F.pisteDashboard().length && F.caricaResaPiste && !pisteChieste) {   // le piste del selettore arrivano con la resa del mese
+    pisteChieste = true; F.caricaResaPiste(F.oggi().slice(0, 7)).catch(() => {}).then(disegna);
+  }
 }
+
+// ═══ PADDOCK-DASHBOARD-01 · selettore della pista e ricerca globale (Cmd+K): codice nel modulo dell'Admin (T7: la pagina pubblica non pesa di più)
+let pisteChieste = false, DB = null;
+const barra = () => DB || (RA && (DB = RA.creaBarraDashboard({ F, ss, disegna, t })));
+const pistaScelta = () => (barra() ? barra().pistaScelta() : null);
+window.addEventListener('keydown', (e) => {
+  if ((e.metaKey || e.ctrlKey) && !e.altKey && (e.key === 'k' || e.key === 'K') && /^#\/?admin/.test(location.hash) && sessione && barra()) { e.preventDefault(); barra().alterna(); }
+});
 
 function altriGestionali(area, pid) {
   // Un utente può essere membro di più partner: passaggio rapido, solo tra i propri
@@ -254,7 +277,7 @@ function altriGestionali(area, pid) {
 
 function barraBasso(area, voci, attiva) {
   // Smartphone: Admin = Oggi, Persone, Soldi, Messaggi, Altro; Gestionale: Pista, Turni e Mini GP, Calendario, Prenotazioni, Altro.
-  const princ = area === 'admin' ? ['a-oggi', 'a-persone', 'a-soldi', 'a-messaggi'] : ['corse', 'oggi', 'calendario', 'prenotazioni'];
+  const princ = area === 'admin' ? RA.PRINCIPALI : ['corse', 'oggi', 'calendario', 'prenotazioni'];
   const prima = voci.filter(v => princ.includes(v.m.id));
   const resto = voci.filter(v => !princ.includes(v.m.id) && !v.m.nascosta);
   if (!voci.length) return null;
@@ -267,20 +290,20 @@ function barraBasso(area, voci, attiva) {
 }
 
 function foglioAltro(area, voci) {
-  const princ = area === 'admin' ? ['a-oggi', 'a-persone', 'a-soldi', 'a-messaggi'] : ['corse', 'oggi', 'calendario', 'prenotazioni'];
+  const princ = area === 'admin' ? RA.PRINCIPALI : ['corse', 'oggi', 'calendario', 'prenotazioni'];
   const chiudi = () => { altroAperto = false; disegna(); };
   return h('div', { class: 'foglio-altro', role: 'dialog', 'aria-label': 'Altre sezioni' },
     voci.filter(v => !princ.includes(v.m.id) && !v.m.nascosta).map(v => h('a', { class: 'voce', href: v.href, onClick: () => { altroAperto = false; } }, icona(v.m.icona), h('span', { class: 'et', stile: 'display:inline' }, t(v.m.titolo)))),
     h('button', { class: 'btn', onClick: chiudi, stile: 'margin-top:8px' }, 'Chiudi'));
 }
 
-window.addEventListener('hashchange', () => { altroAperto = false; aggiorna(); if (document.body.classList.contains('p-doc')) window.scrollTo(0, 0); document.getElementById('contenuto')?.focus({ preventScroll: true }); });
+window.addEventListener('hashchange', () => { altroAperto = false; if (DB) DB.chiudi(true); aggiorna(); if (document.body.classList.contains('p-doc')) window.scrollTo(0, 0); document.getElementById('contenuto')?.focus({ preventScroll: true }); });
 matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => disegna());
 
 // ═══ Modalità reale: accesso con l'account KartLab Pro ═══
 // Admin reale: solo le sezioni collegate al database (D1–D4).
 // Le altre lavorano ancora su dati dimostrativi e nella modalità reale non compaiono.
-const SEZIONI_ADMIN_REALI = ['catalogo', 'partner', 'ikb-circuiti', 'preventivi', 'klp-oggi', 'klp-persone', 'klp-soldi', 'klp-comunicazione', 'klp-sito', 'klp-piste', 'klp-tecnica', 'sagome'];   // Sagome e roll-up: nessun dato dal database, solo file scaricati
+const SEZIONI_ADMIN_REALI = [...(CONFIG.dashboardDb ? ['approvazioni'] : []), 'control-room', 'sagome', 'catalogo', 'partner', 'ikb-circuiti', 'preventivi', 'klp-oggi', 'klp-persone', 'klp-soldi', 'klp-comunicazione', 'klp-sito', 'klp-piste', 'klp-tecnica', 'resa-piste'];
 if (REALE) F.suAggiornamento(e => { if (e && e.errore) erroreServer = e.errore; disegna(); });
 async function aggiorna() {
   if (REALE) {

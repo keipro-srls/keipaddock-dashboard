@@ -123,6 +123,8 @@ export const PROFILI = [
   { id: 'adm', nome: 'Amministratore', descr: 'Gestione della piattaforma: propone prezzi e rimanda post, non li approva.', interno: 'adm', membri: [] },
   { id: 'ass', nome: 'Assistenza', descr: 'Sola lettura, senza soldi, prezzi, squadra e Conformità, senza dati personali (D4).', interno: 'ass', membri: [] },
   { id: 'tec', nome: 'Tecnico', descr: 'Solo incidenti e stato tecnico, senza Catalogo, persone, soldi e social (D4).', interno: 'tec', membri: [] },
+  { id: 'com', nome: 'Commerciale', descr: 'Reparto 4: piste e partner, programma, prezzi in lettura, QR e roll-up. Niente soldi né approvazioni.', interno: 'com', membri: [] },
+  { id: 'mkt', nome: 'Marketing', descr: 'Reparto 2: piloti, messaggi, social, sito, avvisi e grafica. Niente soldi né approvazioni.', interno: 'mkt', membri: [] },
   { id: 'tit01', nome: 'Titolare · Circuito Demo 01', descr: 'Gestionale del proprio circuito: vede solo Circuito Demo 01.', interno: null, membri: [{ partnerId: 'p01', ruolo: 'titolare', permessi: [] }] },
   { id: 'op01', nome: 'Operatore · Circuito Demo 01', descr: 'Lavoro quotidiano con il permesso aggiuntivo «riapertura».', interno: null, membri: [{ partnerId: 'p01', ruolo: 'operatore', permessi: ['riapertura'] }] },
   { id: 'tit02', nome: 'Titolare · Circuito Demo 02', descr: 'Un altro partner: non vede nulla di Circuito Demo 01.', interno: null, membri: [{ partnerId: 'p02', ruolo: 'titolare', permessi: [] }] },

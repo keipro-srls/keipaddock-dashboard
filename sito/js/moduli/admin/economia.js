@@ -3,6 +3,8 @@ import { h, riga, tabella, ICONE, conferma } from '../../core/ui.js';
 import { sezioneAdmin } from './_sezione.js';
 import { euro, intero } from '../../core/motore.js';
 import * as IK from '../../core/ikerbs.js';
+import * as RS from '../../core/resa.js';
+import { riquadri } from './_kp.js';
 
 // IKB-01 · Quote KeiPaddock del mese: per circuito, sulle prenotazioni KeiPaddock svolte (presentato o svolta automatica).
 // Nessuna fattura e nessun addebito SEPA: chiusura del mese e file per il commercialista. Stesse regole di keipaddock.chiudi_riepilogo.
@@ -64,6 +66,64 @@ function quoteIkerbs(c) {
       h('p', { class: 'piccolo' }, 'Percentuali: ' + (det.condizioni.map(x => x.pct + '% dal ' + x.dal.split('-').reverse().join('/') + (x.al ? ' al ' + x.al.split('-').reverse().join('/') : '') + ' (' + x.motivo + ')').join(' · ') || 'nessuna impostata')
         + (det.impronta ? ' · impronta ' + det.impronta.slice(0, 12) + '…' : ''))) : null,
     h('p', { class: 'piccolo' }, 'Regole (Salvo, 30/11/2026): esito entro 12 ore, poi la prenotazione vale come svolta; quota per persona sul prezzo senza IVA; 10% per 12 mesi ai primi 10 circuiti, poi 15%; IVA 22% sulla quota. Il video si paga online e non entra nella quota.'));
+}
+
+// PADDOCK-RESA-01 · Resa delle piste (keipaddock.resa_piste). Salvo, 09/12/2026 17:12: «solo il resoconto generale,
+// poi cliccando mi si apre il dettaglio; le condizioni commerciali nella scheda dedicata alla pista» (Oggi › KeiPaddock).
+const statoR = { mese: null, aperta: null, chiesti: new Set() };
+const eurR = (cent) => (cent == null ? 'Da impostare' : IK.euroCent(cent) + ' €');
+const pctR = (v) => (v == null ? 'Da impostare' : String(v).replace('.', ',') + '%');
+export function resaPiste(c) {
+  const mesi = RS.mesiIndietro(c.F.oggi(), 12);
+  if (!statoR.mese) statoR.mese = mesi[0];
+  const d = c.F.resaPiste ? c.F.resaPiste(c.sessione, statoR.mese) : null;
+  if (!d && c.F.caricaResaPiste && !statoR.chiesti.has(statoR.mese)) {   // modalità reale: il mese si carica alla prima richiesta
+    statoR.chiesti.add(statoR.mese); c.F.caricaResaPiste(statoR.mese).catch(() => {}).then(() => c.ridisegna());
+    return h('p', { class: 'testo2', role: 'status' }, 'Caricamento…');
+  }
+  if (!d || !Array.isArray(d.piste)) return h('p', { class: 'nota-ruolo' }, 'Non disponibile.');
+  const sceltaMese = h('div', { class: 'filtri-riga' }, h('div', { class: 'campo compatto' }, h('label', { for: 'rs-mese' }, 'Mese'),
+    h('select', { id: 'rs-mese', onChange: e => { statoR.mese = e.target.value; c.ridisegna(); } }, mesi.map(m => h('option', { value: m, selected: m === statoR.mese ? true : null }, nomeMese(m))))));
+  const sp = Object.assign({ circuito_id: 'senza', nome: 'Senza pista', senza: true }, d.senza_pista || {});
+  const aperta = statoR.aperta === 'senza' ? sp : d.piste.find(p => p.circuito_id === statoR.aperta);
+  if (aperta) return dettaglioResa(c, aperta, d, sceltaMese);
+  statoR.aperta = null;
+  const resa = (p) => (p.incasso_cent || 0);
+  const piste = d.piste.filter(p => !c.pista || p.circuito_id === c.pista).sort((a, b) => resa(b) - resa(a) || a.nome.localeCompare(b.nome, 'it'));   // selettore della pista in alto
+  const somma = (k) => d.piste.reduce((s, p) => s + (p[k] || 0), 0);
+  const daImpostare = d.piste.filter(p => p.quota_cent == null).length;
+  const apri = (id) => { statoR.aperta = id; c.ridisegna(); };
+  return h('div', { stile: 'display:flex;flex-direction:column;gap:12px', 'data-resa-piste': statoR.mese },
+    sceltaMese,
+    riquadri([['Incasso KeiPRO', eurR(somma('incasso_cent') + (sp.incasso_cent || 0))], ['Alle piste', eurR(somma('quota_cent')), daImpostare ? daImpostare + (daImpostare === 1 ? ' pista' : ' piste') + ' da impostare' : null],
+      ['Pass 24 ore', String(somma('pass') + (sp.pass || 0))], ['Rental nuovi', String(somma('rental_nuovi') + (sp.rental_nuovi || 0))], ['Privati nuovi', String(somma('privati_nuovi') + (sp.privati_nuovi || 0))]]),
+    h('div', { stile: 'display:flex;flex-direction:column;gap:8px', 'data-resa-elenco': '' },
+      piste.map((p, i) => riga({ tipo: resa(p) > 0 ? '#' + (i + 1) : 'Pista', titolo: p.nome,
+        sotto: 'Incasso KeiPRO ' + eurR(p.incasso_cent) + ' · alla pista ' + eurR(p.quota_cent),
+        st: p.pct_pass == null ? 'dec' : null, stParola: p.pct_pass == null ? '% pass da impostare' : null,
+        azione: 'Dettaglio', onAzione: () => apri(p.circuito_id), attr: { 'data-pista': p.circuito_id } })),
+      c.pista ? null : riga({ tipo: 'Senza QR', titolo: 'Senza pista', sotto: 'Arrivati da sito o app senza QR: tutto a KeiPRO · incasso ' + eurR(sp.incasso_cent),
+        azione: 'Dettaglio', onAzione: () => apri('senza'), attr: { 'data-senza-pista': '' } })),
+    h('p', { class: 'piccolo' }, 'Aggiornato alle ' + String(d.aggiornato).slice(11, 16) + '. Incasso KeiPRO: pass del mese più abbonamenti attivi in quota mensile, come in Incassi.'));
+}
+function dettaglioResa(c, p, d, sceltaMese) {
+  const R = d.regole || RS.REGOLE;
+  const rq = (R.quota_rental_cent ?? 500), pq = (R.quota_privato_cent ?? 500);
+  return h('div', { stile: 'display:flex;flex-direction:column;gap:12px', 'data-resa-dettaglio': p.circuito_id },
+    h('div', null, h('button', { class: 'btn', type: 'button', 'data-indietro': '', onClick: () => { statoR.aperta = null; c.ridisegna(); } }, '← Tutte le piste')),
+    h('h2', { class: 'h-sez' }, p.nome + ' · ' + nomeMese(statoR.mese)),
+    sceltaMese,
+    riquadri([['Pass 24 ore', String(p.pass), 'incasso ' + eurR(p.pass_cent)], ['Rental', p.rental_nuovi + (p.rental_nuovi === 1 ? ' nuovo' : ' nuovi'), p.rental_attivi + (p.rental_attivi === 1 ? ' attivo' : ' attivi')],
+      ['Privati', p.privati_nuovi + (p.privati_nuovi === 1 ? ' nuovo' : ' nuovi'), p.privati_attivi + (p.privati_attivi === 1 ? ' attivo' : ' attivi')], ['Incasso KeiPRO', eurR(p.incasso_cent)]]),
+    p.senza ? h('p', { class: 'testo2' }, 'Piloti arrivati senza il QR di una pista: nessuna quota da riconoscere.') :
+      h('div', { 'data-resa-quote': '' }, tabella([
+        { t: 'Voce', v: r => r[0] }, { t: 'Regola', v: r => r[1] }, { t: 'Quota alla pista', num: true, v: r => r[2] }], [
+        ['Pass 24 ore', pctR(p.pct_pass) + ' di ' + eurR(p.pass_cent), eurR(p.quota_pass_cent)],
+        ['Abbonamenti Rental nuovi', p.rental_nuovi + ' × ' + IK.euroCent(rq) + ' €', eurR(p.quota_rental_cent)],
+        ['Abbonamenti Privati nuovi', p.privati_nuovi + ' × ' + IK.euroCent(pq) + ' €', eurR(p.quota_privati_cent)],
+        [h('b', null, 'Totale del mese'), '', h('b', null, eurR(p.quota_cent))]])),
+    p.senza ? null : h('p', { class: 'piccolo' }, 'Le condizioni commerciali della pista (percentuale sui pass) si impostano nella sua scheda: ',
+      h('a', { href: '#/admin/ikb-circuiti', 'data-vai-scheda': '', onClick: () => { window.__kpScheda = p.circuito_id; } }, 'Oggi › KeiPaddock › ' + p.nome), '.'));
 }
 
 // 0.2 · Turni venduti da KeiPRO: vista aggregata per circuito, sede, periodo e canale. Nessun dato personale, nessuna commissione (decisione D).
@@ -176,6 +236,7 @@ export default {
     schede: [
       { id: 'keipro', t: 'Turni venduti da KeiPRO', render: (c) => turniKeipro(c) },
       { id: 'quote', t: 'Quote KeiPaddock', render: (c) => quoteIkerbs(c) },
+      { id: 'resa', t: 'Resa delle piste', visibile: (x) => ['dir', 'adm'].includes(x && x.interno), render: (c) => resaPiste(c) },
       { id: 'versamenti', t: 'Versamenti gare', render: (c) => versamentiGare(c) },
       { id: 'costi', t: 'Costi', render: () => tabella([{ t: 'Famiglia di costo', v: r => r }, { t: 'Monetari', num: true, v: () => 'Non impostato' }, { t: 'Interni valorizzati', num: true, v: () => 'Non impostato' }, { t: 'Investimenti', num: true, v: () => '—' }],
         ['Sviluppo iniziale', 'Acquisizione e attivazione', 'Gestione ricorrente', 'Costi marginali']) },

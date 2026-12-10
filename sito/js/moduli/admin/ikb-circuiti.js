@@ -11,6 +11,7 @@ import { puoAdmin } from '../../core/permessi.js';
 import * as L from '../../core/kartlab-lettura.js';
 import * as RM from '../../core/remoto.js';
 import { testa, riquadri, num } from './_kp.js';
+import { graficaPista } from './sagome.js';
 
 const ICONA = 'M4 20V8l8-5 8 5v12M9 20v-6h6v6';
 const st = { dati: null, inCorso: false, errore: '', esito: '', nuovo: false, err: '', invio: false, piste: null, q: '', pubblici: {} };
@@ -43,6 +44,72 @@ async function azione(c, cosa, fn) {
   try { await fn(r.motivo); st.esito = cosa.fatto; ricarica(c); } catch (e) { st.errore = e.message; c.ridisegna(); }
 }
 
+// PADDOCK-RESA-01 · Condizioni commerciali della pista (Salvo, 09/12/2026 17:12: «le condizioni commerciali le dobbiamo
+// inserire nella scheda dedicata alla pista»). Percentuale sui pass 24 ore dal contratto (keipaddock.imposta_pct_pass, solo
+// Direzione, con data di decorrenza e motivo, nel registro); 5 € per ogni abbonamento Rental e Privato nuovo arrivato dal QR
+// della pista: regola KeiPRO uguale per tutte, si legge da keipaddock.resa_regole().
+const stC = { chiesto: '', err: '', apri: null, esito: '' };
+function datiResa(c) {
+  const mese = c.F.oggi().slice(0, 7);
+  let d = null; try { d = c.F.resaPiste ? c.F.resaPiste(c.sessione, mese) : null; } catch (e) { return { negato: true }; }
+  if (d && !Array.isArray(d.piste)) return { d: null, mese, guasto: true };   // risposta inattesa: la scheda resta usabile
+  if (!d && c.F.caricaResaPiste && stC.chiesto !== mese) { stC.chiesto = mese; c.F.caricaResaPiste(mese).then(() => c.ridisegna(), (e) => { stC.err = e.message; c.ridisegna(); }); }
+  return { d, mese };
+}
+const eurC = (cent) => (cent == null ? '—' : (cent / 100).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €');
+function condizioni(c, x, demo) {
+  const { d, mese, negato, guasto } = datiResa(c);
+  if (negato) return null;   // il ruolo non vede le condizioni economiche
+  const riga = d && d.piste.find(p => p.circuito_id === x.id);
+  const R = (d && d.regole) || { quota_rental_cent: 500, quota_privato_cent: 500 };
+  const puo = !demo && !guasto && c.sessione.interno === 'dir';
+  const pct = riga ? riga.pct_pass : null;
+  const aperto = stC.apri === x.id;
+  const salva = async (e) => {
+    e.preventDefault(); const f = new FormData(e.target);
+    const v = Number(String(f.get('pct') || '').replace(',', '.')), dal = String(f.get('dal') || '');
+    if (String(f.get('pct') || '').trim() === '' || !(v >= 0 && v <= 100)) { stC.err = 'Percentuale non valida: da 0 a 100'; c.ridisegna(); return; }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dal)) { stC.err = 'Scegli da quando vale'; c.ridisegna(); return; }
+    const ok = await conferma({ titolo: String(v).replace('.', ',') + '% sui pass per ' + x.nome + '?', etichetta: 'Imposta', azione: 'registrare la percentuale della pista sui pass 24 ore',
+      perimetro: x.nome + ' · dal ' + dal.split('-').reverse().join('/'), conseguenze: ['vale per i pass venduti da quel giorno in poi', 'la pista la vede nel suo Manager, in Resa della pista'],
+      responsabilita: 'Direzione KeiPRO', campoMotivo: 'Contratto o motivo' });
+    if (!ok) return;
+    const r = await c.F.impostaPctPass(c.sessione, x.id, v, dal, ok.motivo);
+    if (r && r.ok) { stC.apri = null; stC.err = ''; stC.esito = 'Condizioni salvate · ' + x.nome + ' · registrate nel registro delle azioni'; if (c.F.caricaResaPiste) await c.F.caricaResaPiste(mese).catch(() => {}); }
+    else stC.err = 'Non salvate: ' + ((r && r.motivo) || 'errore');
+    c.ridisegna();
+  };
+  return h('div', { class: 'kp-condizioni', 'data-condizioni': x.slug, stile: 'display:flex;flex-direction:column;gap:8px;padding-top:12px' },
+    h('h4', { class: 'h-blk' }, 'Condizioni commerciali'),
+    stC.esito && stC.esito.endsWith(x.nome + ' · registrate nel registro delle azioni') ? esito(stC.esito) : null,
+    h('dl', { class: 'kp-campi' },
+      h('dt', null, 'Percentuale sui pass 24 ore'), h('dd', { 'data-pct-pista': x.slug }, demo ? h('span', { class: 'na' }, 'Con i dati veri') : guasto ? h('span', { class: 'na' }, 'Non disponibile') : !d ? 'Carico…' : pct == null ? h('span', { class: 'na' }, 'Da impostare') : String(pct).replace('.', ',') + '%'),
+      h('dt', null, 'Per ogni abbonamento Rental nuovo dal QR'), h('dd', null, eurC(R.quota_rental_cent) + ' alla pista'),
+      h('dt', null, 'Per ogni abbonamento Privato nuovo dal QR'), h('dd', null, eurC(R.quota_privato_cent) + ' alla pista')),
+    aperto ? h('form', { class: 'kp-azioni', onSubmit: salva, 'aria-label': 'Percentuale sui pass per ' + x.nome },
+      h('label', { class: 'kp-campo' }, h('span', null, '% sui pass'), h('input', { name: 'pct', type: 'number', min: '0', max: '100', step: '0.5', inputmode: 'decimal', value: pct == null ? '' : String(pct), required: true, stile: 'width:90px' })),
+      h('label', { class: 'kp-campo' }, h('span', null, 'Vale dal'), h('input', { name: 'dal', type: 'date', value: mese + '-01', required: true })),
+      h('button', { class: 'btn pieno', type: 'submit' }, 'Salva'),
+      h('button', { class: 'btn', type: 'button', onClick: () => { stC.apri = null; stC.err = ''; c.ridisegna(); } }, 'Annulla'))
+      : puo ? h('div', { class: 'kp-azioni' }, h('button', { class: 'btn', type: 'button', 'data-imposta-pct': x.slug, onClick: () => { stC.apri = x.id; stC.err = ''; stC.esito = ''; c.ridisegna(); } }, pct == null ? 'Imposta la percentuale' : 'Cambia la percentuale')) : null,
+    aperto && stC.err ? h('p', { class: 'avviso', role: 'alert' }, stC.err) : (!aperto && stC.err && !d ? h('p', { class: 'piccolo' }, 'Condizioni non caricate: ' + stC.err) : null),
+    h('p', { class: 'piccolo' }, 'La percentuale la imposta la Direzione dal contratto. I 5 € per abbonamento sono la regola KeiPRO, uguale per tutte le piste. Quanto ha prodotto la pista: Soldi › Resa delle piste.'));
+}
+
+// Grafica della pista (Salvo, 09/12/2026 17:43: «qui inserisci la sezione grafica, con roll-up modificabile e qr modificabile.
+// oltre al roll up fai lo stesso con i banner»): lo stesso editor di Messaggi › Sagome e roll-up, con il QR della pista già
+// pronto (kartlabpro.com/p/<pista>?f=<fonte>). Si aprono una alla volta; i file si scaricano, niente si stampa o si invia da qui.
+const stG = { aperta: null };
+function grafica(c, x) {
+  const aperta = stG.aperta === x.slug;
+  return h('div', { class: 'kp-grafica-blocco', 'data-grafica-pista': x.slug, stile: 'display:flex;flex-direction:column;gap:8px;padding-top:12px;border-top:1px solid var(--line)' },
+    h('div', { class: 'kp-int', stile: 'border-bottom:0;padding:0' },
+      h('span', null, h('b', null, 'Grafica della pista'), h('span', { class: 'piccolo' }, 'Banner pista 150 × 70 (Pro, Rental, KeiPaddock), roll-up 85 × 200 e banner 300 × 100 con il QR di ' + x.nome + ': testi, sponsor e QR modificabili')),
+      h('button', { class: 'btn' + (aperta ? '' : ' pieno'), type: 'button', 'aria-expanded': aperta ? 'true' : 'false', 'data-apri-grafica': x.slug,
+        onClick: () => { stG.aperta = aperta ? null : x.slug; c.ridisegna(); } }, aperta ? 'Chiudi' : 'Apri banner e roll-up')),
+    aperta ? graficaPista(x.slug, x.nome) : null);
+}
+
 function schedaCircuito(c, x, d, puo) {
   const org = d.org.find(o => o.id === x.organizzazione_id) || {};
   const mod = (m) => (d.moduli.find(r => r.organizzazione_id === x.organizzazione_id && r.modulo === m) || {}).stato || 'non_attivo';
@@ -50,6 +117,7 @@ function schedaCircuito(c, x, d, puo) {
   const reale = !d.demo && puo;
   const perimetro = x.nome + ' (' + x.slug + ')';
   const visibile = x.stato === 'attivo';
+  if (window.__kpScheda === x.id) { window.__kpScheda = null; setTimeout(() => document.querySelector('[data-circuito="' + x.slug + '"]')?.scrollIntoView({ block: 'start' }), 0); }
   return h('section', { class: 'kp-dettaglio', 'aria-label': 'Circuito ' + x.nome, 'data-circuito': x.slug },
     h('div', { class: 'kp-dettaglio-testa' }, h('h3', { class: 'h-sez' }, x.nome), stato(sk, sp)),
     h('dl', { class: 'kp-campi' },
@@ -74,6 +142,8 @@ function schedaCircuito(c, x, d, puo) {
               responsabilita: 'Direzione KeiPRO', fatto: t + (on ? ' spento' : ' acceso') + ': ' + x.nome },
               (motivo) => RM.rpc('imposta_modulo', { p_org: x.organizzazione_id, p_modulo: m, p_attivo: !on, p_motivo: motivo }, { schema: 'comune' })) },
             on ? 'Spegni' : 'Accendi')); })),
+    condizioni(c, x, d.demo),
+    grafica(c, x),
     h('p', { class: 'piccolo' }, 'Listino e servizi li configura il circuito dal suo KeiPaddock Manager; quelli nuovi li approvi in Piste e prodotti › Catalogo.'));
 }
 

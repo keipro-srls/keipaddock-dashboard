@@ -1,12 +1,12 @@
 // KeiPaddock · Squadra: chi lavora in KeiPRO, con quale ruolo, e cosa vede ogni ruolo.
 // La matrice si calcola da permessi.js, la stessa regola che decide il menu: non può raccontare una cosa diversa.
-// Ruoli proposti (Marketing, Commerciale) restano fuori da permessi.js finché la Direzione non li approva.
+// Marketing e Commerciale: reparti attivi dal 10/12/2026 (PADDOCK-DASHBOARD-01).
 import { h, tabella } from '../../core/ui.js';
 import { RUOLI_INTERNI, SEZIONI_ADMIN, vistaAdmin } from '../../core/permessi.js';
 import { SQUADRA, RUOLI_PROPOSTI } from '../../dati/ecosistema-demo.js';
 import { ICONE_KP, testa } from './_kp.js';
 
-const NOMI = { ecosistema: 'Oggi', home: 'Decisioni', persone: 'Persone e partner', partner: 'Circuiti', soldi: 'Soldi', economia: 'Gare e KeiPaddock', prezzi: 'Prezzi e regole', social: 'Social',
+const NOMI = { 'control-room': 'Control Room', approvazioni: 'Approvazioni', 'resa-piste': 'Resa delle piste', sagome: 'QR, roll-up e banner', ecosistema: 'Stato dell’ecosistema', home: 'Decisioni', persone: 'Persone e partner', partner: 'Circuiti', soldi: 'Soldi', economia: 'Gare e KeiPaddock', prezzi: 'Prezzi e regole', social: 'Social',
   comunicazioni: 'Comunicazioni', squadra: 'Squadra', catalogo: 'Catalogo', operativita: 'Operatività', conformita: 'Conformità', configurazione: 'Configurazione' };
 const PAROLA = { completa: 'Tutto', lettura: 'Lettura', parziale: 'In parte' };
 
@@ -29,7 +29,7 @@ export default {
         h('h2', { class: 'h-blk', id: 'kp-matr' }, 'Cosa vede ogni ruolo'),
         h('p', { class: 'piccolo' }, 'Calcolata dalle regole di accesso in uso. Nel prodotto le stesse regole le applica il database.'),
         tabella([{ t: 'Area', v: sez => h('b', null, NOMI[sez] || sez) }].concat(ruoli.map(r => ({ t: RUOLI_INTERNI[r].nome, v: sez => cella(r, sez) }))), SEZIONI_ADMIN)),
-      h('section', { class: 'kp-blocco', 'aria-labelledby': 'kp-prop-r' },
+      !Object.keys(RUOLI_PROPOSTI).length ? null : h('section', { class: 'kp-blocco', 'aria-labelledby': 'kp-prop-r' },
         h('h2', { class: 'h-blk', id: 'kp-prop-r' }, 'Ruoli proposti, non attivi'),
         Object.values(RUOLI_PROPOSTI).map(r => h('div', { class: 'riga' }, h('div', { class: 'c' }, h('span', { class: 'tt' }, r.nome), h('span', { class: 'st' }, 'Vedrebbe: ' + r.vede.map(x => NOMI[x] || x).join(', ')), h('span', { class: 'nota' }, r.sotto)))),
         h('p', { class: 'piccolo' }, 'Entrano nelle regole di accesso solo dopo l’approvazione della Direzione.')));

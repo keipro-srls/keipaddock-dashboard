@@ -316,6 +316,7 @@ export async function prepara(parti, connesso) {
   if (parti[0] === 'admin' && parti[1] === 'catalogo') await caricaDaApprovare();
   if (parti[0] === 'admin' && parti[1] === 'economia') await caricaVersamenti().catch(() => {});
   if (parti[0] === 'admin' && parti[1] === 'partner') { await caricaPartner(); if (parti[2]) await caricaTappe(parti[2]).catch(() => { cache.tappe[parti[2]] = []; }); }
+  if (parti[0] === 'p' && parti[1] && parti[2] === 'resa') await caricaResa(parti[1]).catch(() => { cacheResa.pista[parti[1]] = null; });
   if (parti[0] === 'p' && parti[1] && parti[2] === 'valore') await caricaValore(parti[1]).catch(() => { cacheGare.valore[parti[1]] = null; });
   if (parti[0] === 'p' && parti[1] && parti[2] === 'gare') { await caricaGareCircuito(parti[1]).catch(() => { cacheGare.circuito[parti[1]] = []; }); await caricaCampionatiCircuito(parti[1]).catch(() => { cacheCampCirc[parti[1]] = []; }); if (parti[3]) await caricaIscritti(parti[3]).catch(() => { cacheGare.iscritti[parti[3]] = []; }); }
   if (parti[0] === 'p' && parti[1] && parti[2] === 'gestione' && parti[3] === 'pers') await caricaDelegheCircuito(parti[1]).catch(() => { cache.deleghe[parti[1]] = []; });
@@ -382,3 +383,54 @@ export const campionatiCircuito = (sessione, pid) => (cacheCampCirc[pid] || []).
 export const salvaCampionato = (sessione, pid, d) => rpc('salva_campionato', { p_circuito: pid, d })
   .then(r => (r && r.ok ? caricaCampionatiCircuito(pid).then(() => r) : r), e => ({ ok: false, motivo: e.message }));
 export const _cache = cache;   // solo per le prove
+// PADDOCK-RESA-01 · Quanto produce ogni pista (keipaddock.resa_pista, resa_piste, imposta_pct_pass): i numeri si calcolano in diretta nel database
+const cacheResa = { pista: {}, piste: {} };
+export async function caricaResa(pid) { cacheResa.pista[pid] = await rpc('resa_pista', { p_circuito: pid }); return cacheResa.pista[pid]; }
+export const resaPista = (sessione, pid) => cacheResa.pista[pid] || null;
+export async function caricaResaPiste(mese) { cacheResa.piste[mese] = await rpc('resa_piste', { p_mese: mese + '-01' }); return cacheResa.piste[mese]; }
+export const resaPiste = (sessione, mese) => cacheResa.piste[mese] || null;
+export const impostaPctPass = (sessione, pid, pct, dal, motivo) => rpc('imposta_pct_pass', { p_circuito: pid, p_pct: pct, p_dal: dal, p_motivo: motivo })
+  .then(() => caricaResaPiste(dal.slice(0, 7)).catch(() => {})).then(() => ({ ok: true }), e => ({ ok: false, motivo: e.message }));
+
+// ---------- PADDOCK-DASHBOARD-01 · Dashboard unica
+// Coda di approvazioni e funnel del QR: keipaddock.approvazioni_elenco, decidi_approvazione, funnel_qr (migrazione 20261210090000).
+// Si accendono con CONFIG.dashboardDb quando la migrazione è applicata in produzione (ok di Salvo). Finché è spento:
+// la coda risulta «non collegata» (null) e il funnel «Non collegato», mai vuoti o a zero per finta.
+const cacheDash = { coda: null, funnel: {}, chiesto: false };
+const TIPI_AP = { pagamento: 'Pagamento in uscita', contratto: 'Contratto', prezzo: 'Cambio di prezzo', pubblicazione: 'Pubblicazione' };
+const quando = (t) => t ? new Date(t).toLocaleString('it-IT', { ...ROMA, day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : null;
+export async function caricaApprovazioni() {
+  const r = await rpc('approvazioni_elenco');
+  cacheDash.coda = (r || []).map(a => ({ id: a.id, tipo: a.tipo, tipoNome: TIPI_AP[a.tipo] || a.tipo, titolo: a.titolo, dettaglio: a.dettaglio, pista: a.circuito_id, pistaNome: a.circuito,
+    chi: a.chi, quando: quando(a.chiesta_il), stato: a.stato, decisaIl: quando(a.decisa_il), motivo: a.motivo }));
+  return cacheDash.coda || undefined;   // undefined: in caricamento
+}
+export function approvazioni() {
+  if (!CONFIG.dashboardDb) return null;
+  if (!cacheDash.coda && !cacheDash.chiesto) { cacheDash.chiesto = true; caricaApprovazioni().then(() => notifica('approvazioni'), () => { cacheDash.errore = true; notifica('approvazioni'); }); }
+  if (cacheDash.errore && !cacheDash.coda) return null;   // non letta: «non collegata», mai una coda vuota per finta
+  return cacheDash.coda || undefined;   // undefined: in caricamento
+}
+export function decidiApprovazione(sessione, id, approva, motivo) {
+  if (!CONFIG.dashboardDb) return { ok: false, motivo: 'Coda non ancora collegata al database' };
+  rpc('decidi_approvazione', { p_id: id, p_approva: approva, p_motivo: motivo || null })
+    .then(() => caricaApprovazioni(), e => notifica({ errore: e.message }))
+    .then(() => notifica('approvazioni'));
+  return { ok: true };
+}
+export function funnelQr(sessione, mese, pista) {
+  if (!CONFIG.dashboardDb) return null;
+  const f = cacheDash.funnel[mese];
+  if (f === undefined) { cacheDash.funnel[mese] = null; rpc('funnel_qr', { p_mese: mese + '-01' }).then(d => { cacheDash.funnel[mese] = d; notifica('funnel'); }, () => {}); return null; }
+  if (!f || !Array.isArray(f.piste)) return null;
+  const righe = pista ? f.piste.filter(p => p.circuito_id === pista) : f.piste;
+  return { scansioni: righe.reduce((t, p) => t + (p.scansioni || 0), 0), primoTurno: righe.reduce((t, p) => t + (p.primo_turno || 0), 0) };
+}
+/** Piste per il selettore in alto: quelle che la resa o l'elenco dei partner hanno già portato, senza nuove richieste. */
+export function pisteDashboard() {
+  const mesi = Object.keys(cacheResa.piste).sort();
+  const r = mesi.length ? cacheResa.piste[mesi[mesi.length - 1]] : null;
+  if (r && Array.isArray(r.piste)) return r.piste.map(p => ({ id: p.circuito_id, nome: p.nome }));
+  if (Array.isArray(cache.partner)) return cache.partner.map(p => ({ id: p.id || p.organizzazione_id, nome: p.nome })).filter(p => p.id && p.nome);
+  return [];
+}

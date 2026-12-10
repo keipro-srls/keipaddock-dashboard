@@ -137,11 +137,8 @@ export const SQUADRA = [
   { nome: 'Salvatore Patinella', ruolo: 'dir', area: 'Direzione · socio unico e amministratore', stato: 'Attivo' },
   { nome: null, ruolo: 'ass', area: 'Assistenza clienti', stato: 'Da coprire' },
   { nome: null, ruolo: 'tec', area: '1 Sviluppo e Prodotti', stato: 'Da coprire' },
-  { nome: null, ruolo: 'mkt', area: '2 Marketing e Social', stato: 'Ruolo proposto' },
-  { nome: null, ruolo: 'com', area: '4 Commerciale e Partner', stato: 'Ruolo proposto' },
+  { nome: null, ruolo: 'mkt', area: '2 Marketing e Social', stato: 'Da coprire' },
+  { nome: null, ruolo: 'com', area: '4 Commerciale e Partner', stato: 'Da coprire' },
 ];
-// Ruoli proposti, non attivi: finché la Direzione non li approva non entrano in permessi.js (rifiuto predefinito).
-export const RUOLI_PROPOSTI = {
-  mkt: { nome: 'Marketing', sotto: 'proposto, non attivo', vede: ['ecosistema', 'social', 'comunicazioni'] },
-  com: { nome: 'Commerciale', sotto: 'proposto, non attivo', vede: ['ecosistema', 'persone', 'partner'] },
-};
+// Ruoli proposti, non attivi: nessuno. Marketing e Commerciale sono reparti attivi dal 10/12/2026 (PADDOCK-DASHBOARD-01, permessi.js).
+export const RUOLI_PROPOSTI = {};

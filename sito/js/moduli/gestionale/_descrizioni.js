@@ -12,6 +12,7 @@ export const DESCRIZIONI = {
   mezzi: 'I tuoi kart: quanti sono, quanti fermi, durata e prezzo dei turni. Cambi tutto con un tocco.',
   gestione: 'Configurazione e controllo: catalogo, sede, personale, statistiche, notifiche.',
   valore: 'Cosa ti ha portato KeiPaddock nel mese: turni, piloti, mancate presentazioni e quota.',
+  resa: 'Quanto produce la tua pista: pass 24 ore e abbonamenti arrivati dal tuo QR, in diretta, e quanto hai maturato nel mese.',
   clienti: 'La rubrica dei clienti della sede: visite, mancate presentazioni, lingua e note.',
   sicurezza: 'Fermi la pista o un kart per sicurezza, in due tempi; la riapertura passa sempre dalle verifiche.',
   schermo: 'La classifica da mostrare sul televisore della pista: si aggiorna da sola.',

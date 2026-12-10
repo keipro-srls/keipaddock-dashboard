@@ -8,7 +8,10 @@ export const RUOLI_INTERNI = {
   dir: { nome: 'Direzione', sotto: 'e Amministratore', ini: 'D' },
   adm: { nome: 'Amministratore', sotto: 'piattaforma', ini: 'A' },
   ass: { nome: 'Assistenza', sotto: 'sola lettura', ini: 'S' },
-  tec: { nome: 'Tecnico', sotto: '1 Sviluppo', ini: 'T' },
+  tec: { nome: 'Tecnico', sotto: '1 Sviluppo e Prodotti', ini: 'T' },
+  // PADDOCK-DASHBOARD-01 (Salvo, 10/12/2026: «ognuno vede solo le sue sezioni»): i due ruoli proposti diventano reparti
+  com: { nome: 'Commerciale', sotto: '4 Commerciale e Partner', ini: 'C' },
+  mkt: { nome: 'Marketing', sotto: '2 Marketing e Social', ini: 'M' },
 };
 export const RUOLI_PARTNER = {
   titolare: { nome: 'Titolare', sotto: 'responsabile del partner' },
@@ -22,9 +25,16 @@ export const PERMESSI_AGGIUNTIVI = ['prezzi', 'riapertura', 'catalogo', 'rapport
 // KeiPaddock, gestionale dell'ecosistema (1/12/2026): stessa logica D4
 /* KartLab Pro: il Box in sola lettura */
 const SEZIONI_KLP = ['klp-oggi', 'klp-persone', 'klp-soldi', 'klp-comunicazione', 'klp-sito', 'klp-piste', 'klp-tecnica', 'ikb-circuiti', 'preventivi'];
-export const SEZIONI_ADMIN = ['ecosistema', 'home', 'persone', 'partner', 'soldi', 'economia', 'prezzi', 'social', 'sagome', 'comunicazioni', 'squadra', 'catalogo', 'operativita', 'conformita', 'configurazione', ...SEZIONI_KLP];
-const NASCOSTE = { ass: ['economia', 'conformita', 'soldi', 'prezzi', 'squadra', 'klp-soldi', 'klp-tecnica', 'preventivi'],
-  tec: ['catalogo', 'economia', 'soldi', 'prezzi', 'persone', 'social', 'squadra', ...SEZIONI_KLP.slice(0, 5), 'preventivi'] };
+export const SEZIONI_ADMIN = ['control-room', 'approvazioni', 'ecosistema', 'home', 'persone', 'partner', 'soldi', 'economia', 'resa-piste', 'prezzi', 'social', 'sagome', 'comunicazioni', 'squadra', 'catalogo', 'operativita', 'conformita', 'configurazione', ...SEZIONI_KLP];
+const NASCOSTE = { ass: ['economia', 'resa-piste', 'conformita', 'soldi', 'prezzi', 'squadra', 'klp-soldi', 'klp-tecnica', 'preventivi'],
+  tec: ['catalogo', 'economia', 'resa-piste', 'soldi', 'prezzi', 'persone', 'social', 'squadra', ...SEZIONI_KLP.slice(0, 5), 'preventivi'] };
+// PADDOCK-DASHBOARD-01 · reparti: per Commerciale e Marketing si elencano le sezioni VISTE (tutto il resto è negato).
+const SOLO = {
+  com: ['control-room', 'ecosistema', 'partner', 'persone', 'ikb-circuiti', 'prezzi', 'sagome', 'catalogo'],
+  mkt: ['control-room', 'ecosistema', 'klp-persone', 'klp-comunicazione', 'klp-sito', 'social', 'sagome', 'comunicazioni'],
+};
+// Margini, versamenti alle piste e approvazioni: solo la Direzione (Salvo, 10/12/2026, PADDOCK-DASHBOARD-01 punto 6).
+export const SOLO_DIREZIONE = ['approvazioni', 'resa-piste'];
 
 export function ruoloInternoValido(r) { return Object.prototype.hasOwnProperty.call(RUOLI_INTERNI, r); }
 
@@ -32,6 +42,8 @@ export function vedeSezioneAdmin(sessione, sezione) {
   const r = sessione && sessione.interno;
   if (!ruoloInternoValido(r)) return false;
   if (!SEZIONI_ADMIN.includes(sezione)) return false;
+  if (SOLO_DIREZIONE.includes(sezione)) return r === 'dir';
+  if (SOLO[r]) return SOLO[r].includes(sezione);
   return !(NASCOSTE[r] || []).includes(sezione);
 }
 
@@ -41,8 +53,12 @@ export function vistaAdmin(sessione, sezione) {
   const r = sessione.interno;
   if (r === 'dir' || r === 'adm') return 'completa';
   if (r === 'ass') return ['operativita', 'comunicazioni'].includes(sezione) ? 'parziale' : 'lettura';
+  if (r === 'com' || r === 'mkt') return 'lettura';   // reparti: guardano; le azioni restano a Direzione e Amministratore finché non si decide altro
   return 'parziale'; // tec
 }
+
+/** Numeri economici nella Control Room (incassi, resa, margini): solo la Direzione. */
+export const vedeNumeriEconomici = (sessione) => !!sessione && sessione.interno === 'dir';
 
 /** Vede i dati personali (es. codice fiscale) nel perimetro Admin? Mai per Assistenza e Tecnico (D4). */
 export function vedeDatiPersonaliAdmin(sessione) {
@@ -78,6 +94,9 @@ const AZIONI_ADMIN = {
   'social.rimanda': ['dir', 'adm'],
   'soldi.segna_pagata': ['dir', 'adm'],
   'persone.avanza_programma': ['dir', 'adm'],
+  // PADDOCK-DASHBOARD-01 · coda di approvazioni: tutti i ruoli interni chiedono, decide solo Salvo (Direzione)
+  'approvazioni.chiedi': ['dir', 'adm', 'ass', 'tec', 'com', 'mkt'],
+  'approvazioni.decidi': ['dir'],
 };
 export function puoAdmin(sessione, azione) {
   const r = sessione && sessione.interno;
@@ -85,7 +104,7 @@ export function puoAdmin(sessione, azione) {
 }
 
 // ---------- Gestionale del partner (§4.1): cinque voci + Nuova e Sicurezza
-export const VOCI_GESTIONALE = ['oggi', 'calendario', 'prenotazioni', 'esiti', 'gare', 'mezzi', 'gestione', 'valore', 'clienti', 'nuova', 'sicurezza', 'schermo', 'corse'];
+export const VOCI_GESTIONALE = ['oggi', 'calendario', 'prenotazioni', 'esiti', 'gare', 'mezzi', 'gestione', 'valore', 'resa', 'clienti', 'nuova', 'sicurezza', 'schermo', 'corse'];
 
 /**
  * Contesto con cui la sessione può entrare nel gestionale di un partner:
@@ -110,6 +129,7 @@ export function vedeVoceGestionale(ctx, voce) {
     if (voce === 'clienti') return ctx.permessi.includes('dati_personali');
     if (voce === 'sicurezza') return false; // conferma dei limiti di sicurezza: mai delegabile (§6)
     if (voce === 'valore') return false;    // Valore da KeiPaddock: lo vede il circuito; KeiPRO ha il riepilogo in KeiPaddock
+    if (voce === 'resa') return false;      // PADDOCK-RESA-01: lo vede la pista; KeiPRO ha la Dashboard
     return true;
   }
   if (ctx.ruolo === 'titolare') return true;
@@ -117,6 +137,7 @@ export function vedeVoceGestionale(ctx, voce) {
   if (ctx.ruolo === 'cassa') return ['oggi', 'prenotazioni', 'esiti', 'gare', 'nuova', 'clienti', 'schermo', 'corse'].includes(voce);   // gare: presenze e quote saldate al banco
   if (voce === 'gestione') return ctx.permessi.some(p => ['catalogo', 'rapporti', 'prezzi'].includes(p));
   if (voce === 'valore') return ctx.permessi.includes('rapporti');   // stessa regola di keipaddock.valore_ikerbs
+  if (voce === 'resa') return ctx.permessi.includes('rapporti');     // stessa regola di keipaddock.resa_pista
   return true;
 }
 

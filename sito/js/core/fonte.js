@@ -675,3 +675,75 @@ export function ikbValore(sessione, partnerId, mese) {
   m.gare = GD ? GD.valoreGare(s.id, mese, R) : null;
   return m;
 }
+
+// ---------- PADDOCK-RESA-01 · Quanto produce ogni pista (nel prodotto keipaddock.resa_pista / resa_piste / imposta_pct_pass, migrazione 20261209130000)
+import * as RS from './resa.js';
+import { resaDemo } from '../dati/resa-demo.js';
+let RD = null;
+const resaDati = () => (RD || (RD = resaDemo(D.OGGI)));
+/** Manager: la pista vede solo i propri numeri. Stessa regola di Valore da KeiPaddock (Titolare, Operatore con «rapporti»; mai con delega). */
+export function resaPista(sessione, partnerId) {
+  const ctx = contestoPartner(sessione, partnerId, stato.deleghe); if (!ctx) throw new Error('negato');
+  if (!(ctx.tipo === 'membro' && (ctx.ruolo === 'titolare' || (ctx.ruolo === 'operatore' && (ctx.permessi || []).includes('rapporti'))))) return null;
+  const p = resaDati().piste[partnerId];
+  return RS.resaPista(p ? p.mov : [], p ? p.condizioni : [], D.OGGI, D.ORA);
+}
+/** Dashboard: tutte le piste in un mese, solo Direzione e Amministratore. */
+export function resaPiste(sessione, mese) {
+  soloDirezione(sessione);
+  const R = resaDati();
+  const piste = stato.partner.filter(p => R.piste[p.id] || p.vita !== 'sosp').map(p => {
+    const d = R.piste[p.id] || { mov: [], condizioni: [] };
+    return { circuito_id: p.id, nome: p.nome, pct_pass: RS.pctDel(d.condizioni, mese === D.OGGI.slice(0, 7) ? D.OGGI : mese + '-28'), ...RS.resaMese(d.mov, d.condizioni, mese, D.OGGI, D.ORA) };
+  });
+  return { mese, aggiornato: D.OGGI + 'T' + D.ORA, regole: RS.REGOLE, piste, senza_pista: RS.resaMese(R.senzaPista, [], mese, D.OGGI, D.ORA, true) };
+}
+export function impostaPctPass(sessione, partnerId, pct, dal, motivo) {
+  if (!sessione || sessione.interno !== 'dir') throw new Error('negato');
+  if (!(pct >= 0 && pct <= 100) || !(motivo || '').trim()) return { ok: false, motivo: 'Percentuale tra 0 e 100 e motivo obbligatorio' };
+  const R = resaDati(); const p = R.piste[partnerId] || (R.piste[partnerId] = { mov: [], condizioni: [] });
+  p.condizioni = p.condizioni.filter(c => c.dal !== dal).concat({ dal, pct });
+  registra(sessione, 'resa.pct_pass', partnerId, pct + '% sui pass dal ' + dal + ' · ' + motivo);
+  return { ok: true };
+}
+
+// ---------- PADDOCK-DASHBOARD-01 · Coda di approvazioni (nel prodotto keipaddock.approvazioni, migrazione 20261210090000)
+// Esempi dimostrativi: le richieste vere arriveranno dalle sezioni (Prezzi, Resa, Partner, pubblicazioni).
+import { puoAdmin as puoAdminA } from './permessi.js';
+const TIPI_APPROVAZIONE = { pagamento: 'Pagamento in uscita', contratto: 'Contratto', prezzo: 'Cambio di prezzo', pubblicazione: 'Pubblicazione' };
+const codaApprovazioni = [
+  { id: 'ap1', tipo: 'pagamento', titolo: 'Versamento del mese alla pista', pista: 'p13', chi: 'Amministratore', quando: '09/12 18:20', dettaglio: 'Quote del mese di novembre secondo la Resa delle piste.', stato: 'in_attesa' },
+  { id: 'ap2', tipo: 'contratto', titolo: 'Accordo di adesione della pista', pista: 'p14', chi: 'Commerciale', quando: '09/12 16:05', dettaglio: 'Bozza da firmare alla demo del 17/12.', stato: 'in_attesa' },
+  { id: 'ap3', tipo: 'prezzo', titolo: 'Nuova proposta di listino Rental', pista: null, chi: 'Amministratore', quando: '09/12 11:40', dettaglio: 'Proposta da Prezzi: il valore resta «Da decidere» finché non approvi.', stato: 'in_attesa' },
+  { id: 'ap4', tipo: 'pubblicazione', titolo: 'Nuova versione dell’app KartLab Pro', pista: null, chi: 'Tecnico', quando: '09/12 21:10', dettaglio: 'Prove verdi sul ramo; manca il merge su main.', stato: 'in_attesa' },
+];
+const conNomi = (a) => ({ ...copia(a), tipoNome: TIPI_APPROVAZIONE[a.tipo] || a.tipo, pistaNome: a.pista ? nomePartner(a.pista) : null });
+export function approvazioni(sessione) {
+  if (!vedeSezioneAdmin(sessione, 'approvazioni') && !vedeSezioneAdmin(sessione, 'control-room')) throw new Error('negato');
+  if (!vedeSezioneAdmin(sessione, 'approvazioni')) return [];
+  return codaApprovazioni.map(conNomi);
+}
+export function decidiApprovazione(sessione, id, approva, motivo) {
+  if (!puoAdminA(sessione, 'approvazioni.decidi')) return { ok: false, motivo: 'Decide solo la Direzione' };
+  const a = codaApprovazioni.find(x => x.id === id);
+  if (!a || a.stato !== 'in_attesa') return { ok: false, motivo: 'Richiesta già decisa o inesistente' };
+  if (!approva && !(motivo || '').trim()) return { ok: false, motivo: 'Per rifiutare serve un motivo' };
+  Object.assign(a, { stato: approva ? 'approvata' : 'rifiutata', motivo: (motivo || '').trim() || null, decisaIl: D.OGGI.split('-').reverse().join('/') + ' ' + D.ORA });
+  registra(sessione, 'approvazioni.' + (approva ? 'approva' : 'rifiuta'), a.pista || 'keipro', TIPI_APPROVAZIONE[a.tipo] + ' · ' + a.titolo + (a.motivo ? ' · ' + a.motivo : ''));
+  return { ok: true };
+}
+export function chiediApprovazione(sessione, r) {
+  if (!puoAdminA(sessione, 'approvazioni.chiedi') || !TIPI_APPROVAZIONE[r.tipo] || !(r.titolo || '').trim()) return { ok: false, motivo: 'Richiesta non valida' };
+  const a = { id: 'ap' + (codaApprovazioni.length + 1), tipo: r.tipo, titolo: r.titolo.trim(), pista: r.pista || null, chi: sessione.nome, quando: D.OGGI.split('-').reverse().join('/').slice(0, 5) + ' ' + D.ORA, dettaglio: r.dettaglio || null, stato: 'in_attesa' };
+  codaApprovazioni.unshift(a); registra(sessione, 'approvazioni.chiedi', a.pista || 'keipro', a.titolo);
+  return { ok: true, id: a.id };
+}
+/** Funnel del QR Rental (dimostrativo): scansioni e primi turni ricavati dai pagamenti della resa demo. */
+export function funnelQr(sessione, mese, pista) {
+  let d; try { d = resaPiste(sessione, mese); } catch { return null; }
+  const righe = d.piste.filter(p => !pista || p.circuito_id === pista);
+  const pag = righe.reduce((t, p) => t + (p.rental_nuovi || 0), 0);
+  return { scansioni: pag * 7 + righe.length * 12, primoTurno: pag * 2 + righe.length };
+}
+/** Piste per il selettore in alto della Dashboard. */
+export const pisteDashboard = () => stato.partner.filter(p => p.vita !== 'sosp').map(p => ({ id: p.id, nome: p.nome }));
