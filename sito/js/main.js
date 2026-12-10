@@ -9,6 +9,17 @@ import { CONFIG } from './config.js';
 import { avviaTabelleOrdinabili } from './core/ordina-tabelle.js';
 // «reale» cambia solo la fonte dei dati e l'accesso.
 const REALE = CONFIG.modo === 'reale';
+// PORTALE-01 (Salvo, 10/12/2026): il portale pubblico è keipaddock.com; i vecchi indirizzi #/portale/… del Manager vero ci rimandano.
+// Solo nel sito vero (non nella demo né nelle prove) e solo sul dominio del Manager.
+export function rimandoPortale(hash) {
+  const p = String(hash || '').replace(/^#\/portale\/?/, '').split('?')[0].split('/').filter(Boolean).map(decodeURIComponent);
+  const s = (x) => encodeURIComponent(x || '');
+  if (p[0] === 'c' && p[1]) return '/circuito/' + s(p[1]) + (p[2] === 'prenota' ? '/prenota' : '');
+  if (p[0] === 'p' && p[1]) return '/prenotazione/?c=' + s(p[1]);
+  if (p[0] === 'gare') return p[1] && p[1] !== 'campionato' ? '/gara/?g=' + s(p[1]) : '/gare/';
+  return { mie: '/prenotazioni/', account: '/prenotazioni/', privacy: '/privacy/', termini: '/termini/', cookie: '/cookie/', keipro: '/chi-siamo/', piste: '/piste/', app: '/app/' }[p[0]] || '/';
+}
+if (REALE && /^manager\.keipaddock\.com$/.test(location.hostname) && /^#\/portale(\/|$)/.test(location.hash)) location.replace('https://keipaddock.com' + rimandoPortale(location.hash));
 // PADDOCK-DASHBOARD-01 (Salvo, 10/12/2026): manager.keipaddock.com è solo per gli affiliati (#/p/…).
 // L'area interna #/admin vive solo su dashboard.keipaddock.com (vedi sotto per keipaddock.com/admin).
 // MANAGER-SEPARATO-01 (Salvo, 10/12/2026 15:32: «manager.keipaddock.com mi riporta su dashboard. Non va bene»; 15:28: «manager e
