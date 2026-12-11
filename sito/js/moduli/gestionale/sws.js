@@ -6,9 +6,10 @@ import * as M from '../../core/motore.js';
 import * as S from '../../core/sws_2027.js';
 import { setEsito } from './_voce.js';
 import { passiAci } from './aci.js';
+import { REG, titoloProva, prossima } from '../../core/sws_triscina_2026.js';
 
-export const cr = { passo: 0, cosa: null, formato: null, categoria: null, tappe: '6', bozza: null, errore: '', salvo: false };
-export const chiudiCrea = () => Object.assign(cr, { manif: null, aciFormato: null, classi: [], passo: 0, cosa: null, formato: null, categoria: null, tappe: '6', bozza: null, errore: '', salvo: false });
+export const cr = { reg: null, passo: 0, cosa: null, formato: null, categoria: null, tappe: '6', bozza: null, errore: '', salvo: false };
+export const chiudiCrea = () => Object.assign(cr, { reg: null, manif: null, aciFormato: null, classi: [], passo: 0, cosa: null, formato: null, categoria: null, tappe: '6', bozza: null, errore: '', salvo: false });
 
 const sceltaRadio = (nome, valore, opzioni, onScegli, pref) => h('div', { class: 'filtri', role: 'radiogroup', 'aria-label': nome },
   opzioni.map(([k, t, sotto]) => h('button', { type: 'button', class: 'filtro', role: 'radio', 'aria-checked': valore === k ? 'true' : 'false', 'data-crea': pref + '-' + k, onClick: () => onScegli(k),
@@ -20,7 +21,16 @@ function nuovaTappa(c, cat, n, tot, base) {
   return { titolo: (base || 'Formato SWS ' + S.SWS[cat].etichetta) + (tot > 1 ? ' · tappa ' + n : ''), giorno: M.piuGiorni(c.F.oggi(), 30 + (n - 1) * 14), inizio: cat === 'endurance' ? '15:00' : '18:00',
     quota: '', posti: cat === 'endurance' ? String(S.SWS.endurance.squadreMin * 2) : '20', kart: 'SODI Rental', squadra_min: String(S.SWS.endurance.squadraMin), squadra_max: '4', sws: v };
 }
+/** Bozza dal regolamento della pista (Sprint SWS Rent Cup Triscina 2026): tutto dal PDF, modificabile. */
+function bozzaRegolamento(c) {
+  const camp = cr.cosa === 'campionato', da = camp ? 1 : prossima(c.F.oggi()), n = camp ? REG.prove.length : 1;
+  const tappa = (k) => ({ titolo: titoloProva(k), giorno: REG.prove[k - 1], inizio: REG.inizio, quota: REG.quota, posti: '', kart: REG.kart, squadra_min: '2', squadra_max: '4', sws: { ...REG.sws }, reg: true });
+  cr.bozza = { titolo: REG.titolo + ' ' + REG.stagione, stagione: REG.stagione, punti: REG.punti.map(String), scarti: String(REG.scarti), spunte: { partner: false, kart_sodi: true },
+    tappe: Array.from({ length: n }, (_, i) => tappa(da + i)) };
+  cr.passo = 4; cr.errore = '';
+}
 function generaBozza(c) {
+  if (cr.reg === REG.id && cr.categoria === 'sprint') return bozzaRegolamento(c);
   const cat = cr.categoria, tot = cr.cosa === 'campionato' ? Math.max(1, Math.min(S.SWS.tappeMax, Number(cr.tappe) || 1)) : 1;
   const anno = Number(c.F.oggi().slice(0, 4)) + (c.F.oggi().slice(5, 7) >= '10' ? 1 : 0);
   const titolo = 'Formato SWS ' + S.SWS[cat].etichetta + ' ' + anno;
@@ -46,6 +56,8 @@ export function crea(c, { editorPunti, apriGaraLibera, apriCampionatoLibero, tes
       sceltaRadio('Categoria SWS', cr.categoria, [['sprint', 'Sprint', 'individuale, dai ' + S.SWS.sprint.etaMin + ' anni'], ['endurance', 'Endurance', 'a squadre, almeno ' + S.SWS.endurance.garaMinMin + ' minuti']], k => { cr.categoria = k; cr.bozza = null; c.ridisegna(); }, 'cat'),
       cr.cosa === 'campionato' ? h('div', { class: 'campo', stile: 'max-width:240px;margin-top:10px' }, h('label', { for: 'sws-ntappe' }, 'Numero di tappe (1-' + S.SWS.tappeMax + ')'),
         h('input', { id: 'sws-ntappe', type: 'number', min: 1, max: S.SWS.tappeMax, inputmode: 'numeric', value: cr.tappe, onInput: e => { cr.tappe = e.target.value; } })) : null,
+      cr.categoria === 'sprint' && REG.pista.test(c.F.nomePartner(c.pid) || '') ? h('div', { stile: 'margin-top:12px' }, h('div', { class: 'piccolo', stile: 'font-weight:600;margin-bottom:6px' }, 'Regolamento'),
+        sceltaRadio('Regolamento', cr.reg || 'sws', [['sws', 'Solo regole SWS 2027', 'la bozza standard del formato'], [REG.id, REG.nome, REG.sotto]], k => { cr.reg = k === 'sws' ? null : k; cr.bozza = null; c.ridisegna(); }, 'reg')) : null,
       cr.categoria ? h('div', { stile: 'margin-top:12px' }, h('button', { class: 'btn pieno', id: 'sws-genera', onClick: () => { generaBozza(c); c.ridisegna(); } }, cr.bozza ? 'Rigenera la bozza' : 'Genera la bozza')) : null,
       h('p', { class: 'piccolo', stile: 'margin-top:8px' }, S.SWS.notaMarchio)));
   }
@@ -73,6 +85,7 @@ function bozza(c, editorPunti) {
     camp ? h('div', { class: 'griglia2' }, campo(b, 'titolo', 'sws-titolo', 'Titolo del campionato'), campo(b, 'stagione', 'sws-stagione', 'Stagione', { im: 'numeric' })) : null,
     spunte,
     regoleSws(cat),
+    b.tappe[0] && b.tappe[0].reg ? regolePista() : null,
     camp ? h('details', { class: 'pannello', stile: 'padding:12px' }, h('summary', null, 'Punti del campionato interno (schema KeiPaddock, modificabile)'), editorPunti(c, b, 'swp'),
       h('p', { class: 'piccolo' }, 'In più, nei risultati di ogni tappa, una colonna informativa «punti SWS stimati»: vincitore 1.000 più il numero dei partecipanti, ultimo il numero dei partecipanti.')) : null,
     h('div', { stile: 'display:flex;flex-direction:column;gap:12px' }, tappe),
@@ -80,6 +93,12 @@ function bozza(c, editorPunti) {
     h('div', { stile: 'display:flex;gap:8px;flex-wrap:wrap' },
       h('button', { class: 'btn pieno', id: 'sws-salva', 'aria-disabled': cr.salvo ? 'true' : null, onClick: () => salva(c) }, cr.salvo ? 'Salvataggio…' : camp ? 'Crea il campionato in bozza' : 'Crea la tappa in bozza')),
     h('p', { class: 'piccolo' }, S.SWS.notaMarchio + ' La pubblicazione su sodiwseries.com e il caricamento dei risultati restano manuali.'));
+}
+function regolePista() {
+  return h('details', { class: 'pannello', stile: 'padding:12px', open: true, 'data-sws-regolamento': REG.id }, h('summary', null, 'Regolamento della pista · ' + REG.nome),
+    h('p', { class: 'testo2', stile: 'margin:8px 0 4px' }, 'Categorie: ' + REG.categorie.map(([k, d]) => k + ' (' + d + ')').join(' · ') + '.'),
+    h('ul', { class: 'testo2', stile: 'margin:4px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:4px' }, REG.regole.map(r => h('li', null, r))),
+    h('p', { class: 'piccolo', stile: 'margin-top:8px' }, 'Il bonus qualifica (10, 6, 4, 3, 2, 1) e la classifica separata per categoria si segnano a mano: la classifica automatica del campionato somma i punti di gara.'));
 }
 function regoleSws(cat) {
   const R = cat === 'endurance'
@@ -107,7 +126,7 @@ function schedaTappa(t, i, cat, campo) {
     ? h('div', { class: 'griglia2' }, val('durata', p + '-durata', 'Durata della gara (minuti)'), val('guidaMin', p + '-guida', 'Guida minima per pilota (minuti)'),
         val('cambioMin', p + '-cmin', 'Cambio pilota · da (minuti)'), val('cambioMax', p + '-cmax', 'Cambio pilota · a (minuti)'),
         campo(t, 'squadra_min', p + '-smin', 'Piloti per squadra · minimo', { im: 'numeric', vivo: true }), campo(t, 'squadra_max', p + '-smax', 'Piloti per squadra · massimo', { im: 'numeric', vivo: true }))
-    : h('div', { stile: 'display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px' }, val('libere', p + '-libere', 'Prove libere (min)'), val('qualifica', p + '-qualifica', 'Qualifica (min)'), val('finale', p + '-finale', 'Finale (min)'),
+    : h('div', { stile: 'display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px' }, val('libere', p + '-libere', 'Prove libere (min)'), val('qualifica', p + '-qualifica', 'Qualifica (min)'), val('finale', p + '-finale', t.reg ? 'Gara (min, ' + (v.giri || 20) + ' giri)' : 'Finale (min)'),
         h('label', { stile: 'display:flex;gap:8px;align-items:center;min-height:44px' }, h('input', { type: 'checkbox', id: p + '-indoor', checked: v.indoor ? true : null, onChange: e => { v.indoor = e.target.checked; aggiornaAvvisi(); } }), 'Pista indoor'));
   return h('div', { class: 'pannello', stile: 'padding:14px;display:flex;flex-direction:column;gap:10px', 'data-sws-tappa': i + 1 },
     h('b', null, cr.cosa === 'campionato' ? 'Tappa ' + (i + 1) : 'Tappa'),
@@ -126,8 +145,10 @@ function inGara(t, cat, spunte, n, tot) {
   return { titolo: t.titolo.trim(), sottotitolo: tot > 1 ? 'Tappa ' + n + ' di ' + tot + ' · Formato SWS' : 'Formato SWS ' + S.SWS[cat].etichetta, tipo, mezzo: 'circuito', licenza_aci: false,
     giorno: t.giorno, inizio: t.inizio, posti: N(t.posti), quota_cent: q == null || Number.isNaN(q) ? null : Math.round(q * 100), aliquota_iva: 22,
     squadra_min: tipo === 'squadre' ? N(t.squadra_min) : null, squadra_max: tipo === 'squadre' ? N(t.squadra_max) : null,
-    formula: 'Formato SWS ' + S.SWS[cat].etichetta, programma: S.programma(cat, t.sws, t.inizio), regole: [S.SWS.notaMarchio],
-    formato: 'sws', sws: { versione: S.SWS.versione, categoria: cat, ...valori, kart: t.kart, ...spunte, valida: avvisi.length === 0 } };
+    formula: t.reg ? REG.nome + ' · Formato SWS Sprint' : 'Formato SWS ' + S.SWS[cat].etichetta,
+    programma: t.reg ? REG.programma : S.programma(cat, t.sws, t.inizio), regole: t.reg ? [...REG.regole, S.SWS.notaMarchio] : [S.SWS.notaMarchio],
+    ...(t.reg ? { categorie: REG.categorie.map(([k]) => k) } : {}),
+    formato: 'sws', sws: { versione: S.SWS.versione, categoria: cat, ...valori, kart: t.kart, ...spunte, valida: avvisi.length === 0, ...(t.reg ? { regolamento: REG.id } : {}) } };
 }
 async function salva(c) {
   if (cr.salvo) return;
@@ -138,7 +159,7 @@ async function salva(c) {
   let r;
   try {
     if (camp) r = await c.F.creaCampionatoSws(c.sessione, c.pid, { campionato: { titolo: b.titolo.trim(), stagione: Number(b.stagione) || Number(c.F.oggi().slice(0, 4)), punti: b.punti.map(Number), scarti: Number(b.scarti) || 0,
-      stato: 'bozza', sws: { versione: S.SWS.versione, categoria: cat, ...b.spunte } }, tappe: b.tappe.map((t, i) => inGara(t, cat, b.spunte, i + 1, tot)) });
+      stato: 'bozza', sws: { versione: S.SWS.versione, categoria: cat, ...b.spunte, ...(b.tappe[0] && b.tappe[0].reg ? { regolamento: REG.id } : {}) } }, tappe: b.tappe.map((t, i) => inGara(t, cat, b.spunte, i + 1, tot)) });
     else r = await c.F.salvaGara(c.sessione, c.pid, inGara(b.tappe[0], cat, b.spunte, 1, 1));
   } catch (e) { r = { ok: false, motivo: e.message }; }
   cr.salvo = false;
