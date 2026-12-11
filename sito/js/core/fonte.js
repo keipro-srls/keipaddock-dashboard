@@ -64,12 +64,16 @@ export function serviziDaApprovare(sessione) {
   for (const [pid, g] of Object.entries(stato.gestionale)) for (const s of g.sedi) {
     for (const v of s.servizi) if (v.stato === 'In revisione KeiPRO') dalGestionale.push({ id: 'g:sv:' + s.id + ':' + v.id, partnerId: pid, nome: v.nome + ' · ' + s.nome, modello: 'servizio', prima: true,
       controlli: 'prezzo ' + (v.varianti.every(x => x.prezzo) ? 'impostato' : 'mancante su una variante') + ' · durata ' + v.durata + ' min · capacità ' + v.capacita });
+    for (const v of s.servizi) if (v.prezziInRevisione) dalGestionale.push({ id: 'g:pz:' + s.id + ':' + v.id, partnerId: pid, nome: 'Prezzi nuovi di «' + v.nome + '» · ' + s.nome, modello: 'servizio', prima: false,
+      controlli: (v.fasceProposte || []).map(f => { const o = (v.fasce || []).find(x => x.id === f.id); return f.nome + ': ' + (o && o.prezzo ? o.prezzo.euro + ' €' : 'da impostare') + ' → ' + (f.prezzo ? f.prezzo.euro + ' €' : 'da impostare'); }).join(' · ') });
     for (const m of s.modelli) if (m.visibilita && m.visibilita.stato === 'In revisione KeiPRO') dalGestionale.push({ id: 'g:mz:' + s.id + ':' + m.id, partnerId: pid, nome: 'Mezzo «' + m.nome + '» · ' + s.nome, modello: 'mezzo', prima: true,
       controlli: [m.marca, m.modello].filter(Boolean).join(' ') + ' · ' + (m.flotta || 0) + ' mezzi · ' + (m.eta ? 'da ' + m.eta + ' anni' : 'età minima non indicata') + ' · ' + (m.sicurezza && m.sicurezza.it ? 'condizioni di sicurezza dichiarate' : 'condizioni di sicurezza mancanti') });
   }
   return copia(dalGestionale.concat(stato.servizi));
 }
 export function approvaServizio(id) {
+  const pz = /^g:pz:([^:]+):(.+)$/.exec(id);
+  if (pz) { const s = tutteSedi().find(x => x.id === pz[1]), v = s && s.servizi.find(x => x.id === pz[2]); if (v && v.prezziInRevisione) { v.fasce = v.fasceProposte; v.varianti = v.fasce.map(f => ({ id: f.id, nome: f.nome, turni: 1, prezzo: f.prezzo })); delete v.fasceProposte; delete v.prezziInRevisione; invalida(s); } return; }
   const g = /^g:(sv|mz):([^:]+):(.+)$/.exec(id);
   if (!g) { stato.servizi = stato.servizi.filter(s => s.id !== id); return; }
   const s = tutteSedi().find(x => x.id === g[2]); if (!s) return;
@@ -79,6 +83,8 @@ export function approvaServizio(id) {
   invalida(s);
 }
 export function rifiutaServizio(id, motivo) {
+  const pz = /^g:pz:([^:]+):(.+)$/.exec(id);
+  if (pz) { const s = tutteSedi().find(x => x.id === pz[1]), v = s && s.servizi.find(x => x.id === pz[2]); if (v) { delete v.fasceProposte; delete v.prezziInRevisione; v.rifiuto = 'Prezzi nuovi non approvati: ' + (motivo || 'da correggere'); } return; }
   const g = /^g:(sv|mz):([^:]+):(.+)$/.exec(id);
   if (!g) { stato.servizi = stato.servizi.filter(s => s.id !== id); return; }
   const s = tutteSedi().find(x => x.id === g[2]); if (!s) return;
@@ -797,5 +803,55 @@ export async function impostaQuotaPrenotazioni(sessione, circuitoId, pct, dal, a
   return { ok: true };
 }
 
+// ---------- KPD-ACCESSO-01: giornata dell'Accesso pista (gruppi del giorno, pubblicazione, spostamenti). Stesse regole di keipaddock.accesso_* (migrazione 20261211120000).
+const chiaveAcc = (sv, data) => sv + '|' + data;
+export function accessoGiorno(sessione, pid, sv, data) { const s = sedeOriginale(pid); return s ? copia((s.accessoGiorni || {})[chiaveAcc(sv, data)] || null) : null; }
+const puoAcc = (sessione, pid) => { const ctx = contestoPartner(sessione, pid, stato.deleghe); return !!ctx && puoPartner(ctx, 'prenotazione.modifica'); };
+export function salvaGiornoAccesso(sessione, pid, sv, data, gruppi) {
+  if (!puoAcc(sessione, pid)) return { ok: false, motivo: 'Permesso negato' };
+  scriviSede(pid, s => { s.accessoGiorni = s.accessoGiorni || {}; const k = chiaveAcc(sv, data); s.accessoGiorni[k] = { ...(s.accessoGiorni[k] || {}), gruppi: gruppi ? copia(gruppi) : null }; });
+  return { ok: true };
+}
+export function pubblicaGiornoAccesso(sessione, pid, sv, data) {
+  if (!puoAcc(sessione, pid)) return { ok: false, motivo: 'Permesso negato' };
+  scriviSede(pid, s => { s.accessoGiorni = s.accessoGiorni || {}; const k = chiaveAcc(sv, data); s.accessoGiorni[k] = { gruppi: null, ...(s.accessoGiorni[k] || {}), pubblicato: new Date().toISOString() }; });
+  return { ok: true };
+}
+export function spostaGruppo(sessione, pid, id, gruppo) {
+  if (!puoAcc(sessione, pid)) return { ok: false, motivo: 'Permesso negato' };
+  let ok = false; scriviSede(pid, s => { const b = s.prenotazioni.find(x => x.id === id); if (b && b.accesso) { b.accesso = { ...b.accesso, gruppo: gruppo || null }; ok = true; } });
+  return ok ? { ok: true } : { ok: false, motivo: 'Prenotazione non trovata' };
+}
+import * as AC from './accesso.js';
+/** Demo di keipaddock.invia_richiesta per l'Accesso pista (la prenotazione del pilota da keipaddock.com): fascia, categoria, requisiti, gruppo automatico. */
+export function accessoPrenota(pid, r) {
+  const s = sedeOriginale(pid), sv = s && s.servizi.find(x => x.id === r.servizio);
+  if (!sv || !AC.eAccesso(sv) || sv.stato !== 'Pubblicato' || !sv.online) return { ok: false, motivo: 'Servizio non più disponibile online' };
+  const f = AC.fasceDelGiorno(sv, r.data).find(x => x.id === r.fascia);
+  if (!f) return { ok: false, motivo: 'Fascia non disponibile in questo giorno' };
+  if (AC.prezzoFascia(f) == null) return { ok: false, motivo: 'Prezzo della fascia da impostare' };
+  const cat = sv.categorie || {};
+  if (cat.obbligatoria && !r.categoria) return { ok: false, motivo: 'Scegli la categoria' };
+  if (r.categoria && (cat.ammesse || []).length && !cat.ammesse.includes(r.categoria)) return { ok: false, motivo: 'Categoria non accettata da questa pista' };
+  for (const [k, t] of AC.REQUISITI) if ((sv.requisiti || {})[k] && !(r.requisiti || {})[k]) return { ok: false, motivo: 'Manca: ' + t };
+  const pren = MM.delGiorno(s, r.data).filter(b => MM.occupa(b));
+  if (AC.liberi(sv, f, pren) < (r.piloti || 1)) return { ok: false, motivo: 'Posti esauriti in questa fascia' };
+  const giorno = (s.accessoGiorni || {})[sv.id + '|' + r.data];
+  const id = 'acc-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+  s.clienti.push({ id: 'cl-' + id, nome: r.nome, prefisso: '+39', telefono: r.telefono || '3330000000', consensi: { servizio: true, commerciali: false } });
+  s.prenotazioni.push({ id, data: r.data, ora: f.inizio, servizio: sv.id, tipologia: sv.tipologia, modello: null, risorsa: 'accesso:' + sv.id, piloti: r.piloti || 1, turni: 1, durata: AC.minuti(f), intervallo: 0,
+    stato: 'Confermata', blocco: false, priorita: 'P2', cliente: 'cl-' + id, provenienza: { tecnica: 'portale', dichiarata: null }, prezzo: f.prezzo, extra: [],
+    accesso: { fascia: f.id, categoria: r.categoria || null, gruppo: AC.gruppoPer(AC.gruppiDelGiorno(sv, giorno), f.id, r.categoria), requisiti: r.requisiti || {} } });
+  invalida(s);
+  return { ok: true, id };
+}
+/** Demo di keipaddock.prenotazione_da_codice: cosa vede il pilota (gruppo e orari solo quando la pista li pubblica). */
+export function accessoVistaPilota(pid, id) {
+  const s = sedeOriginale(pid), b = s && s.prenotazioni.find(x => x.id === id); if (!b || !b.accesso) return null;
+  const sv = s.servizi.find(x => x.id === b.servizio), giorno = (s.accessoGiorni || {})[sv.id + '|' + b.data], f = (sv.fasce || []).find(x => x.id === b.accesso.fascia);
+  const g = giorno && giorno.pubblicato ? AC.gruppiDelGiorno(sv, giorno).find(x => x.id === b.accesso.gruppo) : null;
+  return { fascia: f ? { nome: f.nome, inizio: f.inizio, fine: f.fine } : null, categoria: b.accesso.categoria, pubblicato: !!(giorno && giorno.pubblicato),
+    gruppo: g ? { nome: g.nome, orari: g.orari || [] } : null };
+}
 /** Blocco 1 del pacchetto 11/12: la pista apre la prenotazione, non è più «NUOVA» (come keipaddock.segna_vista). */
 export function segnaVista(pid, id) { scriviSede(pid, s => { const b = s.prenotazioni.find(x => x.id === id); if (b && b.vista_il === null) b.vista_il = new Date().toISOString(); }); return { ok: true }; }

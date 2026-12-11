@@ -1,6 +1,7 @@
 // Descrizione sotto il titolo di ogni pagina (Salvo 08/12): chiave = titolo, altrimenti voce del menu.
 export const DESCRIZIONI = {
   oggi: 'La giornata della pista: chi arriva, cosa c’è da gestire adesso, le urgenze in cima.',
+  accesso: 'Piloti con il kart proprio del giorno, divisi per gruppo: li sposti e pubblichi a ciascuno il suo gruppo e i suoi orari.',
   corse: 'Crei turni e Mini GP con un codice di 5 cifre: i piloti entrano dall’app e i tempi arrivano qui.',
   calendario: 'Il mese della pista: aperture, chiusure, posti vendibili e turni prenotati giorno per giorno.',
   prenotazioni: 'Le prenotazioni del giorno per orario o per kart: confermi, sposti, segni l’arrivo.',

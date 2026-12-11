@@ -231,12 +231,14 @@ export function chiudiGiornata(circuito, data, certificati) {
 // Revisione KeiPRO della prima pubblicazione
 export async function caricaDaApprovare() { cache.approvare = await rpc('da_approvare'); return cache.approvare; }
 export function serviziDaApprovare() {
-  return (cache.approvare || []).map(x => ({ id: 'g:' + (x.tipo === 'servizio' ? 'sv' : 'mz') + ':' + x.circuito_id + ':' + x.id, partnerId: x.circuito_id, nome: (x.tipo === 'mezzo' ? 'Mezzo «' + x.nome + '»' : x.nome) + ' · ' + x.circuito,
-    modello: x.tipo, prima: true, controlli: x.tipo === 'servizio' ? 'durata ' + x.dettaglio.durata + ' min · capacità ' + x.dettaglio.capacita : [x.dettaglio.marca, x.dettaglio.modello].filter(Boolean).join(' ') }));
+  const T = { servizio: 'sv', mezzo: 'mz', prezzi: 'pz' };
+  return (cache.approvare || []).map(x => ({ id: 'g:' + T[x.tipo] + ':' + x.circuito_id + ':' + x.id, partnerId: x.circuito_id, nome: (x.tipo === 'mezzo' ? 'Mezzo «' + x.nome + '»' : x.tipo === 'prezzi' ? 'Prezzi nuovi di «' + x.nome + '»' : x.nome) + ' · ' + x.circuito,
+    modello: x.tipo === 'prezzi' ? 'servizio' : x.tipo, prima: x.tipo !== 'prezzi', controlli: x.tipo === 'prezzi' ? prezziProposti(x.dettaglio) : x.tipo === 'servizio' ? (x.dettaglio.tipo === 'accesso' ? 'accesso pista · ' + (x.dettaglio.fasce || []).length + ' fasce' : 'durata ' + x.dettaglio.durata + ' min · capacità ' + x.dettaglio.capacita) : [x.dettaglio.marca, x.dettaglio.modello].filter(Boolean).join(' ') }));
 }
+const prezziProposti = (sv) => (sv.fasceProposte || []).map(f => { const v = (sv.fasce || []).find(x => x.id === f.id); const e = (p) => (p && p.modo === 'importo' ? p.euro + ' €' : 'da impostare'); return f.nome + ': ' + e(v && v.prezzo) + ' → ' + e(f.prezzo); }).join(' · ');
 function decidi(id, approva, motivo) {
-  const g = /^g:(sv|mz):([^:]+):(.+)$/.exec(id); if (!g) return;
-  coda = coda.then(async () => { let err = null; try { await rpc('decidi_pubblicazione', { p_circuito: g[2], p_tipo: g[1] === 'sv' ? 'servizio' : 'mezzo', p_id: g[3], p_approva: approva, p_motivo: motivo || null }); } catch (e) { err = e.message; }
+  const g = /^g:(sv|mz|pz):([^:]+):(.+)$/.exec(id); if (!g) return;
+  coda = coda.then(async () => { let err = null; try { await rpc('decidi_pubblicazione', { p_circuito: g[2], p_tipo: { sv: 'servizio', mz: 'mezzo', pz: 'prezzi' }[g[1]], p_id: g[3], p_approva: approva, p_motivo: motivo || null }); } catch (e) { err = e.message; }
     await caricaDaApprovare().catch(() => {}); notifica(err ? { errore: err } : 'approvazioni'); });
   return coda;
 }
@@ -505,6 +507,20 @@ export const impostaQuotaPrenotazioni = (sessione, circuitoId, pct, dal, al, mot
   return rpc('imposta_condizione_quota', { p_circuito: circuitoId, p_pct: pct, p_dal: dal, p_al: al || null, p_motivo: motivo, p_riferimento: null })
     .then(() => { cacheQuota.mese = null; condizioniQuota(circuitoId); return { ok: true }; }, e => ({ ok: false, motivo: e.message }));
 };
+// KPD-ACCESSO-01: giornata dell'Accesso pista (keipaddock.accesso_giorno, accesso_salva_giorno, accesso_pubblica_giorno, accesso_sposta)
+const cacheAcc = {};
+export function accessoGiorno(sessione, pid, sv, data) {
+  const k = pid + '|' + sv + '|' + data;
+  if (!(k in cacheAcc)) { cacheAcc[k] = null; rpc('accesso_giorno', { p_circuito: pid, p_servizio: sv, p_data: data }).then(d => { cacheAcc[k] = d || null; notifica('sede'); }, () => {}); }
+  return cacheAcc[k];
+}
+const ricaricaAcc = (pid, sv, data) => (r) => { delete cacheAcc[pid + '|' + sv + '|' + data]; return caricaSede(pid).then(() => { notifica('sede'); return r; }); };
+export const salvaGiornoAccesso = (sessione, pid, sv, data, gruppi) => rpc('accesso_salva_giorno', { p_circuito: pid, p_servizio: sv, p_data: data, p_gruppi: gruppi })
+  .then(ricaricaAcc(pid, sv, data), e => ({ ok: false, motivo: e.message }));
+export const pubblicaGiornoAccesso = (sessione, pid, sv, data) => rpc('accesso_pubblica_giorno', { p_circuito: pid, p_servizio: sv, p_data: data })
+  .then(ricaricaAcc(pid, sv, data), e => ({ ok: false, motivo: e.message }));
+export const spostaGruppo = (sessione, pid, id, gruppo, sv, data) => rpc('accesso_sposta', { p_id: id, p_gruppo: gruppo || null })
+  .then(ricaricaAcc(pid, sv, data), e => ({ ok: false, motivo: e.message }));
 
 /** Blocco 1 del pacchetto 11/12: la pista apre la prenotazione, non è più «NUOVA» (keipaddock.segna_vista). Si vede subito; il server conferma. */
 export function segnaVista(pid, id) {

@@ -6,6 +6,8 @@ import { puoPartner } from '../../../core/permessi.js';
 import * as M from '../../../core/motore.js';
 import { STATI_TRADUZIONE } from '../../../core/lingua.js';
 import { agisci, menu } from '../_voce.js';
+import * as A from '../../../core/accesso.js';
+import { editorAccesso, daBozza, inBozza } from './accesso.js';
 
 const st = { sotto: 'mezzi', aperto: null, scheda: 'dett', bozza: null, svAperto: null, svBozza: null, nuovaTip: null };
 const ESPERIENZA = ['Principiante', 'Intermedio', 'Esperto'];
@@ -109,18 +111,30 @@ function editorServizio(c, sede, modCat, modPrezzi) {
   const b = st.svBozza;
   const salva = () => {
     if (!b.nome.trim()) { b.errore = 'Scrivi il nome del servizio.'; c.ridisegna(); return; }
+    if (b.tipo === A.TIPO && !b.fasce.length) { b.errore = 'Aggiungi almeno una fascia di accesso.'; c.ridisegna(); return; }
+    let inRev = false;
     c.F.scriviSede(c.pid, s => { let x = s.servizi.find(y => y.id === b.id);
       // la tipologia «Kart proprio» si crea insieme al primo servizio di prove libere (una sola scrittura)
       if (b.tipologia === 'kart-proprio' && !s.tipologie.find(t => t.id === 'kart-proprio')) s.tipologie.push({ id: 'kart-proprio', nome: 'Kart proprio', categoria: 'Kart', risorsa: b.risorsa, classe: 'racing', propri: true });
       if (!x) { const tp = s.tipologie.find(t => t.id === b.tipologia); x = { id: b.id, tipologia: b.tipologia, tipoRisorsa: tp && tp.propri ? 'Capacità' : 'Unità singola', stato: 'Bozza', varianti: [] }; s.servizi.push(x); }
       if (b.nuovo) x.tipologia = b.tipologia;
       const gia = x.stato === 'Pubblicato' || x.giaPubblicato;
+      if (b.tipo === A.TIPO) {   // KPD-ACCESSO-01: fasce, capacità, categorie, gruppi, requisiti; un prezzo cambiato dopo la pubblicazione torna in revisione KeiPRO
+        const nuovo = daBozza(b), cambiati = gia && !(c.sessione && c.sessione.interno === 'dir') && JSON.stringify(prezziFasce(x.fasce)) !== JSON.stringify(prezziFasce(nuovo.fasce));
+        if (cambiati) { inRev = true; const vecchi = Object.fromEntries((x.fasce || []).map(f => [f.id, f.prezzo])); nuovo.fasceProposte = nuovo.fasce; nuovo.fasce = nuovo.fasce.map(f => ({ ...f, prezzo: vecchi[f.id] ?? null })); nuovo.prezziInRevisione = true;
+          nuovo.varianti = nuovo.fasce.map(f => ({ id: f.id, nome: f.nome, turni: 1, prezzo: f.prezzo })); }
+        else if (!gia || !x.prezziInRevisione) { delete x.fasceProposte; delete x.prezziInRevisione; }
+        Object.assign(x, nuovo, { nome: b.nome, online: !!b.online, risorsa: b.risorsa, riservaCassa: 0, capacita: nuovo.capacita,
+          stato: b.stato === 'Pubblicato' && !gia ? 'In revisione KeiPRO' : b.stato, giaPubblicato: gia || undefined });
+        return;
+      }
+      if (b.nuovo) { delete x.tipo; }
       Object.assign(x, { nome: b.nome, durata: num(b.durata) || 1, intervallo: num(b.intervallo), capacita: num(b.capacita), riservaCassa: num(b.riservaCassa), online: !!b.online, risorsa: b.risorsa,
         stato: b.stato === 'Pubblicato' && !gia ? 'In revisione KeiPRO' : b.stato, giaPubblicato: gia || undefined });
       if (!modPrezzi && !x.varianti.length) x.varianti = [{ id: 'v1', nome: '1 turno', turni: 1, prezzo: null }];
       if (modPrezzi) x.varianti = b.varianti.map(v => ({ ...v, turni: Math.max(1, num(v.turni)), prezzo: v.modo === 'importo' ? (v.euro === '' || v.euro === null || isNaN(Number(String(v.euro).replace(',', '.'))) ? null : { modo: 'importo', euro: Number(String(v.euro).replace(',', '.')) }) : v.modo === 'mancante' ? null : { modo: v.modo } }));
     });
-    agisci(c, 'gestione', modPrezzi ? 'prezzi.varia' : 'catalogo.modifica', 'servizio ' + b.nome, 'Servizio salvato'); st.svAperto = null; st.svBozza = null; c.ridisegna();
+    agisci(c, 'gestione', modPrezzi ? 'prezzi.varia' : 'catalogo.modifica', 'servizio ' + b.nome, 'Servizio salvato' + (inRev ? ' · i prezzi nuovi passano dalla revisione KeiPRO, restano in vendita quelli di prima' : '')); st.svAperto = null; st.svBozza = null; c.ridisegna();
   };
   return h('div', { class: 'pannello editor-sv colonna', 'data-editor-servizio': '' }, h('h2', { class: 'h-blk' }, b.nuovo ? 'Nuovo servizio' : 'Servizio · ' + b.nome),
     b.errore ? h('p', { class: 'avviso', role: 'alert' }, b.errore) : null,
@@ -128,12 +142,21 @@ function editorServizio(c, sede, modCat, modPrezzi) {
       b.nuovo && b.tipologia === 'kart-proprio' ? campo('sv-tip', 'Tipologia di mezzo', h('span', { id: 'sv-tip' }, 'Kart · Kart proprio (i kart sono dei piloti)')) : b.nuovo ? campo('sv-tip', 'Tipologia di mezzo', h('select', { id: 'sv-tip', onChange: e => { b.tipologia = e.target.value; const t = M.tipologia(sede, b.tipologia); if (t) b.risorsa = t.risorsa; } }, sede.tipologie.filter(t => !t.archiviata).map(t => h('option', { value: t.id, selected: t.id === b.tipologia ? true : null }, t.categoria + ' · ' + t.nome)))) : null,
       campo('sv-nome', 'Nome', h('input', { id: 'sv-nome', value: b.nome, onInput: e => { b.nome = e.target.value; } })),
       campo('sv-ris', 'Calendario associato', h('select', { id: 'sv-ris', onChange: e => { b.risorsa = e.target.value; } }, sede.risorse.map(r => h('option', { value: r.id, selected: r.id === b.risorsa ? true : null }, r.nome)))),
+      ...(b.tipo === A.TIPO ? [] : [
       campo('sv-dur', 'Durata (min)', inp('sv-dur', b.durata, v => { b.durata = v; }, { type: 'number', min: '1' })),
       campo('sv-int', 'Intervallo tecnico (min)', inp('sv-int', b.intervallo, v => { b.intervallo = v; }, { type: 'number', min: '0' })),
       campo('sv-cap', 'Capacità per turno', inp('sv-cap', b.capacita, v => { b.capacita = v; }, { type: 'number', min: '0' })),
-      campo('sv-ri', 'Riserva per la cassa', inp('sv-ri', b.riservaCassa, v => { b.riservaCassa = v; }, { type: 'number', min: '0' })),
+      campo('sv-ri', 'Riserva per la cassa', inp('sv-ri', b.riservaCassa, v => { b.riservaCassa = v; }, { type: 'number', min: '0' }))]),
       campo('sv-stato', 'Stato', h('select', { id: 'sv-stato', onChange: e => { b.stato = e.target.value; } }, ['Bozza', 'Pubblicato', 'Ritirato'].concat(b.stato === 'In revisione KeiPRO' ? [b.stato] : []).map(x => h('option', { value: x, selected: x === b.stato ? true : null }, x))))),
     spunta('Disponibile online', b.online, v => { b.online = v; }),
+    b.tipologia === 'kart-proprio' ? h('fieldset', { class: 'campo' }, h('legend', null, 'Tipo di servizio'), b.nuovo ? h('div', { class: 'filtri', role: 'radiogroup', 'aria-label': 'Tipo di servizio' },
+      [[A.TIPO, 'Accesso pista', 'senza minuti: il pilota sceglie una fascia'], ['turni', 'A turni', 'come il noleggio, con durata e intervallo']].map(([k, t, x]) => h('button', { type: 'button', class: 'filtro', role: 'radio', 'data-sv-tipo': k,
+        'aria-checked': (b.tipo === A.TIPO) === (k === A.TIPO) ? 'true' : 'false', stile: 'display:flex;flex-direction:column;align-items:flex-start;min-height:56px',
+        onClick: () => { if (k === A.TIPO) Object.assign(b, inBozza(A.nuovoServizio({ ...b }, (sede.cfg.orari || {}).fasce))); else { b.tipo = 'turni'; b.durata = 165; b.intervallo = 15; b.capacita = 8; b.varianti = [{ id: 'v1', nome: 'Mezza giornata', turni: 1, modo: 'importo', euro: '' }]; } c.ridisegna(); } },
+        h('b', null, t), h('span', { stile: 'font-size:13px' }, x))))
+      : h('p', { id: 'sv-tipo-fisso' }, b.tipo === A.TIPO ? 'Accesso pista' : 'A turni')) : null,
+    b.tipo === A.TIPO && b.prezziInRevisione ? h('p', { class: 'avviso' }, 'Prezzi nuovi in revisione KeiPRO: fino all’approvazione restano in vendita quelli di prima.') : null,
+    ...(b.tipo === A.TIPO ? editorAccesso(c, sede, b, modPrezzi) : [
     h('div', { class: 'campo' }, h('label', null, 'Varianti commerciali e prezzi' + (modPrezzi ? '' : ' · sola lettura: serve il permesso «prezzi»')),
       b.varianti.map((v, i) => h('div', { class: 'variante' },
         b.varianti.length > 1 && modPrezzi ? h('button', { class: 'btn-testo', 'aria-label': 'Togli la variante', onClick: () => { b.varianti.splice(i, 1); c.ridisegna(); } }, 'Togli') : null,
@@ -142,7 +165,7 @@ function editorServizio(c, sede, modCat, modPrezzi) {
         h('select', { 'aria-label': 'Modalità di prezzo', disabled: !modPrezzi || null, onChange: e => { v.modo = e.target.value; c.ridisegna(); } }, [['importo', 'Importo'], ['gratuito', 'Gratuito'], ['richiesta', 'Su richiesta'], ['mancante', 'Da impostare']].map(([k, t]) => h('option', { value: k, selected: k === v.modo ? true : null }, t))),
         v.modo === 'importo' ? inp('va-e-' + i, v.euro, x => { v.euro = x; }, { inputmode: 'decimal', 'aria-label': 'Prezzo in euro, IVA inclusa', placeholder: 'Prezzo €', disabled: !modPrezzi || null }) : null))),
     modPrezzi ? h('button', { class: 'btn', stile: 'align-self:flex-start', onClick: () => { const n = b.varianti.length + 1; b.varianti.push({ id: 'v' + n + Date.now().toString(36), nome: n + ' turni', turni: n, modo: 'importo', euro: '' }); c.ridisegna(); } }, '+ Variante') : null,
-    h('p', { class: 'piccolo' }, 'Un importo vuoto resta «Prezzo mancante», mai zero. «Gratuito» e «Su richiesta» sono modalità esplicite. Il prezzo è uguale su tutti i canali.'),
+    h('p', { class: 'piccolo' }, 'Un importo vuoto resta «Prezzo mancante», mai zero. «Gratuito» e «Su richiesta» sono modalità esplicite. Il prezzo è uguale su tutti i canali.'), ]),
     h('div', { stile: 'display:flex;gap:8px' }, h('button', { class: 'btn pieno', onClick: salva }, 'Salva'), h('button', { class: 'btn', onClick: () => { st.svAperto = null; c.ridisegna(); } }, 'Annulla')));
 }
 
@@ -162,6 +185,7 @@ function azioni(c, { id, nome, modifica, extra, duplica, attivo, onAttivo, archi
     onArchivia ? h('button', { class: 'btn', onClick: onArchivia }, archiviato ? 'Ripristina' : 'Archivia') : null,
     onElimina ? (riferimenti ? h('span', { class: 'piccolo cat-rif' }, 'Non eliminabile: ' + riferimenti) : h('button', { class: 'btn', onClick: elimina }, 'Elimina')) : null);
 }
+const prezziFasce = (l) => (l || []).map(f => [f.id, f.prezzo ? f.prezzo.euro : null]);
 const fatto = (c, azione, perimetro, testo) => { agisci(c, 'gestione', azione, perimetro, testo); c.ridisegna(); };
 const nid = (s, p) => s.id + '-' + p + Date.now().toString(36) + Math.floor(Math.random() * 1e3);
 function rifMezzo(sede, m) {
@@ -241,14 +265,14 @@ export default function vistaCatalogo(c) {
     // Sul portale (keipaddock.com) il servizio pubblicato fa comparire «Con il mio kart» e la sezione della pista.
     mod && !st.svAperto ? h('button', { class: 'btn', id: 'sv-nuovo-proprio', stile: 'align-self:flex-start', onClick: () => {
       const ris = sede.risorse.find(r => /pista|tracciato/i.test(r.nome || '')) || sede.risorse[0];
-      st.svAperto = 'nuovo'; st.svBozza = { nuovo: true, id: nid(sede, 'sv'), nome: 'Prove libere con kart proprio', tipologia: 'kart-proprio', risorsa: ris.id, durata: 165, intervallo: 15, capacita: 8, riservaCassa: 0, online: true, stato: 'Bozza',
-        varianti: [{ id: 'v1', nome: 'Mezza giornata', turni: 1, modo: 'importo', euro: '' }] }; c.ridisegna(); } }, '+ Prove libere con kart proprio') : null,
+      st.svAperto = 'nuovo'; st.svBozza = { nuovo: true, ...inBozza(A.nuovoServizio({ id: nid(sede, 'sv'), nome: 'Accesso pista con kart proprio', tipologia: 'kart-proprio', risorsa: ris.id, riservaCassa: 0, online: true, stato: 'Bozza', varianti: [] },
+        (sede.cfg.orari || {}).fasce)) }; c.ridisegna(); } }, '+ Kart proprio') : null,
     st.svAperto && st.svBozza ? editorServizio(c, sede, mod, prezzi) : null,
     h('div', { class: 'colonna' }, sede.servizi.filter(vedi).map(r => h('div', { class: 'riga cat-riga', 'data-servizio-cat': r.id },
-      h('div', { class: 'c' }, h('span', { class: 'tipo' }, (M.tipologia(sede, r.tipologia) || { nome: '—' }).nome + ' · ' + r.durata + ' + ' + r.intervallo + ' min · capacità ' + r.capacita),
+      h('div', { class: 'c' }, h('span', { class: 'tipo' }, (M.tipologia(sede, r.tipologia) || { nome: '—' }).nome + (A.eAccesso(r) ? ' · Accesso pista · ' + (r.fasce || []).length + ' fasce · ' + (r.capacitaModo === 'fascia' ? 'posti per fascia' : r.capacita + ' piloti al giorno') + (r.prezziInRevisione ? ' · prezzi nuovi in revisione' : '') : ' · ' + r.durata + ' + ' + r.intervallo + ' min · capacità ' + r.capacita)),
         h('span', { class: 'tt' }, r.nome), h('span', { class: 'st' }, r.varianti.map(x => x.nome + ': ' + valore(M.prezzoTesto(x.prezzo), 'Prezzo mancante')).join(' · ')), h('span', { class: 'nota' }, r.stato + (r.online ? ' · online' : ' · non online') + (r.rifiuto ? ' · rifiutato da KeiPRO: ' + r.rifiuto : ''))),
       azioni(c, { id: r.id, nome: r.nome,
-        modifica: () => { st.svAperto = r.id; st.svBozza = { ...copia(r), varianti: r.varianti.map(v => ({ ...v, modo: v.prezzo ? v.prezzo.modo : 'mancante', euro: v.prezzo && v.prezzo.modo === 'importo' ? String(v.prezzo.euro).replace('.', ',') : '' })) }; c.ridisegna(); },
+        modifica: () => { st.svAperto = r.id; if (A.eAccesso(r)) { st.svBozza = inBozza(r.prezziInRevisione ? { ...r, fasce: r.fasceProposte || r.fasce } : r); c.ridisegna(); return; } st.svBozza = { ...copia(r), varianti: r.varianti.map(v => ({ ...v, modo: v.prezzo ? v.prezzo.modo : 'mancante', euro: v.prezzo && v.prezzo.modo === 'importo' ? String(v.prezzo.euro).replace('.', ',') : '' })) }; c.ridisegna(); },
         duplica: () => { c.F.scriviSede(c.pid, s => { const o = s.servizi.find(x => x.id === r.id); s.servizi.push({ ...copia(o), id: nid(s, 'sv'), nome: o.nome + ' (copia)', stato: 'Bozza', giaPubblicato: false, statoPrima: undefined }); }); fatto(c, 'catalogo.modifica', 'servizio ' + r.nome, 'Servizio duplicato in bozza'); },
         attivo: r.stato !== 'Disattivato', onAttivo: () => { c.F.scriviSede(c.pid, s => { const v = s.servizi.find(y => y.id === r.id); if (v.stato === 'Disattivato') v.stato = v.statoPrima || (v.giaPubblicato ? 'Pubblicato' : 'Bozza'); else { v.statoPrima = v.stato; if (v.stato === 'Pubblicato') v.giaPubblicato = true; v.stato = 'Disattivato'; } });
           fatto(c, 'catalogo.modifica', 'servizio ' + r.nome, r.stato === 'Disattivato' ? 'Servizio riattivato' : 'Servizio disattivato: le prenotazioni già prese restano'); },

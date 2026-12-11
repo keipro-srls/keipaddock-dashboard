@@ -224,7 +224,7 @@ function disegna() {
     const g = F.gestionale(sessione, pid);
     ctxPartner = g && g.ctx;
     gCorrente = g;
-    voci = ctxPartner ? MODULI_GESTIONALE.filter(m => vedeVoceGestionale(ctxPartner, m.id) && !(g.dati && g.dati.soloRental && !['oggi', 'schermo'].includes(m.id)) && !(REALE && m.id === 'esiti' && !F.ikbEsiti)).map(m => ({ m, href: '#/p/' + pid + '/' + m.id, conta: m.conta && g.dati ? m.conta(g.dati, F.oggi()) : null })) : [];
+    voci = ctxPartner ? MODULI_GESTIONALE.filter(m => vedeVoceGestionale(ctxPartner, m.id) && !(m.soloSe && !m.soloSe(g.dati)) && !(g.dati && g.dati.soloRental && !['oggi', 'schermo'].includes(m.id)) && !(REALE && m.id === 'esiti' && !F.ikbEsiti)).map(m => ({ m, href: '#/p/' + pid + '/' + m.id, conta: m.conta && g.dati ? m.conta(g.dati, F.oggi()) : null })) : [];
     attiva = voce;
     // blocco 1 del pacchetto 11/12: nuove prenotazioni e annullamenti dal portale → suono e notifica del browser
     { const mp = MODULI_GESTIONALE.find(m => m.id === 'prenotazioni'); if (mp && mp.osserva && g && g.dati && g.dati.sede) try { mp.osserva(pid, g.dati.sede, F.nomePartner(pid)); } catch (e) { console.error(e); } }

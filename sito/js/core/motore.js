@@ -102,6 +102,7 @@ export const usaRiserva = (sede, canale) => { const c = sede.cfg.tracciamenti.pr
 export function verifica(sede, { data, servizio: idSv, piloti, turni, ora, canale, escludi, modello }) {
   const sv = servizio(sede, idSv);
   if (!sv || !servizioAttivo(sv)) return { ok: false, liberi: 0, motivo: 'Servizio non disponibile' };
+  if (sv.tipo === 'accesso') return { ok: false, liberi: 0, motivo: 'Accesso pista: si prenota per fascia' };   // KPD-ACCESSO-01: niente turni della timeline
   const tip = tipologia(sede, sv.tipologia);
   const lista = celle(sede, sv, ora, turni);
   if (!aperto(sede, data)) return { ok: false, liberi: 0, motivo: 'Sede chiusa' };
