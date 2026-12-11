@@ -44,10 +44,10 @@ function inGara(b, nuova) {
 }
 
 export default {
-  id: 'gare', titolo: 'Gare', icona: ICONE.bandiera,
+  id: 'gare', titolo: 'Gare e campionati', icona: ICONE.bandiera,
   render(c) {
-    if (!c.F.gareCircuito) return h('div', null, testata(c, 'gare', 'Gare'), h('p', { class: 'nota-ruolo' }, 'Le gare non sono ancora collegate in questa modalità.'));
-    if (c.F.gareCaricate && !c.F.gareCaricate()) { c.F.preparaGare().then(() => c.ridisegna()); return h('div', null, testata(c, 'gare', 'Gare'), h('p', { class: 'testo2', role: 'status' }, 'Caricamento delle gare…')); }
+    if (!c.F.gareCircuito) return h('div', null, testata(c, 'gare', 'Gare e campionati'), h('p', { class: 'nota-ruolo' }, 'Le gare non sono ancora collegate in questa modalità.'));
+    if (c.F.gareCaricate && !c.F.gareCaricate()) { c.F.preparaGare().then(() => c.ridisegna()); return h('div', null, testata(c, 'gare', 'Gare e campionati'), h('p', { class: 'testo2', role: 'status' }, 'Caricamento delle gare…')); }
     // l'esito di un'azione resta sulla schermata dove è nato: cambiando gara o aprendo una scheda nuova si cancella
     const dove = c.pid + '/' + (c.id || '') + (st.bozza ? '/bozza' : '');
     if (st.dove && st.dove !== dove && !st.tieni) pulisci();
@@ -55,7 +55,7 @@ export default {
     const gare = c.F.gareCircuito(c.sessione, c.pid);
     const puoCrea = puoPartner(c.ctx, 'catalogo.modifica'), puoSegna = puoPartner(c.ctx, 'prenotazione.modifica');
     if (c.id === 'nuova' || st.bozza) return scheda(c, puoCrea);
-    if (c.id) { const g = gare.find(x => x.id === c.id); return g ? dettaglio(c, g, puoCrea, puoSegna) : h('div', null, testata(c, 'gare', 'Gara non trovata'), h('a', { class: 'btn', href: '#/p/' + c.pid + '/gare' }, 'Tutte le gare')); }
+    if (c.id) { const g = gare.find(x => x.id === c.id); return g ? dettaglio(c, g, puoCrea, puoSegna) : h('div', null, testata(c, 'gare', 'Gara non trovata'), h('a', { class: 'btn', href: '#/p/' + c.pid + '/gare' }, 'Tutte le gare e i campionati')); }
     const oggi = c.F.oggi();
     const r1 = (g) => riga({ tipo: M.dataBreve(g.giorno) + ' · ' + NOME_TIPO[g.tipo], titolo: g.titolo + (g.sottotitolo ? ' · ' + g.sottotitolo : ''),
       sotto: [g.posti != null ? g.occupati + ' su ' + g.posti + (g.unita === 'squadra' ? ' squadre' : ' piloti') : g.occupati + ' iscritti · posti non impostati', g.quota_cent == null ? 'quota non impostata' : 'quota ' + eu(g.quota_cent) + (g.unita === 'squadra' ? ' a squadra' : ' a pilota') + ', pagata online'].join(' · '),
@@ -171,7 +171,7 @@ function dettaglio(c, g, puoCrea, puoSegna) {
     ['Iscritti', g.occupati + (g.posti != null ? ' su ' + g.posti : ' · posti non impostati')], ['Quota d’iscrizione', g.quota_cent == null ? 'Non impostata' : eu(g.quota_cent) + (g.unita === 'squadra' ? ' a squadra' : ' a pilota') + ' · pagata online'],
     g.categorie.length ? ['Categorie', g.categorie.join(' · ')] : null, ['Su KeiPaddock', '#/portale/gare/' + g.slug]].filter(Boolean);
   return h('div', { stile: 'display:flex;flex-direction:column;gap:16px' },
-    testata(c, 'gare', g.titolo, NOME_TIPO[g.tipo] + ' · ' + STATO[ss][1].toLowerCase(), h('a', { class: 'btn', href: '#/p/' + c.pid + '/gare' }, 'Tutte le gare')),
+    testata(c, 'gare', g.titolo, NOME_TIPO[g.tipo] + ' · ' + STATO[ss][1].toLowerCase(), h('a', { class: 'btn', href: '#/p/' + c.pid + '/gare' }, 'Tutte le gare e i campionati')),
     h('dl', { class: 'kvs' }, fatti.map(([k, v]) => h('div', { class: 'kv' }, h('dt', null, k), h('dd', null, k === 'Su KeiPaddock' ? h('a', { href: v, target: '_blank', rel: 'noopener' }, 'Pagina pubblica della gara') : v)))),
     daVerificare || daSaldare ? h('p', { class: 'avviso-info', 'data-da-fare': '' }, [daVerificare ? daVerificare + (daVerificare === 1 ? ' licenza da verificare' : ' licenze da verificare') : null, daSaldare ? daSaldare + (daSaldare === 1 ? ' quota da saldare' : ' quote da saldare') : null].filter(Boolean).join(' · ')) : null,
     puoCrea ? h('div', { stile: 'display:flex;gap:8px;flex-wrap:wrap' },
