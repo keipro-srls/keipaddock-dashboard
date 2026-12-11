@@ -101,10 +101,25 @@ export const usaRiserva = (sede, canale) => { const c = sede.cfg.tracciamenti.pr
  * Verifica se una prenotazione sta tutta nella capacità: tutte le celle di tutti i turni, per tutti i piloti.
  * Restituisce { ok, liberi (minimo sulle celle), motivo }.
  */
+/** Accesso pista: la fascia è quella della prenotazione (o quella che comincia all'ora data); posti del giorno o della fascia, come keipaddock._accesso_liberi. */
+function verificaAccesso(sede, sv, { data, piloti, ora, escludi }) {
+  if (!aperto(sede, data)) return { ok: false, liberi: 0, motivo: 'Sede chiusa' };
+  if (sede.operativo && sede.operativo[data] && sede.operativo[data].stato === 'chiusa') return { ok: false, liberi: 0, motivo: 'Pista chiusa per la giornata' };
+  const b0 = escludi ? (sede.prenotazioni || []).find(b => b.id === escludi) : null;
+  const fasce = (sv.fasce || []).filter(f => (f.giorni || []).includes(giornoSett(data)));
+  const f = fasce.find(x => b0 && b0.accesso && x.id === b0.accesso.fascia) || fasce.find(x => x.inizio === ora);
+  if (!f) return { ok: false, liberi: 0, motivo: 'Fascia non prevista in questo giorno' };
+  const blocco = (sede.blocchi || []).find(b => b.data === data && b.risorsa === sv.risorsa && min(b.da) < min(f.fine) && min(f.inizio) < min(b.a));
+  if (blocco) return { ok: false, liberi: 0, motivo: 'Calendario bloccato · ' + blocco.motivo };
+  const perFascia = sv.capacitaModo === 'fascia', cap = perFascia ? Number(f.posti) || 0 : Number(sv.capacita) || 0;
+  const usati = delGiorno(sede, data).filter(b => b.id !== escludi && b.servizio === sv.id && occupa(b) && (!perFascia || (b.accesso && b.accesso.fascia === f.id))).reduce((n, b) => n + b.piloti, 0);
+  const liberi = Math.max(0, cap - usati), ok = liberi >= piloti;
+  return { ok, liberi, motivo: ok ? '' : (liberi === 0 ? 'Completo' : 'Posti liberi: ' + liberi + ' su ' + piloti + ' richiesti') + ' · capacità ' + (perFascia ? 'della fascia' : 'del giorno') };
+}
 export function verifica(sede, { data, servizio: idSv, piloti, turni, ora, canale, escludi, modello }) {
   const sv = servizio(sede, idSv);
   if (!sv || !servizioAttivo(sv)) return { ok: false, liberi: 0, motivo: 'Servizio non disponibile' };
-  if (sv.tipo === 'accesso') return { ok: false, liberi: 0, motivo: 'Accesso pista: si prenota per fascia' };   // KPD-ACCESSO-01: niente turni della timeline
+  if (sv.tipo === 'accesso') return verificaAccesso(sede, sv, { data, piloti, ora, escludi });   // KPD-ACCESSO-01: posti per giorno o per fascia, niente turni
   const tip = tipologia(sede, sv.tipologia);
   const lista = celle(sede, sv, ora, turni);
   if (!aperto(sede, data)) return { ok: false, liberi: 0, motivo: 'Sede chiusa' };
