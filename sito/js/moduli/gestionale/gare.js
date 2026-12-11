@@ -20,6 +20,30 @@ const LIC = { da_verificare: 'Licenza da verificare', verificata: 'Licenza verif
 const eu = (cent) => (cent == null ? 'Non impostata' : (cent / 100).toFixed(2).replace('.', ',').replace(',00', '') + ' €');
 const st = { bozza: null, errore: '', filtro: 'tutti', dove: null };
 
+/** Locandina dell'evento (Salvo 11/12): la vedono i piloti sulla pagina della gara, nell'elenco delle gare e nella pagina del circuito. */
+function locandina(c, g, puo) {
+  const url = GR.urlLocandina(g.immagine, c.F.urlBase && c.F.urlBase());
+  const carica = async (file) => {
+    if (!file) return;
+    if (!GR.LOCANDINA.tipi.includes(file.type)) { setEsito('gare', 'La locandina deve essere JPG, PNG o WebP'); return c.ridisegna(); }
+    if (file.size > GR.LOCANDINA.maxMb * 1048576) { setEsito('gare', 'La locandina supera ' + GR.LOCANDINA.maxMb + ' MB: riducila e riprova'); return c.ridisegna(); }
+    setEsito('gare', 'Carico la locandina…'); c.ridisegna();
+    let r; try { r = await c.F.locandinaGara(c.sessione, c.pid, g, file); } catch (e) { r = { ok: false, motivo: e.message }; }
+    setEsito('gare', r && r.ok ? 'Locandina caricata: la vedono i piloti su KeiPaddock' : 'Locandina non caricata: ' + ((r && r.motivo) || '')); c.ridisegna();
+  };
+  const togli = async () => { let r; try { r = await c.F.locandinaGara(c.sessione, c.pid, g, null); } catch (e) { r = { ok: false, motivo: e.message }; }
+    setEsito('gare', r && r.ok ? 'Locandina tolta' : 'Non tolta: ' + ((r && r.motivo) || '')); c.ridisegna(); };
+  return h('section', { class: 'sez', 'data-locandina': '' },
+    h('div', { class: 'sez-tit' }, h('h2', { class: 'h-blk' }, 'Locandina dell’evento')),
+    h('div', { stile: 'display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start' },
+      url ? h('img', { src: url, alt: 'Locandina di ' + g.titolo, id: 'gm-locandina-img', stile: 'width:200px;max-height:280px;object-fit:contain;border-radius:14px;background:var(--bg2,#f2f2f7)' })
+        : h('div', { stile: 'width:200px;height:250px;border-radius:14px;display:flex;align-items:center;justify-content:center;text-align:center;padding:12px;background:var(--bg2,#f2f2f7)', class: 'piccolo' }, 'Nessuna locandina: sulla pagina della gara va una foto del kart'),
+      h('div', { stile: 'display:flex;flex-direction:column;gap:8px;max-width:420px' },
+        h('p', { class: 'testo2' }, 'Va sulla pagina della gara, nell’elenco delle gare e nella pagina del circuito su KeiPaddock. JPG, PNG o WebP, fino a ' + GR.LOCANDINA.maxMb + ' MB; meglio verticale.'),
+        puo ? h('label', { class: 'btn pieno', for: 'gm-locandina', stile: 'align-self:flex-start;cursor:pointer' }, url ? 'Cambia la locandina' : 'Carica la locandina') : null,
+        puo ? h('input', { id: 'gm-locandina', type: 'file', accept: GR.LOCANDINA.tipi.join(','), stile: 'position:absolute;width:1px;height:1px;opacity:0', onChange: e => carica(e.target.files[0]) }) : null,
+        puo && url ? h('button', { class: 'btn', id: 'gm-locandina-togli', stile: 'align-self:flex-start', onClick: togli }, 'Togli la locandina') : null)));
+}
 function nuovaBozza(c) {
   return { tipo: 'rental', titolo: '', sottotitolo: '', giorno: M.piuGiorni(c.F.oggi(), 30), inizio: '09:00', formula: '', posti: '', quota: '', aliquota_iva: '22',
     categorie: '', squadra_min: '2', squadra_max: '4', descrizione: '', programma: '', regole: '' };
@@ -193,6 +217,7 @@ function dettaglio(c, g, puoCrea, puoSegna) {
         setEsito('gare', r && r.ok ? 'Gara assegnata al campionato' : 'Non assegnata: ' + ((r && r.motivo) || '')); c.ridisegna(); } }, 'Assegna')) : null,
     g.campionato ? h('p', { class: 'testo2' }, 'Prova ' + g.prova + ' del campionato: segna presenti e posizione di arrivo, la classifica si calcola da sola.') : null,
     !giornoGara && attivi.length ? h('p', { class: 'testo2' }, 'Presenti e assenti si segnano dal giorno della gara. Le licenze si possono verificare da subito.') : null,
+    locandina(c, g, puoCrea),
     g.formato === 'sws' ? pannelloTappa(c, g, isc, puoCrea, puoSegna) : null,
     g.formato === 'aci' ? pannelloAci(c, g, isc, puoCrea, puoSegna) : null,
     sezione('Iscritti', attivi.map(rigaIscr), attivi.length),

@@ -131,6 +131,12 @@ function valida(g) {
   if (g.stato === 'aperta' && g.tipo === 'agonistica' && !(g.categorie || []).length) return 'Per aprire le iscrizioni di un’agonistica servono le categorie';
   return null;
 }
+/** Demo: la locandina resta in memoria nel browser (nessun caricamento vero). */
+export function locandinaGara(sessione, pid, g, file) {
+  const ctx = contesto(sessione, pid, 'catalogo.modifica'); if (!ctx) return { ok: false, motivo: 'Non autorizzato' };
+  const x = gareStato().elenco.find(y => y.id === g.id); if (!x) return { ok: false, motivo: 'Gara non trovata' };
+  x.immagine = file ? URL.createObjectURL(file) : null; return { ok: true };
+}
 export function salvaGara(sessione, pid, d) {
   if (!contesto(sessione, pid, 'catalogo.modifica')) return { ok: false, motivo: 'Permesso negato: serve il permesso del catalogo' };
   const G = gareStato(), sedi = sediDi(pid);

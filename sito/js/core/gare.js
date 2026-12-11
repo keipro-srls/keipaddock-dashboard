@@ -81,3 +81,12 @@ export function verificaPunti(p) {
   if (p.some((x, i) => i > 0 && x > p[i - 1])) return 'Chi arriva dopo non può prendere più punti di chi lo precede';
   return null;
 }
+
+/** Indirizzo della locandina (keipaddock.gare.immagine): «locandine/<circuito>/<file>» nel bucket pubblico, un indirizzo già pronto, o una foto del sito. */
+export function urlLocandina(x, base = 'https://kueahvxirppyjhfpmxii.supabase.co') {
+  if (!x) return null;
+  if (/^locandine\//.test(x)) return base + '/storage/v1/object/public/' + x;
+  if (/^(https?:|blob:|data:|\/)/.test(x)) return x;
+  return 'assets/ikerbs/foto/' + x;
+}
+export const LOCANDINA = { tipi: ['image/jpeg', 'image/png', 'image/webp'], maxMb: 5 };

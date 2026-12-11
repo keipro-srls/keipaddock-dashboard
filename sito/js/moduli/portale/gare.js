@@ -4,6 +4,7 @@
 // entro il giorno della gara (decisione di Salvo, 1/12/2026). Un dato mancante resta «non indicato», mai zero.
 import { h } from '../../core/ui.js';
 import { L, euro, guscio, accessoPilota } from './comune.js';
+import * as GR from '../../core/gare.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 function ico(d, size = 18) {
@@ -23,7 +24,7 @@ const TIPI = () => [['tutte', L('Tutte', 'All')], ['rental', L('Rental', 'Rental
 const nomeTipo = (t) => ({ rental: L('Rental', 'Rental'), agonistica: L('Agonistica', 'Championship race'), squadre: L('A squadre', 'Team race') })[t] || t;
 const nomeMezzo = (m) => (m === 'proprio' ? L('Con il tuo kart', 'With your own kart') : L('Kart forniti dal circuito', 'Karts provided by the circuit'));
 const unita = (g) => (g.unita === 'squadra' ? L('a squadra', 'per team') : L('a pilota', 'per driver'));
-const foto = (g) => (g.immagine ? 'assets/ikerbs/foto/' + g.immagine : null);
+const foto = (g) => GR.urlLocandina(g.immagine);
 
 function statoChip(g) {
   if (g.stato === 'in_arrivo') return h('span', { class: 'ik-stato ik-stato-arrivo' }, L('Iscrizioni in arrivo', 'Entries opening soon'));

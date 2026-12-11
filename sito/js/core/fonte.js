@@ -643,6 +643,8 @@ export const gareCaricate = () => !!GD;
 export const gareCircuito = (sessione, pid) => (GD ? GD.gareCircuito(sessione, pid) : []);
 export const iscrittiGara = (sessione, pid, id) => (GD ? GD.iscrittiGara(sessione, pid, id) : []);
 export const salvaGara = (sessione, pid, d) => GD.salvaGara(sessione, pid, d);
+export const locandinaGara = (sessione, pid, g, file) => GD.locandinaGara(sessione, pid, g, file);
+export const urlBase = () => undefined;
 export const segnaIscrizione = (sessione, pid, id, st, lic) => GD.segnaIscrizione(sessione, pid, id, st, lic);
 export const segnaQuotaSaldata = (sessione, pid, id) => GD.segnaQuotaSaldata(sessione, pid, id);
 const soloDirezione = (sessione) => { if (!['dir', 'adm'].includes(sessione && sessione.interno)) throw new Error('negato'); };

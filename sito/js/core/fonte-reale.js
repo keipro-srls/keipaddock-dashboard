@@ -342,6 +342,19 @@ export const gareCircuito = (sessione, pid) => cacheGare.circuito[pid] || [];
 export const iscrittiGara = (sessione, pid, id) => cacheGare.iscritti[id] || [];
 const dopo = (pid, id) => (r) => Promise.all([caricaGareCircuito(pid), id ? caricaIscritti(id) : null]).then(() => { notifica('gare'); return r; });
 export const salvaGara = (sessione, pid, d) => rpc('salva_gara', { p_circuito: pid, d }).then(r => dopo(pid, d.id)(r));
+/** Locandina: il file va nel bucket pubblico «locandine», cartella del circuito; poi keipaddock.gara_locandina la collega alla gara (null = togli). */
+export async function locandinaGara(sessione, pid, g, file) {
+  let percorso = null;
+  if (file) {
+    const ext = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg', nome = pid + '/' + String(g.slug).slice(0, 50) + '-' + Date.now() + '.' + ext;
+    const t = await tokenFresco();
+    const r = await fetch(CONFIG.supabase.url + '/storage/v1/object/locandine/' + nome, { method: 'POST', headers: { apikey: CONFIG.supabase.chiave, Authorization: 'Bearer ' + t, 'Content-Type': file.type, 'x-upsert': 'true', 'cache-control': '3600' }, body: file });
+    if (!r.ok) { const j = await r.json().catch(() => ({})); return { ok: false, motivo: j.message || j.error || 'Caricamento non riuscito (' + r.status + ')' }; }
+    percorso = 'locandine/' + nome;
+  }
+  return rpc('gara_locandina', { p_id: g.id, p_immagine: percorso }).then(x => dopo(pid, g.id)(x));
+}
+export const urlBase = () => CONFIG.supabase.url;
 export const segnaIscrizione = (sessione, pid, id, st, lic, gara) => rpc('segna_iscrizione', { p_id: id, p_stato: st || null, p_licenza: lic || null, p_motivo: null }).then(dopo(pid, gara));
 export const segnaQuotaSaldata = (sessione, pid, id, gara) => rpc('segna_quota_saldata', { p_id: id, p_motivo: null }).then(dopo(pid, gara));
 // KeiPaddock Manager · Valore da KeiPaddock (keipaddock.valore_ikerbs): mese corrente; i nomi dei campi diventano quelli della demo
