@@ -249,6 +249,22 @@ function nuovoCircuito(c, d, puo) {
     h('div', { class: 'kp-azioni' }, h('button', { class: 'btn pieno', type: 'submit', disabled: reale && !st.invio ? null : true }, st.invio ? 'Creo…' : 'Crea in bozza')));
 }
 
+// KPD-MAPPA-01: un circuito visibile senza coordinate non compare sulla mappa di keipaddock.com: qui l'elenco «da completare».
+function daCompletare(c, d) {
+  const visibili = d.circuiti.filter(x => x.stato === 'attivo');
+  if (d.demo) return null;
+  for (const x of visibili) if (!(x.slug in st.pubblici)) {
+    st.pubblici[x.slug] = 'carico';
+    RM.rpc('pubblico_sede', { p_slug: x.slug }, { schema: 'keipaddock' }).then(doc => { const p = (doc && doc.portale) || {}; st.pubblici[x.slug] = { lat: Number(p.lat) || null, lon: Number(p.lon) || null }; c.ridisegna(); },
+      () => { st.pubblici[x.slug] = { errore: true }; c.ridisegna(); });
+  }
+  const mancano = visibili.filter(x => { const p = st.pubblici[x.slug]; return p && p !== 'carico' && !p.errore && (p.lat == null || p.lon == null); });
+  return h('section', { class: 'kp-sez', 'data-mappa-da-completare': mancano.length },
+    h('h2', { class: 'h-blk' }, 'Mappa di keipaddock.com · da completare'),
+    mancano.length ? h('ul', null, mancano.map(x => h('li', null, x.nome + ' · senza coordinate: non compare sulla mappa. Si completano dalla posizione della pista nel catalogo.')))
+      : h('p', { class: 'piccolo' }, visibili.some(x => st.pubblici[x.slug] === 'carico') ? 'Controllo le coordinate…' : 'Tutti i circuiti visibili hanno le coordinate e compaiono sulla mappa.'));
+}
+
 export default {
   id: 'ikb-circuiti', titolo: 'KeiPaddock · Circuiti', breve: 'KeiPaddock', icona: ICONA, gruppo: 'KeiPaddock',
   render(c) {
@@ -258,6 +274,7 @@ export default {
     const corpo = !d ? h('p', { class: 'kp-vuoto', role: 'status' }, st.errore ? '' : 'Carico i circuiti…')
       : [riquadri([['Circuiti', num(d.circuiti.length)], ['Visibili su KeiPaddock', num(d.circuiti.filter(x => x.stato === 'attivo').length)], ['In bozza', num(d.circuiti.filter(x => x.stato === 'bozza').length)], ['Sospesi', num(d.circuiti.filter(x => x.stato === 'sospeso').length)]]),
         st.nuovo ? nuovoCircuito(c, d, puo) : h('div', { class: 'kp-azioni' }, h('button', { class: 'btn pieno', type: 'button', onClick: () => { st.nuovo = true; st.err = ''; st.esito = ''; c.ridisegna(); } }, 'Nuovo circuito')),
+        daCompletare(c, d),
         d.circuiti.length ? d.circuiti.map(x => schedaCircuito(c, x, d, puo)) : h('p', { class: 'kp-vuoto' }, 'Nessun circuito.')];
     return h('div', { class: 'kp kp-klp', 'data-gruppo': 'ikb-circuiti' },
       testa('KeiPaddock', 'Circuiti', 'Crea i profili delle piste e decidi cosa è acceso su KeiPaddock.'),
