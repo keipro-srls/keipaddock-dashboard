@@ -26,7 +26,9 @@ export const giorniTra = (a, b) => Math.round((dataObj(b) - dataObj(a)) / 864000
 // ---------- Catalogo: tipologie, modelli, flotta e servizi restano distinti
 export const servizio = (sede, id) => sede.servizi.find(s => s.id === id);
 export const tipologia = (sede, id) => sede.tipologie.find(t => t.id === id);
-export const risorsa = (sede, id) => sede.risorse.find(r => r.id === id);
+// L'Accesso pista (KPD-ACCESSO-01) prenota sulla risorsa «accesso:<servizio>»: non è un calendario della sede, ha la capienza del servizio
+export const risorsa = (sede, id) => sede.risorse.find(r => r.id === id) || (typeof id === 'string' && id.startsWith('accesso:')
+  ? ((sv) => ({ id, nome: 'Accesso pista' + (sv ? ' · ' + sv.nome : ''), limite: sv ? Number(sv.capacita) || 0 : 0, accesso: true }))(servizio(sede, id.slice(8))) : undefined);
 /** Mezzi utilizzabili di una tipologia: somma della flotta dei modelli, meno quelli fuori servizio. */
 export function flotta(sede, tip) {
   const t = tipologia(sede, tip); if (t && (t.disattivata || t.archiviata)) return 0;
@@ -82,7 +84,7 @@ const fasciaDi = (sede, data, m) => fasce(sede, data).find(f => min(f.da) <= m &
 
 // ---------- Situazione di una cella su una risorsa
 export function cella(sede, data, ris, m, escludi) {
-  const r = risorsa(sede, ris);
+  const r = risorsa(sede, ris) || { limite: 0 };   // risorsa sconosciuta: la pagina non si rompe, la cella risulta senza posti
   const blocco = (sede.blocchi || []).find(b => b.data === data && b.risorsa === ris && min(b.da) <= m && m < min(b.a));
   const riduz = (sede.riduzioni || []).filter(x => x.data === data && x.risorsa === ris && min(x.ora) === m);
   const limite = Math.max(0, r.limite - riduz.reduce((n, x) => n + x.n, 0));
