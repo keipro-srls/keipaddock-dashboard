@@ -548,3 +548,8 @@ export function segnaVista(pid, id) {
   const s = cache.sedi[pid], b = s && s.prenotazioni.find(x => x.id === id); if (b) b.vista_il = new Date().toISOString();
   rpc('segna_vista', { p_id: id }).catch(() => {}); return { ok: true };
 }
+// PRO-01 · professionisti in pista (meccanici, team, coach, foto): elenco con i contatti e salvataggio, solo per chi gestisce il catalogo della pista
+const cachePro = {};
+export async function caricaProfessionisti(pid) { cachePro[pid] = (await rpc('professionisti_manager', { p_circuito: pid })) || []; return cachePro[pid]; }
+export const professionisti = (pid) => cachePro[pid] || null;
+export const salvaProfessionista = (pid, d) => rpc('professionista_salva', { p_circuito: pid, d }).then(id => caricaProfessionisti(pid).then(() => ({ ok: true, id })), e => ({ ok: false, motivo: e.message }));

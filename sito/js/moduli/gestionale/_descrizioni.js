@@ -1,5 +1,6 @@
 // Descrizione sotto il titolo di ogni pagina (Salvo 08/12): chiave = titolo, altrimenti voce del menu.
 export const DESCRIZIONI = {
+  professionisti: 'Meccanici, team, coach e fotografi che lavorano nella tua pista: approvi tu chi entra.',
   facile: 'Cosa vendi, accessori, orari e foto: le cose principali in una pagina.',
   oggi: 'La giornata della pista: chi arriva, cosa c’è da gestire adesso, le urgenze in cima.',
   accesso: 'Piloti con il kart proprio del giorno, divisi per gruppo: li sposti e pubblichi a ciascuno il suo gruppo e i suoi orari.',

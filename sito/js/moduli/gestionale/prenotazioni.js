@@ -25,7 +25,7 @@ function chiusura(c) {
     lista.length ? h('div', { class: 'tab-scroll' }, h('table', { class: 'dati elenco' }, h('thead', null, h('tr', null, ['Ora', 'Cliente', 'Servizio', 'Piloti', 'Extra', 'Presentato', 'Servito'].map(t => h('th', { scope: 'col' }, t)))),
       h('tbody', null, lista.map(b => { const x = sc[b.id] || (sc[b.id] = { presentato: !!b.presentata, servito: !!b.servita });
         return h('tr', { 'data-certifica': b.id }, h('td', null, b.ora), h('td', null, c.F.nomeCliente(sede, b)), h('td', null, M.servizio(sede, b.servizio).nome), h('td', { class: 'num' }, String(b.piloti)),
-          h('td', null, (b.extra || []).filter(e => e.stato !== 'annullato').map(e => e.id).join(', ') || '—'),
+          h('td', null, (b.extra || []).filter(e => e.stato !== 'annullato').map(e => e.nome || e.id).join(', ') || '—'),
           h('td', null, h('input', { type: 'checkbox', 'aria-label': 'Presentato', checked: x.presentato ? true : null, disabled: chiusa ? true : null, onChange: e => { x.presentato = e.target.checked; if (!x.presentato) x.servito = false; c.ridisegna(); } })),
           h('td', null, h('input', { type: 'checkbox', 'aria-label': 'Servito', checked: x.servito ? true : null, disabled: chiusa || !x.presentato ? true : null, onChange: e => { x.servito = e.target.checked; c.ridisegna(); } }))); })))) : h('p', { class: 'piccolo' }, 'Nessuna prenotazione valida in questa giornata.'),
     chiusa ? h('p', { class: 'esito' }, 'Giornata chiusa e certificata.') : h('button', { class: 'btn pieno', stile: 'align-self:flex-start', 'aria-disabled': lista.length ? 'false' : 'true', onClick: async () => {

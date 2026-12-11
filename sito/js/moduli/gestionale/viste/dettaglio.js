@@ -16,7 +16,7 @@ export function righeExtra(c, b, chiudi) {
   return h('div', { class: 'colonna', stile: 'gap:6px' }, h('b', { class: 'h-blk' }, 'Extra'), ex.map(e => {
     const att = { camera: 'Action camera', mentoniera: 'Mentoniera' }[e.id];
     const libere = att ? sede.attrezzature.filter(u => u.tipo === att && u.stato === 'disponibile') : [];
-    return h('div', { class: 'riga extra-riga', 'data-extra': e.id }, h('div', { class: 'c' }, h('span', { class: 'tt' }, (NOMI_EXTRA[e.id] || e.id) + ' × ' + e.qta),
+    return h('div', { class: 'riga extra-riga', 'data-extra': e.id }, h('div', { class: 'c' }, h('span', { class: 'tt' }, (e.nome || NOMI_EXTRA[e.id] || e.id) + ' × ' + e.qta + (e.incassa === 'Professionista · in pista' ? ' · si paga a ' + (e.fornitore || 'professionista') : '')),
       h('span', { class: 'st' }, e.fornitore + ' · incassa: ' + e.incassa + ' · stato: ' + e.stato + (e.unitaAssegnata ? ' · unità ' + e.unitaAssegnata : '') + (e.servito ? ' · servito' : ''))),
       puo && att && e.stato === 'prenotato' && ['Confermata', 'Arrivata', 'In pista'].includes(b.stato) ? h('div', { class: 'filtri' },
         h('select', { 'aria-label': 'Unità da consegnare', id: 'un-' + e.id }, libere.map(u => h('option', { value: u.id }, u.id + ' · ' + u.qr))),

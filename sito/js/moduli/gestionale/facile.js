@@ -351,16 +351,42 @@ function orari(c, sede, puo) {
     !aperto && puo ? h('button', { class: 'btn pieno', id: 'fac-ora-modifica', stile: STILE.grande + ';align-self:flex-start', onClick: apri }, 'Cambia gli orari') : null);
 }
 
+// Salvo 11/12/2026 (stile Airbnb): una cosa per schermata, con «Avanti». 1 Foto e logo · 2 Cosa vendi · 3 Accessori · 4 Orari · 5 Fatto.
+const PASSI = [['foto', 'Foto e logo'], ['vendi', 'Cosa vendi'], ['accessori', 'Accessori'], ['orari', 'Orari'], ['fatto', 'Fatto']];
+let passo = 'foto', ultimoIndirizzo = null;
+function riepilogo(c, sede) {
+  const p = sede.portale || {}, on = vendibili(sede).filter(online), nEx = (sede.extra || []).filter(e => e.attivo && !e.archiviato && !e.attrezzatura).length;
+  const voce = (ok, testo, dove) => h('li', { stile: 'display:flex;gap:12px;align-items:center;font-size:18px;padding:10px 0;border-bottom:1px solid #E5E5EA', 'data-controllo': dove },
+    h('span', { 'aria-hidden': 'true', stile: 'width:30px;height:30px;border-radius:50%;display:grid;place-items:center;flex:none;color:#fff;font-weight:700;background:' + (ok ? '#34C759' : '#C7C7CC') }, ok ? '✓' : ''),
+    h('span', { stile: 'flex:1' }, testo), ok ? null : h('button', { class: 'btn', stile: 'min-height:44px;padding:0 18px;border-radius:999px', onClick: () => vai(c, dove) }, 'Sistema'));
+  return h('section', { stile: STILE.box, 'data-facile': 'fatto' },
+    h('h2', { stile: STILE.tit }, on.length ? 'La tua pista è pronta' : 'Manca poco'),
+    h('ul', { stile: 'list-style:none;margin:0;padding:0' },
+      voce(/^https:/.test(p.foto || ''), 'Foto della pista', 'foto'), voce(/^https:/.test(p.logo || ''), 'Logo', 'foto'),
+      voce(on.length > 0, on.length ? (on.length === 1 ? '1 cosa in vendita online' : on.length + ' cose in vendita online') : 'Niente in vendita online', 'vendi'),
+      voce(true, nEx ? (nEx === 1 ? '1 accessorio' : nEx + ' accessori') : 'Nessun accessorio (facoltativi)', 'accessori'),
+      voce((sede.cfg.orari.fasce || []).length > 0, 'Orari di apertura', 'orari')),
+    p.pubblicato && p.slug ? h('p', { stile: 'font-size:18px;margin:0' }, 'I piloti la vedono qui: ', h('a', { href: 'https://keipaddock.com/circuito/' + p.slug + '/', target: '_blank', rel: 'noopener' }, 'keipaddock.com/circuito/' + p.slug))
+      : h('p', { stile: 'font-size:18px;margin:0' }, 'KeiPRO mette online la tua pagina appena è pronta: ti avvisiamo noi.'),
+    h('p', { stile: 'font-size:16px;margin:0;color:#636366' }, 'Meccanici, team, coach e fotografi che lavorano da te li approvi in «Professionisti».'));
+}
+function vai(c, id) { passo = id; c.vai('#/p/' + c.pid + '/facile/' + id); }
 function pagina(c) {
   const sede = c.dati && c.dati.sede;
   if (!sede) return h('div', null, testata(c, 'facile', 'La tua pista'), h('p', { class: 'testo2' }, 'Dati del circuito non disponibili.'));
+  if (c.id && PASSI.some(x => x[0] === c.id) && c.id !== ultimoIndirizzo) passo = c.id;
+  ultimoIndirizzo = c.id || null;
   const puoCat = puoPartner(c.ctx, 'catalogo.modifica') && puoPartner(c.ctx, 'prezzi.varia'), puoSede = puoPartner(c.ctx, 'sede.configura'), puoOrari = puoPartner(c.ctx, 'calendario.configura');
-  const nOn = vendibili(sede).filter(online).length, nEx = (sede.extra || []).filter(e => e.attivo && !e.archiviato && !e.attrezzatura).length;
-  return h('div', { stile: 'display:flex;flex-direction:column;gap:18px;max-width:880px', 'data-facile-pagina': '' },
-    testata(c, 'facile', 'La tua pista', 'Tocca «Cambia», scrivi, salva. Va online subito.'),
-    h('p', { 'data-riassunto': '', stile: 'font-size:18px;margin:0' }, 'Sul sito ora: ' + (nOn === 1 ? '1 cosa in vendita' : nOn + ' cose in vendita') + ' e ' + (nEx === 1 ? '1 accessorio' : nEx + ' accessori') + '.'),
-    cosaVendi(c, sede, puoCat), accessori(c, sede, puoCat), orari(c, sede, puoOrari), fotoLogo(c, sede, puoSede),
-    h('p', { class: 'piccolo' }, 'Per i dettagli (calendari separati, gruppi, categorie) ci sono le pagine Mezzi e prezzi, Calendario e Accesso pista.'));
+  const n = PASSI.findIndex(x => x[0] === passo), prec = PASSI[n - 1], succ = PASSI[n + 1];
+  const corpo = { foto: () => fotoLogo(c, sede, puoSede), vendi: () => cosaVendi(c, sede, puoCat), accessori: () => accessori(c, sede, puoCat), orari: () => orari(c, sede, puoOrari), fatto: () => riepilogo(c, sede) }[passo]();
+  return h('div', { stile: 'display:flex;flex-direction:column;gap:18px;max-width:880px', 'data-facile-pagina': '', 'data-passo': passo },
+    testata(c, 'facile', 'La tua pista', 'Passo ' + (n + 1) + ' di ' + PASSI.length + ': ' + PASSI[n][1]),
+    h('nav', { 'aria-label': 'Passi', stile: 'display:flex;gap:6px;flex-wrap:wrap' }, PASSI.map(([id, t], i) => h('button', { type: 'button', 'data-vai-passo': id, 'aria-current': id === passo ? 'step' : null, onClick: () => vai(c, id),
+      stile: 'min-height:44px;padding:0 16px;border-radius:999px;border:0;font-size:16px;font-weight:600;cursor:pointer;' + (id === passo ? 'background:#1C1C1E;color:#fff' : i < n ? 'background:#E8F5EA;color:#1B7A32' : 'background:#E5E5EA;color:#1C1C1E') }, (i + 1) + ' · ' + t))),
+    corpo,
+    h('div', { stile: 'display:flex;justify-content:space-between;gap:10px;align-items:center;padding-top:4px' },
+      prec ? h('button', { class: 'btn', id: 'fac-indietro', stile: STILE.grande, onClick: () => vai(c, prec[0]) }, 'Indietro') : h('span'),
+      succ ? h('button', { class: 'btn pieno', id: 'fac-avanti', stile: STILE.grande, disabled: st.aperto ? true : null, onClick: () => { st.aperto = null; st.b = null; vai(c, succ[0]); } }, 'Avanti') : null));
 }
 
 export default { id: 'facile', titolo: 'La tua pista', icona: 'M3 11 12 4l9 7v9h-6v-6H9v6H3z', render(c) { return pagina(c); } };

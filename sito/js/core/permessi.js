@@ -105,7 +105,7 @@ export function puoAdmin(sessione, azione) {
 }
 
 // ---------- Gestionale del partner (§4.1): cinque voci + Nuova e Sicurezza
-export const VOCI_GESTIONALE = ['facile', 'oggi', 'calendario', 'prenotazioni', 'esiti', 'gare', 'mezzi', 'gestione', 'valore', 'resa', 'clienti', 'nuova', 'sicurezza', 'schermo', 'corse', 'accesso'];
+export const VOCI_GESTIONALE = ['facile', 'professionisti', 'oggi', 'calendario', 'prenotazioni', 'esiti', 'gare', 'mezzi', 'gestione', 'valore', 'resa', 'clienti', 'nuova', 'sicurezza', 'schermo', 'corse', 'accesso'];
 
 /**
  * Contesto con cui la sessione può entrare nel gestionale di un partner:
@@ -136,6 +136,7 @@ export function vedeVoceGestionale(ctx, voce) {
   if (ctx.ruolo === 'titolare') return true;
   // Cassa: solo il banco (stessa regola del server, keipaddock.puo): giornata, prenotazioni, nuova, clienti
   if (voce === 'facile') return ctx.ruolo !== 'cassa';   // «La tua pista»: chi configura la pista; ogni riquadro rispetta i suoi permessi
+  if (voce === 'professionisti') return ctx.ruolo !== 'cassa' && ctx.permessi.includes('catalogo');   // PRO-01: stessa regola di keipaddock.professionisti_manager
   if (ctx.ruolo === 'cassa') return ['oggi', 'prenotazioni', 'esiti', 'gare', 'nuova', 'clienti', 'schermo', 'corse', 'accesso'].includes(voce);   // gare: presenze e quote saldate al banco
   if (voce === 'gestione') return ctx.permessi.some(p => ['catalogo', 'rapporti', 'prezzi'].includes(p));
   if (voce === 'valore') return ctx.permessi.includes('rapporti');   // stessa regola di keipaddock.valore_ikerbs

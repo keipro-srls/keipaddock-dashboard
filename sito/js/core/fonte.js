@@ -859,3 +859,21 @@ export function accessoVistaPilota(pid, id) {
 }
 /** Blocco 1 del pacchetto 11/12: la pista apre la prenotazione, non è più «NUOVA» (come keipaddock.segna_vista). */
 export function segnaVista(pid, id) { scriviSede(pid, s => { const b = s.prenotazioni.find(x => x.id === id); if (b && b.vista_il === null) b.vista_il = new Date().toISOString(); }); return { ok: true }; }
+// PRO-01 · professionisti in pista (demo): in memoria, con una candidatura d'esempio da approvare
+const PRO_DEMO = {};
+export async function caricaProfessionisti(pid) {
+  PRO_DEMO[pid] = PRO_DEMO[pid] || [{ id: 'pro-' + pid + '-1', tipo: 'meccanico', nome: 'Officina d’esempio', descrizione: 'Candidatura d’esempio arrivata dal sito.', telefono: '3330000000', email: null,
+    servizi: [{ id: 's1', nome: 'Assistenza per la giornata', prezzo: 80, unita: 'a prenotazione', per: 'kart-proprio', capacitaGiorno: 3 }], stato: 'In attesa', origine: 'candidatura', creato: new Date().toISOString() }];
+  return PRO_DEMO[pid];
+}
+export const professionisti = (pid) => PRO_DEMO[pid] || null;
+export async function salvaProfessionista(pid, d) {
+  if (!['meccanico', 'team', 'coach', 'foto'].includes(d.tipo)) return { ok: false, motivo: 'Tipo non valido' };
+  if (!String(d.nome || '').trim()) return { ok: false, motivo: 'Scrivi il nome' };
+  const l = PRO_DEMO[pid] = PRO_DEMO[pid] || [];
+  const servizi = (d.servizi || []).map((s, i) => ({ id: s.id || 's' + (i + 1), nome: String(s.nome).trim(), prezzo: Number(String(s.prezzo).replace(',', '.')), unita: s.unita === 'a prenotazione' ? 'a prenotazione' : 'a pilota', per: ['noleggio', 'kart-proprio'].includes(s.per) ? s.per : 'tutti', capacitaGiorno: Math.max(1, Number(s.capacitaGiorno) || 5) }));
+  let x = d.id && l.find(y => y.id === d.id);
+  if (!x) { x = { id: 'pro-' + Date.now().toString(36), origine: 'manager', creato: new Date().toISOString() }; l.unshift(x); }
+  Object.assign(x, { tipo: d.tipo, nome: d.nome.trim(), descrizione: d.descrizione || '', telefono: d.telefono || null, email: d.email || null, servizi, stato: d.stato || x.stato || 'Approvato' });
+  return { ok: true, id: x.id };
+}
