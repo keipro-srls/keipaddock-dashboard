@@ -49,3 +49,32 @@ export const REG = {
 export const titoloProva = (n, tot = REG.prove.length) => (n === tot ? 'Finale ' : n + 'ª prova · ') + REG.titolo + ' ' + REG.stagione;
 /** La prossima prova dal giorno dato (per la tappa singola): se sono tutte passate, l'ultima. */
 export const prossima = (oggi) => { const i = REG.prove.findIndex(d => d >= oggi); return i < 0 ? REG.prove.length : i + 1; };
+
+// ---------- regolamenti della pista configurabili (Salvo 11/12: «ogni pista lo modifica come crede, sempre sulla base di quello che dice Sodi»)
+// Si salvano nella configurazione della sede (cfg.regolamentiSws); il regolamento di Triscina qui sopra è il modello di partenza.
+/** Copia modificabile di un regolamento (date e regole comprese). */
+export const copia = (r) => JSON.parse(JSON.stringify({ ...r, pista: undefined }));
+/** Regolamento nuovo, dalle regole SWS 2027 (Sprint): la pista lo completa. */
+export const nuovo = (anno) => ({ id: 'reg-' + Date.now().toString(36), nome: 'Regolamento Sprint SWS della pista', sotto: 'regolamento della pista', titolo: 'Campionato Sprint SWS', stagione: String(anno),
+  kart: 'SODI Rental', quota: '', inizio: '16:30', scarti: 0, prove: [], categorie: [], punti: [25, 18, 15, 12, 10, 8, 6, 4, 2, 1], bonusQualifica: [],
+  sws: { libere: 8, qualifica: 8, finale: 15, indoor: false, giri: null }, programma: [], regole: [] });
+/** Regolamenti proposti a una pista: i suoi salvati, più il modello di Triscina se la pista è Triscina e non l'ha già salvato. */
+export function perPista(salvati, nomePista) {
+  const l = (salvati || []).map(copia);
+  if (REG.pista.test(nomePista || '') && !l.some(r => r.id === REG.id)) l.unshift(copia(REG));
+  return l;
+}
+const it = (d) => d.split('-').reverse().join('/'), iso = (x) => { const m = String(x).trim().match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/); return m ? m[3] + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0') : null; };
+/** Campi di testo dell'editor ↔ regolamento. */
+export const inTesto = (r) => ({ categorie: r.categorie.map(([k, d]) => k + (d ? ' · ' + d : '')).join('\n'), punti: r.punti.join(', '), bonusQualifica: (r.bonusQualifica || []).join(', '),
+  prove: r.prove.map(it).join('\n'), programma: r.programma.map(([o, t]) => o + ' · ' + t).join('\n'), regole: r.regole.join('\n') });
+export function daTesto(r, t) {
+  const righe = (x) => String(x || '').split('\n').map(y => y.trim()).filter(Boolean), numeri = (x) => String(x || '').split(/[,;\s]+/).map(Number).filter(n => Number.isFinite(n) && n >= 0);
+  const prove = righe(t.prove).map(iso);
+  return { errore: prove.some(d => !d) ? 'Date delle prove: una per riga, nella forma 19/12/2026' : null,
+    r: { ...r, categorie: righe(t.categorie).map(x => { const [k, ...d] = x.split('·'); return [k.trim(), d.join('·').trim()]; }), punti: numeri(t.punti), bonusQualifica: numeri(t.bonusQualifica),
+      prove: prove.filter(Boolean).sort(), programma: righe(t.programma).map(x => { const [o, ...d] = x.split('·'); return d.length ? [o.trim(), d.join('·').trim()] : ['', o.trim()]; }), regole: righe(t.regole) } };
+}
+/** Titolo della prova n di un regolamento qualsiasi. */
+export const titoloDi = (r, n, tot) => (tot > 1 && n === tot ? 'Finale ' : tot > 1 ? n + 'ª prova · ' : '') + r.titolo + ' ' + r.stagione;
+export const prossimaDi = (r, oggi) => { const i = r.prove.findIndex(d => d >= oggi); return r.prove.length ? (i < 0 ? r.prove.length : i + 1) : 0; };
