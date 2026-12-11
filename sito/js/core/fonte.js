@@ -653,6 +653,10 @@ export const campionatiCircuito = (sessione, pid) => (GD ? GD.campionatiCircuito
 export const salvaCampionato = (sessione, pid, d) => GD.salvaCampionato(sessione, pid, d);
 export const assegnaProva = (sessione, pid, gara, camp, prova) => GD.assegnaProva(sessione, pid, gara, camp, prova);
 export const segnaPosizione = (sessione, pid, id, pos) => GD.segnaPosizione(sessione, pid, id, pos);
+export const creaCampionatoSws = (sessione, pid, d) => GD.creaCampionatoSws(sessione, pid, d);
+export const segnaEsitoGara = (sessione, pid, id, esito, sws) => GD.segnaEsitoGara(sessione, pid, id, esito, sws);
+export const creaCampionatoFormato = (sessione, pid, formato, d) => GD.creaCampionatoFormato(sessione, pid, formato, d);
+export const segnaAciGara = (sessione, pid, id, aci) => GD.segnaAciGara(sessione, pid, id, aci);
 export const _gareDemo = () => GD;   // solo per le prove
 
 // ---------- KeiPaddock Manager · Valore da KeiPaddock (nel prodotto keipaddock.valore_ikerbs, migrazione 20261201140000): stessi numeri del riepilogo KeiPaddock

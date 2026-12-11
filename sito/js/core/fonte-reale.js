@@ -383,6 +383,14 @@ export async function caricaCampionatiCircuito(pid) { cacheCampCirc[pid] = await
 export const campionatiCircuito = (sessione, pid) => (cacheCampCirc[pid] || []).map(k => ({ ...k, storia: k.storia || [], classifica: (k.classifica || []).map(r => ({ ...r, scartate: r.scartate || [] })) }));
 export const salvaCampionato = (sessione, pid, d) => rpc('salva_campionato', { p_circuito: pid, d })
   .then(r => (r && r.ok ? caricaCampionatiCircuito(pid).then(() => r) : r), e => ({ ok: false, motivo: e.message }));
+// KPD-SWS-01: campionato in Formato SWS con tutte le tappe (crea_campionato_sws), esito DNF/DSQ, ghost e soprannome (segna_esito_gara)
+export const creaCampionatoSws = (sessione, pid, d) => rpc('crea_campionato_sws', { p_circuito: pid, d })
+  .then(r => (r && r.ok ? Promise.all([caricaCampionatiCircuito(pid), caricaGareCircuito(pid)]).then(() => { notifica('gare'); return r; }) : r), e => ({ ok: false, motivo: e.message }));
+export const segnaEsitoGara = (sessione, pid, id, esito, sws, gara) => rpc('segna_esito_gara', { p_id: id, p_esito: esito || null, p_sws: sws || null }).then(dopo(pid, gara), e => ({ ok: false, motivo: e.message }));
+// KPD-ACI-01: campionato in un formato (crea_campionato_formato), risultati delle sessioni (segna_aci_gara)
+export const creaCampionatoFormato = (sessione, pid, formato, d) => rpc('crea_campionato_formato', { p_circuito: pid, p_formato: formato, d })
+  .then(r => (r && r.ok ? Promise.all([caricaCampionatiCircuito(pid), caricaGareCircuito(pid)]).then(() => { notifica('gare'); return r; }) : r), e => ({ ok: false, motivo: e.message }));
+export const segnaAciGara = (sessione, pid, id, aci, gara) => rpc('segna_aci_gara', { p_id: id, p_aci: aci }).then(dopo(pid, gara), e => ({ ok: false, motivo: e.message }));
 export const _cache = cache;   // solo per le prove
 // PADDOCK-RESA-01 · Quanto produce ogni pista (keipaddock.resa_pista, resa_piste, imposta_pct_pass): i numeri si calcolano in diretta nel database
 const cacheResa = { pista: {}, piste: {} };

@@ -34,7 +34,7 @@ function docGara(g, dettaglio) {
   const d = { id: g.id, slug: g.slug, titolo: g.titolo, sottotitolo: g.sottotitolo || null, tipo: g.tipo, giorno: g.giorno, inizio: g.inizio, circuito: s.nome, circuito_slug: s.portale.slug,
     mezzo: g.mezzo, licenza_aci: g.licenza_aci, categorie: g.categorie || [], formula: g.formula || null, posti: g.posti, occupati: occupati(g), quota_cent: g.quota_cent, unita: g.unita,
     squadra_min: g.squadra_min || null, squadra_max: g.squadra_max || null, stato: null, in_evidenza: !!g.in_evidenza, immagine: g.immagine || null,
-    campionato: g.campionato || null, prova: g.prova || null };
+    campionato: g.campionato || null, prova: g.prova || null, formato: g.formato || 'libero', sws: g.sws || {}, aci: g.aci || {} };
   d.stato = GR.statoEffettivo({ ...g, ...d, stato: g.stato }, X.adesso());
   if (dettaglio) Object.assign(d, { descrizione: g.descrizione || null, programma: g.programma || [], regole: g.regole || [] });
   return X.copia(d);
@@ -114,7 +114,7 @@ export function iscrittiGara(sessione, pid, id) {
   const nasc = nascondiNomi(ctx);
   return X.copia(gareStato().iscrizioni.filter(i => i.gara === id).map(i => ({ id: i.id, codice: i.codice, squadra: nasc ? null : i.squadra, piloti: nasc ? [] : i.piloti, categoria: i.categoria,
     licenza: nasc ? null : i.licenza, licenza_stato: i.licenza_stato, stato: i.stato, quota_cent: i.quota_cent, saldata: !!i.saldata, creata: i.creata,
-    codice_pilota: i.codice_pilota || null, pagamento_stato: i.pagamento_stato || null, versato: !!i.versato, posizione: i.posizione || null }))).filter(i => i.stato !== 'scaduta');
+    codice_pilota: i.codice_pilota || null, pagamento_stato: i.pagamento_stato || null, versato: !!i.versato, posizione: i.posizione || null, esito: i.esito || null, sws: i.sws || {}, aci: i.aci || {} }))).filter(i => i.stato !== 'scaduta');
 }
 const SLUG = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 50) || 'gara';
 /** Controlli dello schema (vincoli della tabella keipaddock.gare): stesso esito, mai un salvataggio a metà. */
@@ -138,12 +138,16 @@ export function salvaGara(sessione, pid, d) {
   if (d.id && (!g || !sedi.includes(g.sede))) return { ok: false, motivo: 'Gara non trovata' };
   if (g && d.versione != null && d.versione !== g.versione) return { ok: false, conflitto: true, motivo: 'La gara è stata modificata da un altro utente: ricarica' };
   if (g && d.posti != null && d.posti < occupati(g)) return { ok: false, motivo: 'Ci sono già ' + occupati(g) + ' iscritti: i posti non possono scendere sotto' };
-  const campi = ['titolo', 'sottotitolo', 'tipo', 'giorno', 'inizio', 'descrizione', 'formula', 'mezzo', 'licenza_aci', 'categorie', 'programma', 'regole', 'posti', 'quota_cent', 'aliquota_iva', 'squadra_min', 'squadra_max', 'stato'];
+  const campi = ['titolo', 'sottotitolo', 'tipo', 'giorno', 'inizio', 'descrizione', 'formula', 'mezzo', 'licenza_aci', 'categorie', 'programma', 'regole', 'posti', 'quota_cent', 'aliquota_iva', 'squadra_min', 'squadra_max', 'stato', 'formato', 'sws', 'aci'];
   const nuovo = g ? { ...g } : { id: null, sede: sedi[0], slug: null, inizio: '09:00', categorie: [], programma: [], regole: [], stato: 'bozza', versione: 0, licenza_aci: false };
   for (const k of campi) if (k in d) nuovo[k] = d[k];
   if (!g) { if (['tipo', 'mezzo', 'licenza_aci'].some(k => k in d) === false) return { ok: false, motivo: 'Scegli il tipo di gara' }; }
   else for (const k of ['tipo', 'mezzo', 'licenza_aci', 'squadra_min', 'squadra_max']) nuovo[k] = g[k];   // fissati alla creazione (come nel database)
   nuovo.unita = nuovo.tipo === 'squadre' ? 'squadra' : 'pilota';
+  if (d.sws !== undefined && (typeof d.sws !== 'object' || Array.isArray(d.sws) || d.sws === null)) return { ok: false, motivo: 'Dati SWS non validi' };
+  if (d.aci !== undefined && (typeof d.aci !== 'object' || Array.isArray(d.aci) || d.aci === null)) return { ok: false, motivo: 'Dati ACI non validi' };
+  if (!g && d.campionato_id) { const k = (G.campionati || []).find(x => x.id === d.campionato_id && sedi.includes(x.sede)); if (!k) return { ok: false, motivo: 'Campionato non trovato' }; nuovo.campionato = k.slug; nuovo.prova = d.prova; }
+  if (nuovo.campionato && nuovo.tipo === 'squadre' && !['sws', 'aci'].includes(nuovo.formato)) return { ok: false, motivo: 'Le gare a squadre non entrano nei campionati' };
   const err = valida(nuovo); if (err) return { ok: false, motivo: 'Dati della gara non validi: ' + err };
   if (!g) {
     let slug = SLUG(nuovo.titolo + '-' + nuovo.giorno.slice(0, 4)), k = 2; const base = slug;
@@ -278,7 +282,7 @@ function docCampionato(k, R) {
   const prove = G.elenco.filter(g => g.campionato === k.slug && g.stato !== 'bozza').sort((a, b) => a.prova - b.prova);
   const risultati = G.iscrizioni.filter(i => i.stato === 'presente' && i.posizione && prove.some(g => g.id === i.gara))
     .map(i => ({ pilota: i.pilota, nome: i.piloti[0], prova: prove.find(g => g.id === i.gara).prova, posizione: i.posizione }));
-  return { slug: k.slug, titolo: k.titolo, stagione: k.stagione, descrizione: k.descrizione, punti: k.punti, scarti: k.scarti, stato: k.stato, circuito: s.nome, circuito_slug: s.portale.slug,
+  return { slug: k.slug, titolo: k.titolo, stagione: k.stagione, descrizione: k.descrizione, punti: k.punti, scarti: k.scarti, stato: k.stato, formato: k.formato || 'libero', sws: k.sws || {}, aci: k.aci || {}, circuito: s.nome, circuito_slug: s.portale.slug,
     prove: prove.map(g => ({ ...docGara(g, false), svolta: G.iscrizioni.some(i => i.gara === g.id && i.posizione) })), classifica: GR.classificaCampionato(risultati, k.punti, k.scarti) };
 }
 export function campionati() { return (gareStato().campionati || []).filter(k => ['pubblicato', 'concluso'].includes(k.stato) && circuitoVisibile(k.sede)).map(k => { const d = docCampionato(k); return { slug: d.slug, titolo: d.titolo, stagione: d.stagione, circuito: d.circuito, prove: d.prove.length, svolte: d.prove.filter(p => p.svolta).length }; }); }
@@ -303,19 +307,20 @@ export function salvaCampionato(sessione, pid, d) {
     if (punti !== undefined) k.punti = punti;
     if (d.scarti !== undefined) k.scarti = d.scarti;
     if (d.stato) k.stato = d.stato;
+    if (d.formato) k.formato = d.formato; if (d.sws) k.sws = d.sws; if (d.aci) k.aci = d.aci;
     traccia(k, prima); return { ok: true, id: k.id };
   }
   if (!d.titolo || d.titolo.trim().length < 3) return { ok: false, motivo: 'Dati del campionato non validi: il titolo va da 3 a 80 caratteri' };
   const slug = SLUG(d.titolo); if (G.campionati.some(k => k.slug === slug)) return { ok: false, motivo: 'Indirizzo già usato' };
   const k = { id: 'camp-' + slug, slug, sede: sedi[0], titolo: d.titolo.trim(), stagione: d.stagione, descrizione: d.descrizione || null, punti: punti || [25, 18, 15, 12, 10, 8, 6, 4, 2, 1],
-    scarti: d.scarti || 0, stato: d.stato || 'pubblicato', storia: [] };
+    scarti: d.scarti || 0, stato: d.stato || 'pubblicato', storia: [], formato: d.formato || 'libero', sws: d.sws || {}, aci: d.aci || {} };
   traccia(k, null); G.campionati.push(k); return { ok: true, id: k.id };
 }
 export function assegnaProva(sessione, pid, garaId, campId, prova) {
   if (!contesto(sessione, pid, 'catalogo.modifica')) return { ok: false, motivo: 'Permesso negato' };
   const G = gareStato(), g = G.elenco.find(x => x.id === garaId), k = G.campionati.find(x => x.id === campId);
   if (!g || !k || g.sede !== k.sede) return { ok: false, motivo: 'Gara o campionato non trovati' };
-  if (g.tipo === 'squadre') return { ok: false, motivo: 'Le gare a squadre non entrano nei campionati' };
+  if (g.tipo === 'squadre' && !['sws', 'aci'].includes(g.formato)) return { ok: false, motivo: 'Le gare a squadre non entrano nei campionati' };
   if (G.elenco.some(x => x !== g && x.campionato === k.slug && x.prova === prova)) return { ok: false, motivo: 'C’è già una prova con questo numero' };
   g.campionato = k.slug; g.prova = prova; return { ok: true };
 }
@@ -327,4 +332,50 @@ export function segnaPosizione(sessione, pid, id, posizione) {
   if (!(Number.isInteger(posizione) && posizione >= 1 && posizione <= 500)) return { ok: false, motivo: 'Posizione non valida' };
   if (G.iscrizioni.some(x => x !== i && x.gara === i.gara && x.posizione === posizione)) return { ok: false, motivo: 'La posizione ' + posizione + ' è già assegnata' };
   i.posizione = posizione; return { ok: true };
+}
+
+// ---------- KPD-SWS-01 (stesse regole di keipaddock.crea_campionato_sws e segna_esito_gara, migrazione 20261211090000)
+/** Campionato in Formato SWS con tutte le tappe: o tutto o niente. */
+export function creaCampionatoSws(sessione, pid, d) { return creaCampionatoFormato(sessione, pid, 'sws', d); }
+/** KPD-ACI-01: come keipaddock.crea_campionato_formato (sws o aci). */
+export function creaCampionatoFormato(sessione, pid, formato, d) {
+  if (!['sws', 'aci'].includes(formato)) return { ok: false, motivo: 'Formato non ammesso' };
+  if (!contesto(sessione, pid, 'catalogo.modifica')) return { ok: false, motivo: 'Permesso negato: serve il permesso del catalogo' };
+  const tappe = Array.isArray(d.tappe) ? d.tappe : [];
+  if (tappe.length < 1 || tappe.length > 20) return { ok: false, motivo: 'Le tappe vanno da 1 a 20' };
+  const G = gareStato(), copia = X.copia({ elenco: G.elenco, campionati: G.campionati });
+  const r = salvaCampionato(sessione, pid, { ...d.campionato, formato });
+  if (!r.ok) return r;
+  for (let n = 0; n < tappe.length; n++) {
+    const e = salvaGara(sessione, pid, { ...tappe[n], formato, campionato_id: r.id, prova: n + 1 });
+    if (!e.ok) { G.elenco = copia.elenco; G.campionati = copia.campionati; return { ok: false, motivo: 'Tappa ' + (n + 1) + ': ' + e.motivo }; }
+  }
+  return { ok: true, id: r.id, tappe: tappe.length };
+}
+export function segnaEsitoGara(sessione, pid, id, esito, sws) {
+  if (!contesto(sessione, pid, 'prenotazione.modifica')) return { ok: false, motivo: 'Permesso negato' };
+  const G = gareStato(), i = G.iscrizioni.find(x => x.id === id), g = i && G.elenco.find(x => x.id === i.gara);
+  if (!i || !sediDi(pid).includes(g.sede)) return { ok: false, motivo: 'Iscrizione non trovata' };
+  if (esito && !['classificato', 'dnf', 'dsq'].includes(esito)) return { ok: false, motivo: 'Esito non ammesso' };
+  if (['dnf', 'dsq'].includes(esito) && i.stato !== 'presente') return { ok: false, motivo: 'DNF e DSQ si segnano solo per i presenti' };
+  if (esito) { i.esito = esito; if (esito !== 'classificato') i.posizione = null; }
+  if (sws) i.sws = { ...(i.sws || {}), ...sws };
+  return { ok: true };
+}
+/** Solo demo e prove: iscritti presenti con posizione in una gara (per i risultati SWS e le esportazioni). */
+export function iscrittiProvaDemo(garaId, elenco) {
+  const G = gareStato();
+  elenco.forEach((x, n) => G.iscrizioni.push({ id: 'isc-prova-' + garaId + '-' + n, gara: garaId, codice: 'KPG-P' + String(n + 1).padStart(3, '0'), pilota: 'demo-' + n, piloti: x.piloti, squadra: x.squadra || null,
+    licenza: null, licenza_stato: 'non_richiesta', stato: 'presente', quota_cent: 3500, pagamento_stato: 'pagato', creata: X.oggi(), posizione: x.posizione || null, esito: x.esito || null, sws: x.sws || {}, aci: x.aci || {}, categoria: x.categoria || null }));
+  return true;
+}
+/** KPD-ACI-01: come keipaddock.segna_aci_gara: numero, qualifica, manche, Prefinale, Finale, giri; solo presenti e gare in formato ACI. */
+export function segnaAciGara(sessione, pid, id, aci) {
+  if (!contesto(sessione, pid, 'prenotazione.modifica')) return { ok: false, motivo: 'Permesso negato' };
+  const G = gareStato(), i = G.iscrizioni.find(x => x.id === id), g = i && G.elenco.find(x => x.id === i.gara);
+  if (!i || !sediDi(pid).includes(g.sede)) return { ok: false, motivo: 'Iscrizione non trovata' };
+  if (!aci || typeof aci !== 'object' || Array.isArray(aci)) return { ok: false, motivo: 'Dati ACI non validi' };
+  if (g.formato !== 'aci') return { ok: false, motivo: 'La gara non è in formato ACI' };
+  if (i.stato !== 'presente') return { ok: false, motivo: 'I risultati si segnano solo per i presenti' };
+  i.aci = { ...(i.aci || {}), ...aci }; return { ok: true };
 }

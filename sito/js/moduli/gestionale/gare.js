@@ -6,6 +6,8 @@ import { puoPartner } from '../../core/permessi.js';
 import * as M from '../../core/motore.js';
 import * as GR from '../../core/gare.js';
 import { testata, setEsito, pulisci } from './_voce.js';
+import { crea, cr, chiudiCrea, pannelloTappa, etichettaCampionato } from './sws.js';
+import { pannelloAci, etichettaAci } from './aci.js';
 
 const TIPI = [['rental', 'Rental · kart del circuito'], ['agonistica', 'Agonistica · kart proprio e licenza ACI'], ['squadre', 'A squadre · kart del circuito']];
 const NOME_TIPO = { rental: 'Rental', agonistica: 'Agonistica', squadre: 'A squadre' };
@@ -54,17 +56,20 @@ export default {
     st.dove = dove; st.tieni = false;
     const gare = c.F.gareCircuito(c.sessione, c.pid);
     const puoCrea = puoPartner(c.ctx, 'catalogo.modifica'), puoSegna = puoPartner(c.ctx, 'prenotazione.modifica');
+    if (cr.passo > 0 && puoCrea) return crea(c, { editorPunti, testata,   // KPD-SWS-01: «Crea» → campionato o tappa, formato libero o SWS
+      apriGaraLibera: () => { st.bozza = nuovaBozza(c); st.errore = ''; c.ridisegna(); },
+      apriCampionatoLibero: () => { nuovoCamp.aperto = true; c.ridisegna(); requestAnimationFrame(() => document.getElementById('gc-titolo')?.focus()); } });
     if (c.id === 'nuova' || st.bozza) return scheda(c, puoCrea);
     if (c.id) { const g = gare.find(x => x.id === c.id); return g ? dettaglio(c, g, puoCrea, puoSegna) : h('div', null, testata(c, 'gare', 'Gara non trovata'), h('a', { class: 'btn', href: '#/p/' + c.pid + '/gare' }, 'Tutte le gare e i campionati')); }
     const oggi = c.F.oggi();
-    const r1 = (g) => riga({ tipo: M.dataBreve(g.giorno) + ' · ' + NOME_TIPO[g.tipo], titolo: g.titolo + (g.sottotitolo ? ' · ' + g.sottotitolo : ''),
+    const r1 = (g) => riga({ tipo: M.dataBreve(g.giorno) + ' · ' + (g.formato === 'sws' ? 'Formato SWS ' + ((g.sws || {}).categoria === 'endurance' ? 'Endurance' : 'Sprint') + ((g.sws || {}).valida === false ? ' · non valida SWS' : '') : g.formato === 'aci' ? 'Formato ACI · ' + NOME_TIPO[g.tipo] : NOME_TIPO[g.tipo]), titolo: g.titolo + (g.sottotitolo ? ' · ' + g.sottotitolo : ''),
       sotto: [g.posti != null ? g.occupati + ' su ' + g.posti + (g.unita === 'squadra' ? ' squadre' : ' piloti') : g.occupati + ' iscritti · posti non impostati', g.quota_cent == null ? 'quota non impostata' : 'quota ' + eu(g.quota_cent) + (g.unita === 'squadra' ? ' a squadra' : ' a pilota') + ', pagata online'].join(' · '),
       st: STATO[g.stato_salvato === 'aperta' && g.stato === 'chiusa' ? 'chiusa' : g.stato_salvato][0], stParola: STATO[g.stato_salvato === 'aperta' && g.stato === 'chiusa' ? 'chiusa' : g.stato_salvato][1],
       azione: 'Apri', onAzione: () => c.vai('#/p/' + c.pid + '/gare/' + g.id), attr: { 'data-gara-m': g.slug } });
     const prossime = gare.filter(g => g.giorno >= oggi && g.stato_salvato !== 'annullata').sort((a, b) => a.giorno.localeCompare(b.giorno));
     const passate = gare.filter(g => g.giorno < oggi || g.stato_salvato === 'annullata');
     return h('div', { stile: 'display:flex;flex-direction:column;gap:16px' },
-      testata(c, 'gare', 'Gare', 'iscrizioni da KeiPaddock', puoCrea ? h('button', { class: 'btn pieno', id: 'gm-nuova', onClick: () => { st.bozza = nuovaBozza(c); st.errore = ''; c.ridisegna(); } }, 'Nuova gara') : null),
+      testata(c, 'gare', 'Gare e campionati', 'iscrizioni da KeiPaddock', puoCrea ? h('button', { class: 'btn pieno', id: 'gm-crea', onClick: () => { chiudiCrea(); cr.passo = 1; st.errore = ''; c.ridisegna(); } }, 'Crea') : null),
       h('p', { class: 'testo2' }, 'I piloti si iscrivono e pagano la quota online su KeiPaddock: il pagamento conferma l’iscrizione. KeiPRO ti versa le quote meno la commissione con la cadenza concordata, e comunque entro il giorno della gara. Il giorno della gara segna presenti e assenti.'),
       sezione('In programma', prossime.map(r1), prossime.length),
       sezione('Passate e annullate', passate.map(r1), passate.length),
@@ -171,7 +176,7 @@ function dettaglio(c, g, puoCrea, puoSegna) {
     ['Iscritti', g.occupati + (g.posti != null ? ' su ' + g.posti : ' · posti non impostati')], ['Quota d’iscrizione', g.quota_cent == null ? 'Non impostata' : eu(g.quota_cent) + (g.unita === 'squadra' ? ' a squadra' : ' a pilota') + ' · pagata online'],
     g.categorie.length ? ['Categorie', g.categorie.join(' · ')] : null, ['Su KeiPaddock', '#/portale/gare/' + g.slug]].filter(Boolean);
   return h('div', { stile: 'display:flex;flex-direction:column;gap:16px' },
-    testata(c, 'gare', g.titolo, NOME_TIPO[g.tipo] + ' · ' + STATO[ss][1].toLowerCase(), h('a', { class: 'btn', href: '#/p/' + c.pid + '/gare' }, 'Tutte le gare e i campionati')),
+    testata(c, 'gare', g.titolo, (g.formato === 'sws' ? 'Formato SWS · ' : g.formato === 'aci' ? 'Formato ACI · ' : '') + NOME_TIPO[g.tipo] + ' · ' + STATO[ss][1].toLowerCase(), h('a', { class: 'btn', href: '#/p/' + c.pid + '/gare' }, 'Tutte le gare e i campionati')),
     h('dl', { class: 'kvs' }, fatti.map(([k, v]) => h('div', { class: 'kv' }, h('dt', null, k), h('dd', null, k === 'Su KeiPaddock' ? h('a', { href: v, target: '_blank', rel: 'noopener' }, 'Pagina pubblica della gara') : v)))),
     daVerificare || daSaldare ? h('p', { class: 'avviso-info', 'data-da-fare': '' }, [daVerificare ? daVerificare + (daVerificare === 1 ? ' licenza da verificare' : ' licenze da verificare') : null, daSaldare ? daSaldare + (daSaldare === 1 ? ' quota da saldare' : ' quote da saldare') : null].filter(Boolean).join(' · ')) : null,
     puoCrea ? h('div', { stile: 'display:flex;gap:8px;flex-wrap:wrap' },
@@ -188,6 +193,8 @@ function dettaglio(c, g, puoCrea, puoSegna) {
         setEsito('gare', r && r.ok ? 'Gara assegnata al campionato' : 'Non assegnata: ' + ((r && r.motivo) || '')); c.ridisegna(); } }, 'Assegna')) : null,
     g.campionato ? h('p', { class: 'testo2' }, 'Prova ' + g.prova + ' del campionato: segna presenti e posizione di arrivo, la classifica si calcola da sola.') : null,
     !giornoGara && attivi.length ? h('p', { class: 'testo2' }, 'Presenti e assenti si segnano dal giorno della gara. Le licenze si possono verificare da subito.') : null,
+    g.formato === 'sws' ? pannelloTappa(c, g, isc, puoCrea, puoSegna) : null,
+    g.formato === 'aci' ? pannelloAci(c, g, isc, puoCrea, puoSegna) : null,
     sezione('Iscritti', attivi.map(rigaIscr), attivi.length),
     annullati.length ? sezione('Annullate', annullati.map(rigaIscr), annullati.length) : null);
 }
@@ -278,7 +285,7 @@ function campionatiSez(c, puoCrea) {
       h('div', { stile: 'display:flex;gap:12px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap' },
         h('div', { stile: 'display:flex;flex-direction:column;gap:2px;min-width:0' },
           h('span', { class: 'piccolo' }, 'Stagione ' + k.stagione + ' · ' + k.prove.length + (k.prove.length === 1 ? ' prova' : ' prove') + (concluso ? ' · concluso' : k.stato === 'bozza' ? ' · bozza' : '')),
-          h('b', null, k.titolo), h('span', { class: 'testo2' }, testa),
+          h('b', null, k.titolo), etichettaCampionato(k), etichettaAci(k), h('span', { class: 'testo2' }, testa),
           h('span', { class: 'testo2', 'data-punti-attuali': '' }, 'Punti ' + elenco(k.punti) + ' · ' + (k.scarti ? 'scarta ' + k.scarti + (k.scarti === 1 ? ' risultato' : ' risultati') : 'nessuno scarto'))),
         puoCrea && !aperto && !concluso ? h('button', { class: 'btn', 'data-modifica-punti': k.slug, onClick: () => { Object.assign(ed, { id: k.id, punti: k.punti.map(String), scarti: String(k.scarti), errore: '' }); c.ridisegna(); } }, 'Punteggio') : null),
       concluso ? h('p', { class: 'piccolo' }, 'Campionato concluso: il punteggio non si cambia più.') : null,
