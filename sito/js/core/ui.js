@@ -99,7 +99,7 @@ export function intestazione(sopra, titolo, extra) {
 }
 
 /** Riga d'azione: tipo, titolo, sottotitolo, nota, stato e al massimo un pulsante. */
-export function riga({ tipo, titolo, sotto, nota, st, stParola, azione, pieno, onAzione, attr }) {
+export function riga({ tipo, titolo, sotto, nota, st, stParola, azione, pieno, grande, onAzione, attr }) {
   return h('div', Object.assign({ class: 'riga' }, attr || {}),
     h('div', { class: 'c' },
       tipo ? h('span', { class: 'tipo' }, tipo) : null,
@@ -107,7 +107,7 @@ export function riga({ tipo, titolo, sotto, nota, st, stParola, azione, pieno, o
       sotto ? h('span', { class: 'st' }, sotto) : null,
       nota ? h('span', { class: 'nota' }, nota) : null),
     st ? stato(st, stParola) : null,
-    azione ? h('button', { class: 'btn' + (pieno ? ' pieno' : ''), onClick: onAzione }, azione) : null);
+    azione ? h('button', { class: 'btn' + (pieno ? ' pieno' : '') + (grande && pieno ? ' grande btn-conferma' : ''), onClick: onAzione }, azione) : null);
 }
 
 export function sezione(titolo, righe, conteggio) {

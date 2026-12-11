@@ -550,3 +550,15 @@ th.ordinabile>button.ordina::after{content:'↕';opacity:.35;font-size:11px}
 th[aria-sort=ascending]>button.ordina::after{content:'▲';opacity:1}
 th[aria-sort=descending]>button.ordina::after{content:'▼';opacity:1}
 th[aria-sort=ascending]>button.ordina,th[aria-sort=descending]>button.ordina{color:var(--ink)}
+
+/* KPD-PACCHETTO-11/12 blocco 1: nuove prenotazioni in evidenza, annullate visibili, attesa oltre 30 minuti */
+.badge-nuova { display: inline-block; font-size: 12px; font-weight: 600; letter-spacing: .04em; padding: 2px 8px; border-radius: 999px; background: var(--dec); color: var(--badge-on); margin-right: 6px; vertical-align: middle; }
+.riga.nuova, section.nuove .riga { border-left: 4px solid var(--dec); }
+section.nuove { border: 2px solid var(--dec); border-radius: 16px; padding: 12px; }
+tr.nuova td:first-child { box-shadow: inset 4px 0 0 var(--dec); }
+tr.annullata td, .riga.annullata .tt { color: var(--ink3); }
+tr.annullata td:not(:nth-last-child(-n+3)), .riga.annullata .tt { text-decoration: line-through; }
+.riga.attesa { border-left: 4px solid var(--warn); }
+.riga.attesa-scaduta { border-left: 4px solid var(--stop); }
+.btn.btn-conferma.grande { min-height: 52px; padding: 0 24px; font-size: 17px; }
+.btn.btn-conferma.scaduta, .riga.attesa-scaduta .btn-conferma { background: var(--stop); border-color: var(--stop); }

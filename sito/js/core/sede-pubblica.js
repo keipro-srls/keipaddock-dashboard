@@ -8,7 +8,8 @@ const copia = (x) => JSON.parse(JSON.stringify(x));
 export function inSede(doc) {
   const s = copia(doc);
   s.prenotazioni = (s.prenotazioni || []).map(b => ({ ...b, cliente: b.cliente_id || null, data: String(b.data).slice(0, 10) }));
-  s.clienti = s.clienti || []; s.contatti = []; s.feedback = []; s.attrezzature = []; s.recensioni = null; s.coupon = null;
+  // clienti nati dal portale (keipaddock.invia_richiesta) senza note, marcatori e tag: si completano qui, mai un campo mancante nelle schermate
+  s.clienti = (s.clienti || []).map(k => ({ note: '', marcatori: [], tag: [], ...k, marcatori: Array.isArray(k.marcatori) ? k.marcatori : [], tag: Array.isArray(k.tag) ? k.tag : [] })); s.contatti = []; s.feedback = []; s.attrezzature = []; s.recensioni = null; s.coupon = null;
   s.blocchi = (s.blocchi || []).map(b => ({ ...b, data: String(b.data).slice(0, 10) }));
   s.riduzioni = (s.riduzioni || []).map(r => ({ ...r, data: String(r.data).slice(0, 10) }));
   s.eventi = (s.eventi || []).map(e => ({ ...e, data: String(e.data).slice(0, 10) }));

@@ -51,4 +51,4 @@ export function menu(id, etichetta, valore, opzioni, onCambia, opz = {}) {
     h('select', { id, onChange: e => onCambia(e.target.value), disabled: opz.disabled || null },
       opzioni.map(([v, t, dis]) => h('option', { value: v, selected: String(v) === String(valore) ? true : null, disabled: dis ? true : null }, t))));
 }
-export const ST_PRENOTAZIONE = { 'In attesa': 'dec', 'Confermata': 'ok', 'Arrivata': 'ok', 'In pista': 'ok', 'Completata': 'neu', 'Alternative proposte': 'dec', 'Cancellata': 'neu', 'Mancata presentazione': 'warn', 'Rifiutata': 'neu' };
+export const ST_PRENOTAZIONE = { 'In attesa': 'warn', 'Confermata': 'ok', 'Arrivata': 'ok', 'In pista': 'ok', 'Completata': 'neu', 'Alternative proposte': 'dec', 'Cancellata': 'neu', 'Mancata presentazione': 'warn', 'Rifiutata': 'neu' };

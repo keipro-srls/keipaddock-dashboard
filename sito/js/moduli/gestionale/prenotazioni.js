@@ -8,6 +8,7 @@ import { codaDaGestire } from './oggi.js';
 import vistaFasce from './viste/fasce.js';
 import vistaTimeline from './viste/timeline.js';
 import vistaElenco from './viste/elenco.js';
+import { bloccoNuove, interruttoreAvvisi, nuoveDi, controllaNovita } from './avvisi.js';
 
 // Chiusura collettiva della giornata (T8): il gestore certifica presentati e serviti; nessuna conferma automatica;
 // le righe non certificate restano sospese e visibili; gli extra serviti diventano unità distinte (11.14).
@@ -69,7 +70,10 @@ function alternative(c, sel) {
       } }, 'Invia le alternative'), h('a', { class: 'btn', href: '#/p/' + c.pid + '/prenotazioni' }, 'Annulla')));
 }
 
+/** Contatore rosso sulla voce del menu: prenotazioni nuove da oggi in avanti. */
+const conta = (dati, oggi) => { const n = dati && dati.sede ? nuoveDi(dati.sede, oggi).length : 0; return n ? { n, lvl: 4 } : null; };
 export default {
+  conta, osserva: controllaNovita,
   id: 'prenotazioni', titolo: 'Prenotazioni', icona: ICONE.prenotazioni,
   render(c) {
     const d = c.dati;
@@ -87,7 +91,8 @@ export default {
     else corpo = h('div', { class: 'colonna' }, codaDaGestire(c, 'prenotazioni', 'tutto'), puoPartner(c.ctx, 'giornata.chiudi') ? chiusura(c) : null);
     return h('div', { stile: 'display:flex;flex-direction:column;gap:16px' },
       testata(c, 'prenotazioni', 'Prenotazioni', att === 'gestire' ? 'coda delle richieste' : M.dataBreve(v.data),
-        puoPartner(c.ctx, 'prenotazione.nuova') ? h('a', { class: 'btn pieno', href: '#/p/' + c.pid + '/nuova' }, '+ Nuova') : null),
+        h('div', { stile: 'display:flex;gap:8px;flex-wrap:wrap' }, interruttoreAvvisi(c), puoPartner(c.ctx, 'prenotazione.nuova') ? h('a', { class: 'btn pieno', href: '#/p/' + c.pid + '/nuova' }, '+ Nuova') : null)),
+      bloccoNuove(c),
       schedeTab(VISTE, att, (x) => { scelta[sede.id] = x; c.vai('#/p/' + c.pid + '/prenotazioni/' + x); }),
       corpo);
   },

@@ -247,7 +247,7 @@ function inviaSingola(slug, r) {
   const b = { id: s.id + '-w' + (s.prenotazioni.length + 1), data: r.data, ora: r.ora, servizio: sv.id, tipologia: sv.tipologia, modello: r.modello || null, risorsa: sv.risorsa, piloti: r.piloti, turni: r.turni, stato: 'In attesa', blocco: true, priorita: 'P2', durata: sv.durata, intervallo: sv.intervallo,
     cliente: cid, provenienza: { tecnica: r.provenienza || 'portale', dichiarata: null }, prezzo: variante.prezzo ? { ...variante.prezzo } : null, creata: D.OGGI, note: r.note || '', tag: [], occasione: null, minori: !!r.minori,
     comunicazione: { esito: 'non inviata (dimostrativo)', lingua: r.lingua }, extra: r.extra.map(e => { const x = s.extra.find(y => y.id === e.id); return { id: e.id, qta: e.qta, prezzo: x.prezzo, unita: x.unita, fornitore: x.fornitore, incassa: x.incassa, stato: 'prenotato', unitaAssegnata: null }; }),
-    buono: applicato ? { codice: r.buono.toUpperCase(), importo: applicato } : null, account: stato.account ? stato.account.id : null };
+    buono: applicato ? { codice: r.buono.toUpperCase(), importo: applicato } : null, account: stato.account ? stato.account.id : null, vista_il: null };
   s.prenotazioni.push(b); invalida(s);
   if (applicato) { const bb = stato.buoni[r.buono.toUpperCase()]; bb.saldo -= applicato; bb.usi.push({ quando: D.OGGI, prenotazione: b.id, importo: applicato }); }
   const token = nuovoToken();
@@ -283,7 +283,7 @@ export function annullaExtraDaLink(token, idExtra) {
 }
 export function annullaDaLink(token) {
   const { s, b } = sedeEB(token); if (!b || !['In attesa', 'Confermata'].includes(b.stato)) return { ok: false };
-  b.stato = 'Cancellata'; b.motivo = 'Annullata dal cliente dal collegamento personale'; (b.extra || []).forEach(e => { if (e.stato === 'prenotato') e.stato = 'annullato'; }); invalida(s);
+  b.stato = 'Cancellata'; b.motivo = 'Annullata dal cliente dal collegamento personale'; b.annullata_da = 'Cliente'; b.annullata_il = new Date().toISOString(); (b.extra || []).forEach(e => { if (e.stato === 'prenotato') e.stato = 'annullato'; }); invalida(s);
   evento('annullato', s, b, { unita: b.piloti }); return { ok: true };
 }
 /** Recensione verificata (11.11): solo se il servizio è stato certificato come servito, una per prenotazione. */
@@ -796,3 +796,6 @@ export async function impostaQuotaPrenotazioni(sessione, circuitoId, pct, dal, a
   (QUOTA_DEMO[circuitoId] = QUOTA_DEMO[circuitoId] || []).push({ pct, dal, al: al || null, motivo });
   return { ok: true };
 }
+
+/** Blocco 1 del pacchetto 11/12: la pista apre la prenotazione, non è più «NUOVA» (come keipaddock.segna_vista). */
+export function segnaVista(pid, id) { scriviSede(pid, s => { const b = s.prenotazioni.find(x => x.id === id); if (b && b.vista_il === null) b.vista_il = new Date().toISOString(); }); return { ok: true }; }

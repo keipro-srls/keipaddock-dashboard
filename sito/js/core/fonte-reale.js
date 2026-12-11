@@ -183,7 +183,7 @@ export function operazioni(prima, dopo) {
     }
     if (v.stato !== x.stato) op.push(['cambia_stato', { p_id: x.id, p_versione: v.versione, p_stato: x.stato, p_motivo: x.motivo || null }]);
     if (!uguale(v.kart || [], x.kart || [])) op.push(['assegna_kart', { p_id: x.id, p_kart: x.kart || [] }]);
-    const resto = (y) => { const z = { ...y }; for (const k of ['stato', 'blocco', 'motivo', 'versione', 'priorita', 'kart']) delete z[k]; return z; };
+    const resto = (y) => { const z = { ...y }; for (const k of ['stato', 'blocco', 'motivo', 'versione', 'priorita', 'kart', 'vista_il', 'annullata_il', 'annullata_da']) delete z[k]; return z; };
     if (!uguale(resto(v), resto(x)) && v.stato === x.stato) op.push(['non_supportata', { motivo: 'Modifica della prenotazione non prevista nel perimetro di lancio', id: x.id }]);
   }
   // Fermo per sicurezza: uno nuovo si applica, uno segnato come riaperto si riapre con le verifiche dichiarate
@@ -505,3 +505,9 @@ export const impostaQuotaPrenotazioni = (sessione, circuitoId, pct, dal, al, mot
   return rpc('imposta_condizione_quota', { p_circuito: circuitoId, p_pct: pct, p_dal: dal, p_al: al || null, p_motivo: motivo, p_riferimento: null })
     .then(() => { cacheQuota.mese = null; condizioniQuota(circuitoId); return { ok: true }; }, e => ({ ok: false, motivo: e.message }));
 };
+
+/** Blocco 1 del pacchetto 11/12: la pista apre la prenotazione, non è più «NUOVA» (keipaddock.segna_vista). Si vede subito; il server conferma. */
+export function segnaVista(pid, id) {
+  const s = cache.sedi[pid], b = s && s.prenotazioni.find(x => x.id === id); if (b) b.vista_il = new Date().toISOString();
+  rpc('segna_vista', { p_id: id }).catch(() => {}); return { ok: true };
+}

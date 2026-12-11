@@ -9,6 +9,7 @@ import { apriPrenotazione } from './viste/dettaglio.js';
 import { fuoriOrario } from './calendario.js';
 import { sezioneRental } from './rental.js';
 import { paginaCorse } from './corse.js';
+import { bloccoNuove, annullateRecenti, testoAnnullata, eNuova, minutiInAttesa, apri } from './avvisi.js';
 
 const PRIO = { P0: 'stop', P1: 'warn', P2: 'dec', P3: 'neu', P4: 'neu' };
 
@@ -45,11 +46,12 @@ export function codaDaGestire(c, voce, ambito = 'oggi') {
       const comm = b.stato !== 'In attesa';
       const v = b.stato === 'In attesa' ? M.verifica(sede, { ...b, escludi: b.id }) : { ok: true };
       const pieno = b.stato === 'In attesa' && v.ok;
-      return riga({ tipo: p + ' · ' + (sede.cfg.tracciamenti.provenienze.find(x => x.id === b.provenienza.tecnica) || { nome: '—' }).nome,
+      const attesa = minutiInAttesa(b), scaduta = b.stato === 'In attesa' && attesa > 30;
+      return riga({ tipo: (eNuova(b) ? 'NUOVA · ' : '') + p + ' · ' + (sede.cfg.tracciamenti.provenienze.find(x => x.id === b.provenienza.tecnica) || { nome: '—' }).nome,
         titolo: M.servizio(sede, b.servizio).nome + ' · ' + (b.data === oggi ? 'turno ' : M.dataBreve(b.data) + ' · turno ') + b.ora + (b.modello ? ' · ' + nomeMezzo(sede, b) : ''),
         sotto: c.F.nomeCliente(sede, b) + ' · ' + b.piloti + (b.piloti === 1 ? ' partecipante' : ' partecipanti'),
         nota: comm ? 'L’esito della comunicazione è distinto dallo stato della prenotazione.' : (!v.ok ? v.motivo + '. Un gruppo non si conferma mai solo in parte.' : ''),
-        st: PRIO[p], stParola: comm ? 'Comunicazione: esito sconosciuto' : b.stato,
+        st: scaduta ? 'stop' : b.stato === 'In attesa' ? 'warn' : PRIO[p], stParola: comm ? 'Comunicazione: esito sconosciuto' : scaduta ? 'In attesa da ' + attesa + ' min' : b.stato, grande: b.stato === 'In attesa',
         azione: pieno && puoPartner(c.ctx, 'prenotazione.conferma') ? 'Conferma' : (b.stato === 'In attesa' && puoPartner(c.ctx, 'prenotazione.alternative') ? 'Proponi alternative' : 'Prendi in carico'),
         pieno,
         onAzione: () => {
@@ -57,7 +59,7 @@ export function codaDaGestire(c, voce, ambito = 'oggi') {
           else if (b.stato === 'In attesa') { c.vai('#/p/' + c.pid + '/prenotazioni/' + b.id); return; }
           else { c.F.scriviSede(c.pid, s => { s.prenotazioni.find(y => y.id === b.id).comunicazione.esito = 'presa in carico'; }); agisci(c, voce, 'prenotazione.presa_in_carico', b.id, 'Presa in carico'); }
           c.ridisegna();
-        }, attr: { 'data-prenotazione': b.id } });
+        }, attr: { 'data-prenotazione': b.id, class: 'riga' + (b.stato === 'In attesa' ? ' attesa' : '') + (scaduta ? ' attesa-scaduta' : '') + (eNuova(b) ? ' nuova' : '') } });
     })];
   return sezione('Da gestire', righe, voci.length + confl.length + modifiche.length + daRicollocare.length + fuori.length);
 }
@@ -115,6 +117,7 @@ export default {
     const puoA = puoPartner(c.ctx, 'pista.apri'), puoC = puoPartner(c.ctx, 'pista.chiudi');
     return h('div', { stile: 'display:flex;flex-direction:column;gap:18px' },
       testata(c, 'oggi', 'Pista', M.dataLunga(oggi) + ' · ' + ora),
+      bloccoNuove(c),
       h('section', { class: 'pista-stato st-bordo-' + cls, 'aria-labelledby': 'tit-pista', 'data-pista': op ? op.stato : calAperto ? 'da-aprire' : 'chiusa-calendario' },
         h('div', { class: 'ps-testo' }, h('span', { class: 'piccolo', id: 'tit-pista' }, 'Stato della pista'), h('b', { class: 'ps-v' }, parola), h('span', { class: 'piccolo' }, sotto),
           h('span', { class: 'piccolo' }, pa ? 'Prossima apertura programmata: ' + (pa.data === oggi ? 'oggi' : M.dataLunga(pa.data)) + ' alle ' + pa.ora : 'Nessuna apertura nei prossimi 90 giorni'),
@@ -136,6 +139,9 @@ export default {
       prossima && !(op && op.stato === 'chiusa') ? h('button', { class: 'riga prossima', onClick: () => apriPrenotazione(c, prossima.id) },
         h('span', { class: 'c' }, h('span', { class: 'tipo' }, 'Prossimo in pista'), h('span', { class: 'tt' }, prossima.ora + ' · ' + c.F.nomeCliente(sede, prossima)),
           h('span', { class: 'st' }, prossima.piloti + ' piloti · ' + nomeMezzo(sede, prossima) + ' · ' + M.servizio(sede, prossima.servizio).nome))) : null,
+      ...annullateRecenti(sede, oggi).map(b => h('button', { class: 'riga prossima annullata', 'data-annullata': b.id, onClick: () => apri(c, b) },
+        h('span', { class: 'c' }, h('span', { class: 'tipo' }, 'ANNULLATA'), h('span', { class: 'tt' }, (b.data === oggi ? '' : M.dataBreve(b.data) + ' · ') + b.ora + ' · ' + c.F.nomeCliente(sede, b)),
+          h('span', { class: 'st' }, testoAnnullata(b))))),
       consegneDiOggi(c),
       codaDaGestire(c, 'oggi'));
   },

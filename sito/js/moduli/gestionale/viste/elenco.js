@@ -5,6 +5,7 @@ import * as M from '../../../core/motore.js';
 import { vista, navigaGiorni, menu, agisci, ST_PRENOTAZIONE } from '../_voce.js';
 import { filtriPrenotazioni, filtra, avvisi } from './fasce.js';
 import { apriPrenotazione } from './dettaglio.js';
+import { eAnnullata, eNuova, parolaStato, apri, minutiInAttesa } from '../avvisi.js';
 
 const MAX = 150;
 
@@ -25,7 +26,7 @@ export default function vistaElenco(c) {
     };
     if (b.stato === 'In attesa' && puoPartner(c.ctx, 'prenotazione.conferma')) {
       const ok = M.verifica(sede, { ...b, escludi: b.id }).ok;
-      return ok ? h('button', { class: 'btn pieno', onClick: (e) => { e.stopPropagation(); fai('Confermata', 'prenotazione.conferma', 'Prenotazione confermata', { titolo: 'Confermare la prenotazione?', etichetta: 'Conferma', azione: 'confermare la prenotazione', perimetro: sede.nome + ' · ' + M.dataBreve(b.data) + ' ' + b.ora + ' · ' + b.piloti + ' piloti', conseguenze: ['i posti si sottraggono dalla disponibilità di tutti i canali'], responsabilita: 'personale del circuito' }); } }, 'Conferma')
+      return ok ? h('button', { class: 'btn pieno grande btn-conferma' + (minutiInAttesa(b) > 30 ? ' scaduta' : ''), onClick: (e) => { e.stopPropagation(); fai('Confermata', 'prenotazione.conferma', 'Prenotazione confermata', { titolo: 'Confermare la prenotazione?', etichetta: 'Conferma', azione: 'confermare la prenotazione', perimetro: sede.nome + ' · ' + M.dataBreve(b.data) + ' ' + b.ora + ' · ' + b.piloti + ' piloti', conseguenze: ['i posti si sottraggono dalla disponibilità di tutti i canali'], responsabilita: 'personale del circuito' }); } }, 'Conferma')
         : h('button', { class: 'btn', onClick: (e) => { e.stopPropagation(); c.vai('#/p/' + c.pid + '/prenotazioni/' + b.id); } }, 'Alternative');
     }
     if (b.stato === 'Confermata' && b.data === oggi && puoPartner(c.ctx, 'prenotazione.modifica')) return h('button', { class: 'btn', onClick: (e) => { e.stopPropagation(); fai('Arrivata', 'prenotazione.arrivo', 'Arrivo registrato'); } }, 'Arrivata');
@@ -43,11 +44,11 @@ export default function vistaElenco(c) {
     h('div', { class: 'tab-scroll' }, h('table', { class: 'dati elenco' },
       h('thead', null, h('tr', null, [v.periodo === 'giorno' ? null : 'Data', 'Orario', 'Cliente', 'Piloti', 'Turni', 'Servizio', 'Mezzo', 'Stato', 'Provenienza', 'Note', 'Azioni'].filter(Boolean).map(t => h('th', { scope: 'col', class: ['Piloti', 'Turni'].includes(t) ? 'num' : null }, t)))),
       h('tbody', null, lista.slice(0, MAX).map(b => { const cl = sede.clienti.find(x => x.id === b.cliente); const av = avvisi(c, b);
-        return h('tr', { class: 'cliccabile', tabindex: '0', 'data-prenotazione': b.id, onClick: () => apriPrenotazione(c, b.id), onKeydown: e => { if (e.key === 'Enter') apriPrenotazione(c, b.id); } },
-          v.periodo === 'giorno' ? null : h('td', null, M.dataBreve(b.data)), h('td', null, h('b', null, b.ora)),
+        return h('tr', { class: 'cliccabile' + (eAnnullata(b) ? ' annullata' : '') + (eNuova(b) ? ' nuova' : ''), tabindex: '0', 'data-prenotazione': b.id, onClick: () => apri(c, b), onKeydown: e => { if (e.key === 'Enter') apri(c, b); } },
+          v.periodo === 'giorno' ? null : h('td', null, M.dataBreve(b.data)), h('td', null, eNuova(b) ? h('span', { class: 'badge-nuova' }, 'NUOVA') : null, h('b', null, b.ora)),
           h('td', null, h('span', { class: 'cl' }, c.F.nomeCliente(sede, b)), cl && !b.mascherato ? h('span', { class: 'piccolo cl' }, cl.prefisso + ' ' + cl.telefono) : null),
           h('td', { class: 'num' }, String(b.piloti)), h('td', { class: 'num' }, String(b.turni)), h('td', null, M.servizio(sede, b.servizio).nome), h('td', null, M.tipologia(sede, b.tipologia).nome),
-          h('td', null, stato(ST_PRENOTAZIONE[b.stato] || 'neu', b.stato)), h('td', null, pv(b.provenienza.tecnica)),
+          h('td', null, stato(b.stato === 'In attesa' && minutiInAttesa(b) > 30 ? 'stop' : ST_PRENOTAZIONE[b.stato] || 'neu', parolaStato(b))), h('td', null, pv(b.provenienza.tecnica)),
           h('td', { class: 'note-cel' }, av.length ? av.map(a => h('span', { class: 'avv' }, a)) : (b.note || '—')), h('td', null, rapida(b)));
       })))));
 }

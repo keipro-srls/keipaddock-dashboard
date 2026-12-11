@@ -34,6 +34,15 @@ const VERSO_DASHBOARD = (() => { const d = CONFIG.dashboard; if (!d || !d.attiva
   return null; })();
 if (VERSO_DASHBOARD) { location.replace(VERSO_DASHBOARD); await new Promise(() => {}); }
 // T7: Admin e gestionale si caricano solo quando servono
+/** Sezione in errore: messaggio leggibile, errore registrato (console e registro locale della sessione, per l'assistenza). */
+function erroreSezione(mod, e) {
+  console.error('[KeiPaddock Manager] errore in «' + (mod && mod.titolo) + '»', e);
+  try { const l = JSON.parse(sessionStorage.getItem('kp-errori') || '[]'); l.unshift({ quando: new Date().toISOString(), sezione: mod && mod.id, errore: String(e && e.message || e), dove: String(e && e.stack || '').split('\n').slice(0, 3).join(' | ') }); sessionStorage.setItem('kp-errori', JSON.stringify(l.slice(0, 20))); } catch { /* registro non disponibile */ }
+  return h('div', { class: 'colonna', role: 'alert', 'data-errore-sezione': mod && mod.id },
+    h('h1', { class: 'h-pag' }, (mod && mod.titolo) || 'Sezione'),
+    h('p', { class: 'avviso' }, 'Qualcosa non va, ricarica la pagina. Se succede ancora, scrivici: l’errore è stato registrato.'),
+    h('button', { class: 'btn pieno', stile: 'align-self:flex-start', onClick: () => location.reload() }, 'Ricarica'));
+}
 let MODULI_ADMIN = null, MODULI_GESTIONALE = null, accesso = null, RA = null;
 const inArrivo = {};
 const caricaArea = (area) => inArrivo[area] || (inArrivo[area] =
@@ -105,6 +114,11 @@ const app = document.getElementById('app');
 const ss = { get(k) { try { return sessionStorage.getItem(k); } catch { return null; } }, set(k, v) { try { v === null ? sessionStorage.removeItem(k) : sessionStorage.setItem(k, v); } catch { /* storage non disponibile */ } } };
 
 let sessione = null;
+// Manager reale: ricarica la sede ogni minuto per vedere subito le prenotazioni nuove e gli annullamenti (senza ridisegnare mentre si scrive)
+if (REALE) setInterval(() => {
+  const p = (location.hash || '').split('/'); if (p[1] !== 'p' || !p[2] || !F.caricaSede || document.hidden) return;
+  F.caricaSede(p[2]).then(() => { const a = document.activeElement; if (!(a && ['INPUT', 'TEXTAREA', 'SELECT'].includes(a.tagName)) && !document.querySelector('dialog[open]')) disegna(); }).catch(() => {});
+}, 60000);
 let sessioneReale = null, erroreServer = null, passoAccesso = { fase: 'credenziali', errore: '' };
 let altroAperto = false;
 
@@ -210,12 +224,17 @@ function disegna() {
     const g = F.gestionale(sessione, pid);
     ctxPartner = g && g.ctx;
     gCorrente = g;
-    voci = ctxPartner ? MODULI_GESTIONALE.filter(m => vedeVoceGestionale(ctxPartner, m.id) && !(g.dati && g.dati.soloRental && !['oggi', 'schermo'].includes(m.id)) && !(REALE && m.id === 'esiti' && !F.ikbEsiti)).map(m => ({ m, href: '#/p/' + pid + '/' + m.id })) : [];
+    voci = ctxPartner ? MODULI_GESTIONALE.filter(m => vedeVoceGestionale(ctxPartner, m.id) && !(g.dati && g.dati.soloRental && !['oggi', 'schermo'].includes(m.id)) && !(REALE && m.id === 'esiti' && !F.ikbEsiti)).map(m => ({ m, href: '#/p/' + pid + '/' + m.id, conta: m.conta && g.dati ? m.conta(g.dati, F.oggi()) : null })) : [];
     attiva = voce;
+    // blocco 1 del pacchetto 11/12: nuove prenotazioni e annullamenti dal portale → suono e notifica del browser
+    { const mp = MODULI_GESTIONALE.find(m => m.id === 'prenotazioni'); if (mp && mp.osserva && g && g.dati && g.dati.sede) try { mp.osserva(pid, g.dati.sede, F.nomePartner(pid)); } catch (e) { console.error(e); } }
     const mod = MODULI_GESTIONALE.find(m => m.id === voce);
     if (!ctxPartner) contenuto = accessoNegato('Circuito fuori dal tuo perimetro', 'Puoi vedere solo i circuiti di cui fai parte, oppure quelli per cui KeiPRO ha una delega valida e attiva. I dati degli altri partner restano isolati.', true);
     else if (!mod || !vedeVoceGestionale(ctxPartner, voce)) contenuto = accessoNegato('Voce non disponibile', 'Questa voce non rientra nelle tue autorizzazioni per questo circuito.', true);
-    else { contenuto = mod.render({ sessione, F, ctx: ctxPartner, pid, dati: g.dati, id: parti[3], vai: (x) => { location.hash = x; }, ridisegna: disegna }); titoloPag = mod.titolo; }
+    else { titoloPag = mod.titolo;
+      // KPD-PACCHETTO-11/12 blocco 1: un componente in errore non lascia mai la pagina bianca
+      try { contenuto = mod.render({ sessione, F, ctx: ctxPartner, pid, dati: g.dati, id: parti[3], vai: (x) => { location.hash = x; }, ridisegna: disegna }); }
+      catch (e) { contenuto = erroreSezione(mod, e); } }
   } else {
     area = 'nessuna'; voci = [];
     contenuto = accessoNegato('Nessun accesso', 'Il profilo non ha ruoli riconosciuti in KeiPaddock. Nel dubbio l’accesso è negato.', false);

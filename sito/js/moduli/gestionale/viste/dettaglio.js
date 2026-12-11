@@ -3,6 +3,7 @@
 import { h, conferma, stato } from '../../../core/ui.js';
 import { finestra } from '../../../core/finestra.js';
 import { puoPartner } from '../../../core/permessi.js';
+import { testoAnnullata } from '../avvisi.js';
 import * as M from '../../../core/motore.js';
 import { agisci, ST_PRENOTAZIONE } from '../_voce.js';
 
@@ -77,7 +78,9 @@ export function apriPrenotazione(c, id) {
       perimetro: c.F.nomePartner(c.pid) + ' · ' + sede.nome + ' · ' + M.dataBreve(b.data) + ' ' + b.ora + ' · ' + b.piloti + ' piloti',
       conseguenze: opz.conseguenze || [], responsabilita: c.ctx.tipo === 'delega' ? 'KeiPRO per conto del partner, con delega valida' : 'personale del circuito', campoMotivo: opz.motivo });
     if (!r) return;
-    c.F.scriviSede(c.pid, s => { const x = s.prenotazioni.find(y => y.id === b.id); x.stato = nuovo; if (nuovo === 'Confermata') x.blocco = undefined; if (r.motivo) x.motivo = r.motivo; });
+    c.F.scriviSede(c.pid, s => { const x = s.prenotazioni.find(y => y.id === b.id); x.stato = nuovo; if (nuovo === 'Confermata') x.blocco = undefined; if (r.motivo) x.motivo = r.motivo;
+      if (x.vista_il === null) x.vista_il = new Date().toISOString();   // come il trigger keipaddock._prenotazione_stato
+      if (['Cancellata', 'Rifiutata'].includes(nuovo)) { x.annullata_il = new Date().toISOString(); x.annullata_da = c.ctx.tipo === 'delega' ? 'KeiPRO' : (c.ctx.ruolo || '').replace(/^./, m => m.toUpperCase()); } });
     agisci(c, 'prenotazioni', azione, b.id, done); c.ridisegna();
   };
   const verif = b.stato === 'In attesa' ? M.verifica(sede, { ...b, escludi: b.id, canale: null }) : null;
@@ -96,7 +99,8 @@ export function apriPrenotazione(c, id) {
   let chiudiF = null;
   chiudiF = finestra({ titolo: (b.mascherato ? 'Prenotazione' : c.F.nomeCliente(sede, b)), sotto: M.dataLunga(b.data) + ' · ' + b.ora + '–' + M.hhmm(M.min(b.ora) + M.durataEffettiva(sede, b)),
     corpo: h('div', { class: 'kvs' },
-      h('div', { stile: 'display:flex;gap:8px;flex-wrap:wrap' }, stato(ST_PRENOTAZIONE[b.stato] || 'neu', b.stato), b.comunicazione && b.comunicazione.esito === 'sconosciuto' ? stato('warn', 'Comunicazione: esito sconosciuto') : null),
+      h('div', { stile: 'display:flex;gap:8px;flex-wrap:wrap' }, stato(ST_PRENOTAZIONE[b.stato] || 'neu', b.stato === 'Cancellata' ? 'Annullata' : b.stato),
+        ['Cancellata', 'Rifiutata'].includes(b.stato) ? h('span', { class: 'piccolo', 'data-annullata-info': '' }, testoAnnullata(b)) : null, b.comunicazione && b.comunicazione.esito === 'sconosciuto' ? stato('warn', 'Comunicazione: esito sconosciuto') : null),
       verif && !verif.ok ? h('p', { role: 'alert', class: 'avviso' }, verif.motivo + '. Un gruppo non si conferma mai solo in parte.') : null,
       riga('Servizio', sv.nome), riga('Tipologia mezzo', tip.nome), b.modello ? riga('Mezzo scelto', (sede.modelli.find(m => m.id === b.modello) || { nome: '—' }).nome) : null, riga('Risorsa', M.risorsa(sede, b.risorsa).nome), riga('Piloti', String(b.piloti)), riga('Turni', String(b.turni)), b.durata != null && b.durata !== sv.durata ? riga('Durata concordata', b.durata + ' min') : null,
       riga('Prezzo congelato', M.prezzoTesto(b.prezzo) ? M.prezzoTesto(b.prezzo) + (b.prezzo.modo === 'importo' ? ' a pilota' : '') : 'Prezzo mancante'),
