@@ -1,6 +1,6 @@
 // Descrizione sotto il titolo di ogni pagina (Salvo 08/12): chiave = titolo, altrimenti voce del menu.
 export const DESCRIZIONI = {
-  facile: 'Foto, noleggio, kart dei piloti e orari: le cose principali in una pagina.',
+  facile: 'Cosa vendi, accessori, orari e foto: le cose principali in una pagina.',
   oggi: 'La giornata della pista: chi arriva, cosa c’è da gestire adesso, le urgenze in cima.',
   accesso: 'Piloti con il kart proprio del giorno, divisi per gruppo: li sposti e pubblichi a ciascuno il suo gruppo e i suoi orari.',
   corse: 'Crei turni e Mini GP con un codice di 5 cifre: i piloti entrano dall’app e i tempi arrivano qui.',

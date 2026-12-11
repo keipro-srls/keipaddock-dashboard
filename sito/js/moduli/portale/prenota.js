@@ -62,7 +62,7 @@ export default function prenota(c, slug) {
     return { id: f.id, nome: NOMI_F[f.id] || f.nome, ora: o.ora, a: M.hhmm(M.min(o.ora) + variante.turni * sv.durata + (variante.turni - 1) * sv.intervallo), ok: !!(o && o.ok), pieno: !!(o && !o.ok && /^Completo/.test(o.motivo || '')) };
   }).filter(Boolean) : [];
   // Servizi adatti alla scelta: col kart a noleggio solo quelli «per tutti» (gomme, box e tenda restano del kart proprio)
-  const extraVisibili = x.extra.filter(e => e.per === 'tutti' || (e.per === 'kart-proprio' && proprio));
+  const extraVisibili = x.extra.filter(e => M.extraPer(x, e, sv));   // ACCESSORI-01: anche per singolo servizio
   const liberi = c.F.extraDisponibili(slug, b.data);
   const scelti = extraVisibili.filter(e => b.extra[e.id] && b.extra[e.id].si);
   const prezzoScelto = b.giornata ? sv.giornataIntera.prezzo : variante.prezzo;
