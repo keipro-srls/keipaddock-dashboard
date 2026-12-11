@@ -8,8 +8,9 @@ import * as M from '../../core/motore.js';
 import * as A from '../../core/accesso.js';
 import { puoPartner } from '../../core/permessi.js';
 import { testata, setEsito } from './_voce.js';
+import * as I from '../../core/immagini.js';
 
-const st = { aperto: null, b: null, caricando: null };
+const st = { aperto: null, b: null, caricando: null, anteprima: {} };
 const nid = (s, p) => s.id + '-' + p + Date.now().toString(36) + Math.floor(Math.random() * 1e3);
 const num = (x) => { const n = Number(String(x ?? '').replace(',', '.')); return Number.isFinite(n) ? n : null; };
 const GIORNI = [[1, 'Lun'], [2, 'Mar'], [3, 'Mer'], [4, 'Gio'], [5, 'Ven'], [6, 'Sab'], [0, 'Dom']];
@@ -35,19 +36,25 @@ const inp = (obj, k, opz = {}) => h('input', { type: opz.tipo || 'text', inputmo
 
 // ---------- 1 · Foto e logo
 function fotoLogo(c, sede, puo) {
-  const gr = sede.cfg.grafica || {}, foto = (sede.portale || {}).foto || (gr.copertina || {}).url, logo = (sede.portale || {}).logo || (gr.logo || {}).url;
+  const gr = sede.cfg.grafica || {};
+  // KPD-MIGRA-01: anteprima subito (st.anteprima), prima ancora del caricamento; resta finché il server non conferma
+  const foto = (st.anteprima || {}).foto || (sede.portale || {}).foto || (gr.copertina || {}).url, logo = (st.anteprima || {}).logo || (sede.portale || {}).logo || (gr.logo || {}).url;
   const carica = async (k, f) => {
     if (!f) return;
-    if (!/^image\/(jpeg|png|webp)$/.test(f.type) || f.size > 5242880) return fatto(c, 'Usa una foto JPG, PNG o WebP fino a 5 MB');
-    st.caricando = k; c.ridisegna();
+    const formato = k === 'foto' ? 'copertina' : 'logo';
+    let pronto;
+    try { pronto = await I.prepara(f, formato); } catch (e) { return fatto(c, e.message); }
+    if (!pronto) return;                                              // ritaglio annullato
+    st.anteprima = { ...(st.anteprima || {}), [k]: pronto.anteprima }; st.caricando = k; c.ridisegna();
     try {
-      const url = await c.F.caricaFotoCircuito(c.pid, k === 'foto' ? 'copertina' : 'logo', f);
-      c.F.scriviSede(c.pid, s => { s.cfg.grafica = s.cfg.grafica || { foto: [] }; s.cfg.grafica[k === 'foto' ? 'copertina' : 'logo'] = { nome: f.name, url }; s.portale[k === 'foto' ? 'foto' : 'logo'] = url; });
-      st.caricando = null; fatto(c, k === 'foto' ? 'Foto cambiata: la vedono subito i piloti su KeiPaddock' : 'Logo cambiato');
-    } catch (e) { st.caricando = null; fatto(c, 'Non caricata: ' + e.message); }
+      const url = await c.F.caricaFotoCircuito(c.pid, formato, pronto.file);
+      await c.F.scriviSede(c.pid, s => { s.cfg.grafica = s.cfg.grafica || { foto: [] }; s.cfg.grafica[formato] = { nome: f.name, url }; s.portale[k === 'foto' ? 'foto' : 'logo'] = url; });
+      delete st.anteprima[k];                                         // da qui si vede quella salvata sul server
+      st.caricando = null; fatto(c, k === 'foto' ? 'Foto cambiata: la vedono subito i piloti su KeiPaddock' : 'Logo cambiato: lo vedono subito i piloti su KeiPaddock');
+    } catch (e) { st.caricando = null; delete st.anteprima[k]; fatto(c, 'Non caricata: ' + e.message); }
   };
   const bottone = (k, et) => puo ? h('label', { class: 'btn pieno', stile: STILE.grande + ';display:inline-flex;align-items:center;cursor:pointer;align-self:flex-start', for: 'fac-' + k },
-    st.caricando === k ? 'Carico…' : et, h('input', { id: 'fac-' + k, type: 'file', accept: 'image/jpeg,image/png,image/webp', stile: 'position:absolute;width:1px;height:1px;opacity:0', onChange: e => carica(k, e.target.files[0]) })) : null;
+    st.caricando === k ? 'Carico…' : et, h('input', { id: 'fac-' + k, type: 'file', accept: I.ACCETTA, stile: 'position:absolute;width:1px;height:1px;opacity:0', onChange: e => { const f = e.target.files[0]; e.target.value = ''; carica(k, f); } })) : null;
   return h('section', { stile: STILE.box, 'data-facile': 'foto' },
     h('h2', { stile: STILE.tit }, '1 · Foto e logo'),
     h('div', { stile: 'display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start' },
@@ -57,7 +64,7 @@ function fotoLogo(c, sede, puo) {
       h('div', { stile: 'display:flex;flex-direction:column;gap:10px' },
         logo ? h('img', { src: logo, alt: 'Logo', stile: 'width:170px;height:170px;object-fit:contain;border-radius:16px;background:#F5F5F7' }) : h('div', { stile: 'width:170px;height:170px;border-radius:16px;background:#EEE;display:flex;align-items:center;justify-content:center;color:#666' }, 'Nessun logo'),
         bottone('logo', logo ? 'Cambia il logo' : 'Metti il logo'))),
-    h('p', { class: 'piccolo' }, 'La foto è quella che vedono i piloti su KeiPaddock. Scegli una foto della pista, larga.'));
+    h('p', { class: 'piccolo' }, 'La foto e il logo li vedono i piloti su KeiPaddock. Va bene qualsiasi foto, anche dall’iPhone: la sistemiamo noi, tu scegli solo cosa far vedere.'));
 }
 
 // ---------- 2 · Noleggio kart
