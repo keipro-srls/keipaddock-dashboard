@@ -43,11 +43,27 @@ export default function vistaSede(c, solo) {
     ];
   } else if (st.scheda === 'graf') {
     const gr = b.grafica;
-    const file = (id, et, k) => campo(id, et, h('input', { id, type: 'file', accept: 'image/*', disabled: dis, onChange: e => { const f = e.target.files[0]; if (f) { gr[k] = { nome: f.name, url: URL.createObjectURL(f) }; c.ridisegna(); } } }));
+    // 11/12/2026: le immagini si caricano davvero (bucket pubblico «circuiti»); prima restavano un «blob:» del solo browser che le aveva scelte
+    const carica = async (k, files) => {
+      const ok = [...files].filter(f => /^image\/(jpeg|png|webp)$/.test(f.type) && f.size <= 5242880);
+      if (ok.length < files.length) st.errori = ['Immagini JPG, PNG o WebP fino a 5 MB: le altre non sono state caricate'];
+      if (!ok.length) return c.ridisegna();
+      st.caricando = true; c.ridisegna();
+      try {
+        const fatte = []; for (const f of ok) fatte.push({ nome: f.name, url: await c.F.caricaFotoCircuito(c.pid, k, f) });
+        if (k === 'foto') gr.foto = fatte; else gr[k] = fatte[0];
+        // la copertina è la foto pubblica del circuito su keipaddock.com: si salva subito (titolare)
+        if (k === 'copertina') c.F.scriviSede(c.pid, x => { x.portale.foto = fatte[0].url; });
+        if (k === 'logo') c.F.scriviSede(c.pid, x => { x.portale.logo = fatte[0].url; });
+      } catch (e) { st.errori = ['Immagine non caricata: ' + e.message]; }
+      st.caricando = false; c.ridisegna();
+    };
+    const file = (id, et, k) => campo(id, et, h('input', { id, type: 'file', accept: 'image/jpeg,image/png,image/webp', disabled: dis || st.caricando || null, onChange: e => carica(k, e.target.files) }));
     corpo = [
-      notaRuolo('', 'Il circuito personalizza logo, copertina e foto dentro il modello comune: struttura, navigazione, leggibilità e componenti non cambiano. L’identità KeiPaddock resta vincolante (decisione 2). Anteprima locale: nessun caricamento reale.'),
+      notaRuolo('', 'Il circuito personalizza logo, copertina e foto dentro il modello comune: struttura, navigazione, leggibilità e componenti non cambiano. L’identità KeiPaddock resta vincolante (decisione 2). La copertina è la foto del circuito su KeiPaddock: si pubblica appena la carichi.'),
       h('div', { class: 'griglia2' }, file('sd-logo', 'Logo della sede', 'logo'), file('sd-cop', 'Immagine di copertina', 'copertina')),
-      campo('sd-foto', 'Materiali fotografici', h('input', { id: 'sd-foto', type: 'file', accept: 'image/*', multiple: true, disabled: dis, onChange: e => { gr.foto = [...e.target.files].map(f => ({ nome: f.name, url: URL.createObjectURL(f) })); c.ridisegna(); } })),
+      campo('sd-foto', 'Materiali fotografici', h('input', { id: 'sd-foto', type: 'file', accept: 'image/jpeg,image/png,image/webp', multiple: true, disabled: dis || st.caricando || null, onChange: e => carica('foto', e.target.files) })),
+      st.caricando ? h('p', { class: 'piccolo', role: 'status' }, 'Carico le immagini…') : null,
       h('div', { class: 'anteprima-sede' }, gr.copertina ? h('img', { class: 'cop', src: gr.copertina.url, alt: 'Copertina' }) : h('div', { class: 'cop vuota' }, 'Nessuna copertina'),
         h('div', { class: 'ap-testa' }, gr.logo ? h('img', { class: 'lg', src: gr.logo.url, alt: 'Logo della sede' }) : h('span', { class: 'lg vuota' }, 'Logo'), h('b', null, b.generali.nomeCommerciale))),
       (gr.foto || []).length ? h('div', { class: 'miniature' }, gr.foto.map(f => h('img', { src: f.url, alt: f.nome }))) : null,

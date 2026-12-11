@@ -645,6 +645,8 @@ export const iscrittiGara = (sessione, pid, id) => (GD ? GD.iscrittiGara(session
 export const salvaGara = (sessione, pid, d) => GD.salvaGara(sessione, pid, d);
 export const locandinaGara = (sessione, pid, g, file) => GD.locandinaGara(sessione, pid, g, file);
 export const urlBase = () => undefined;
+/** Demo: l'immagine resta nel browser. */
+export const caricaFotoCircuito = async (pid, tipo, file) => URL.createObjectURL(file);
 export const segnaIscrizione = (sessione, pid, id, st, lic) => GD.segnaIscrizione(sessione, pid, id, st, lic);
 export const segnaQuotaSaldata = (sessione, pid, id) => GD.segnaQuotaSaldata(sessione, pid, id);
 const soloDirezione = (sessione) => { if (!['dir', 'adm'].includes(sessione && sessione.interno)) throw new Error('negato'); };

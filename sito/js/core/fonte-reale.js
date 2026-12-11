@@ -355,6 +355,14 @@ export async function locandinaGara(sessione, pid, g, file) {
   return rpc('gara_locandina', { p_id: g.id, p_immagine: percorso }).then(x => dopo(pid, g.id)(x));
 }
 export const urlBase = () => CONFIG.supabase.url;
+/** Logo, copertina e foto della sede nel bucket pubblico «circuiti» (cartella del circuito). Ritorna l'indirizzo pubblico. */
+export async function caricaFotoCircuito(pid, tipo, file) {
+  const ext = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg', nome = pid + '/' + tipo + '-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6) + '.' + ext;
+  const t = await tokenFresco();
+  const r = await fetch(CONFIG.supabase.url + '/storage/v1/object/circuiti/' + nome, { method: 'POST', headers: { apikey: CONFIG.supabase.chiave, Authorization: 'Bearer ' + t, 'Content-Type': file.type, 'cache-control': '3600' }, body: file });
+  if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.message || j.error || 'errore ' + r.status); }
+  return CONFIG.supabase.url + '/storage/v1/object/public/circuiti/' + nome;
+}
 export const segnaIscrizione = (sessione, pid, id, st, lic, gara) => rpc('segna_iscrizione', { p_id: id, p_stato: st || null, p_licenza: lic || null, p_motivo: null }).then(dopo(pid, gara));
 export const segnaQuotaSaldata = (sessione, pid, id, gara) => rpc('segna_quota_saldata', { p_id: id, p_motivo: null }).then(dopo(pid, gara));
 // KeiPaddock Manager · Valore da KeiPaddock (keipaddock.valore_ikerbs): mese corrente; i nomi dei campi diventano quelli della demo
