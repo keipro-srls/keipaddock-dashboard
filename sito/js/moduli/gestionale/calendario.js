@@ -7,13 +7,16 @@ import { testata, nessunDato, agisci, vista, navigaGiorni, menu } from './_voce.
 
 let nuovoBlocco = null;
 let scheda = 'mese';
+let ultimaDaIndirizzo = null;
 export default {
   id: 'calendario', titolo: 'Calendario', icona: ICONE.calendario,
   render(c) {
     const d = c.dati;
     if (!d || !d.sede) return h('div', null, testata(c, 'calendario', 'Calendario'), nessunDato(c));
-    if (c.id && ['mese', 'settimana', 'speciali', 'giornata'].includes(c.id)) scheda = c.id;
-    const tabs = schedeTab([['mese', 'Mese'], ['settimana', 'Settimana tipo'], ['speciali', 'Chiusure, eventi e gare'], ['giornata', 'Giornata']], scheda, x => { scheda = x; c.ridisegna(); });
+    // 11/12: la scheda nell'indirizzo vale solo quando l'indirizzo cambia; prima ogni ridisegno la rimetteva e il calendario restava «bloccato» su Settimana tipo
+    if (c.id && ['mese', 'settimana', 'speciali', 'giornata'].includes(c.id) && c.id !== ultimaDaIndirizzo) scheda = c.id;
+    ultimaDaIndirizzo = c.id || null;
+    const tabs = schedeTab([['mese', 'Mese'], ['settimana', 'Settimana tipo'], ['speciali', 'Chiusure, eventi e gare'], ['giornata', 'Giornata']], scheda, x => { scheda = x; if (c.id && c.id !== x) c.vai('#/p/' + c.pid + '/calendario/' + x); else c.ridisegna(); });
     if (scheda === 'mese') return h('div', { class: 'colonna' }, tabs, meseVista(c));
     if (scheda === 'settimana') return h('div', { class: 'colonna' }, testata(c, 'calendario', 'Calendario', scheda === 'settimana' ? 'settimana tipo' : 'giorni speciali'), tabs, settimana(c));
     if (scheda === 'speciali') return h('div', { class: 'colonna' }, testata(c, 'calendario', 'Calendario', scheda === 'settimana' ? 'settimana tipo' : 'giorni speciali'), tabs, speciali(c));

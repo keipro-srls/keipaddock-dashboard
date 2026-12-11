@@ -17,6 +17,7 @@ import resa from './gestionale/resa.js';
 import schermo from './gestionale/rental.js';
 import corse from './gestionale/corse.js';
 import accesso from './gestionale/accesso.js';
+import facile from './gestionale/facile.js';
 import { CONFIG } from '../config.js';
 import { DESCRIZIONI } from './gestionale/_descrizioni.js';
 
@@ -28,8 +29,9 @@ if (CONFIG.modo === 'demo') {
 
 // 0.3: operatività quotidiana prima (Pista, Calendario, Prenotazioni, Mezzi e prezzi), poi amministrazione e controllo.
 // «Nuova» resta una pagina raggiungibile dai pulsanti, non una voce del menu.
+facile.gruppo = 'Inizia qui';
 accesso.gruppo = corse.gruppo = oggi.gruppo = calendario.gruppo = prenotazioni.gruppo = esiti.gruppo = gare.gruppo = mezzi.gruppo = 'Operatività';
 gestione.gruppo = valore.gruppo = resa.gruppo = clienti.gruppo = sicurezza.gruppo = 'Amministrazione e controllo';
 nuova.nascosta = true;
-for (const m of [oggi, corse, accesso, calendario, prenotazioni, esiti, gare, mezzi, gestione, valore, resa, clienti, sicurezza, nuova, schermo]) m.desc = DESCRIZIONI[m.id] || null;
-export const MODULI_GESTIONALE = [oggi, corse, accesso, calendario, prenotazioni, esiti, gare, mezzi, gestione, valore, resa, clienti, sicurezza, nuova, schermo];
+for (const m of [facile, oggi, corse, accesso, calendario, prenotazioni, esiti, gare, mezzi, gestione, valore, resa, clienti, sicurezza, nuova, schermo]) m.desc = DESCRIZIONI[m.id] || null;
+export const MODULI_GESTIONALE = [facile, oggi, corse, accesso, calendario, prenotazioni, esiti, gare, mezzi, gestione, valore, resa, clienti, sicurezza, nuova, schermo];
