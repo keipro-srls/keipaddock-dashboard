@@ -859,21 +859,20 @@ export function accessoVistaPilota(pid, id) {
 }
 /** Blocco 1 del pacchetto 11/12: la pista apre la prenotazione, non è più «NUOVA» (come keipaddock.segna_vista). */
 export function segnaVista(pid, id) { scriviSede(pid, s => { const b = s.prenotazioni.find(x => x.id === id); if (b && b.vista_il === null) b.vista_il = new Date().toISOString(); }); return { ok: true }; }
-// PRO-01 · professionisti in pista (demo): in memoria, con una candidatura d'esempio da approvare
-const PRO_DEMO = {};
-export async function caricaProfessionisti(pid) {
-  PRO_DEMO[pid] = PRO_DEMO[pid] || [{ id: 'pro-' + pid + '-1', tipo: 'meccanico', nome: 'Officina d’esempio', descrizione: 'Candidatura d’esempio arrivata dal sito.', telefono: '3330000000', email: null,
-    servizi: [{ id: 's1', nome: 'Assistenza per la giornata', prezzo: 80, unita: 'a prenotazione', per: 'kart-proprio', capacitaGiorno: 3 }], stato: 'In attesa', origine: 'candidatura', creato: new Date().toISOString() }];
-  return PRO_DEMO[pid];
-}
-export const professionisti = (pid) => PRO_DEMO[pid] || null;
-export async function salvaProfessionista(pid, d) {
-  if (!['meccanico', 'team', 'coach', 'foto'].includes(d.tipo)) return { ok: false, motivo: 'Tipo non valido' };
-  if (!String(d.nome || '').trim()) return { ok: false, motivo: 'Scrivi il nome' };
-  const l = PRO_DEMO[pid] = PRO_DEMO[pid] || [];
-  const servizi = (d.servizi || []).map((s, i) => ({ id: s.id || 's' + (i + 1), nome: String(s.nome).trim(), prezzo: Number(String(s.prezzo).replace(',', '.')), unita: s.unita === 'a prenotazione' ? 'a prenotazione' : 'a pilota', per: ['noleggio', 'kart-proprio'].includes(s.per) ? s.per : 'tutti', capacitaGiorno: Math.max(1, Number(s.capacitaGiorno) || 5) }));
-  let x = d.id && l.find(y => y.id === d.id);
-  if (!x) { x = { id: 'pro-' + Date.now().toString(36), origine: 'manager', creato: new Date().toISOString() }; l.unshift(x); }
-  Object.assign(x, { tipo: d.tipo, nome: d.nome.trim(), descrizione: d.descrizione || '', telefono: d.telefono || null, email: d.email || null, servizi, stato: d.stato || x.stato || 'Approvato' });
-  return { ok: true, id: x.id };
+// PRO-02 · professionisti affiliati (demo): uno approvato che lavora in ogni pista, uno in attesa per la Direzione
+const PRO_D = [
+  { id: 'pro-demo-1', slug: 'officina-esempio', tipo: 'meccanico', nome: 'Officina d’esempio', descrizione: 'Assistenza 2T e 4T, carburazione e rapporti.', zona: 'Trapani', regione: 'Sicilia', telefono: '3330000000', email: null,
+    foto: [], logo: null, palmares: [{ anno: 2025, titolo: 'Campionato regionale KZ2 (esempio)' }], servizi: [{ id: 's1', nome: 'Assistenza per la giornata', descrizione: '', prezzo: 80, unita: 'a prenotazione', per: 'kart-proprio', capacitaGiorno: 3 }],
+    stato: 'Approvato', tutte: true, creato: new Date().toISOString() },
+  { id: 'pro-demo-2', slug: 'team-esempio', tipo: 'team', nome: 'Team d’esempio', descrizione: 'Kart KZ sotto la tenda, pronti per girare.', zona: 'Palermo', regione: 'Sicilia', telefono: '3331111111', email: 'team@esempio.it',
+    foto: [], logo: null, palmares: [], servizi: [{ id: 'kz', nome: 'Kart KZ sotto la tenda', descrizione: 'Telaio e motore pronti', prezzo: 250, unita: 'a pilota', per: 'tutti', capacitaGiorno: 1 }],
+    stato: 'In attesa', creato: new Date().toISOString() },
+];
+export async function caricaProfessionisti(pid) { return professionisti(pid); }
+export const professionisti = (pid) => PRO_D.filter(p => p.stato === 'Approvato' && p.tutte).map(p => ({ ...p, telefono: undefined, email: undefined, piste: [{ id: pid, slug: 'pista', nome: 'Questa pista' }] }));
+export const professionistiDirezione = () => PRO_D.map(p => ({ ...p, piste_dettaglio: p.tutte ? [{ id: 'x', slug: 'triscina', nome: 'Triscina' }] : [] }));
+export async function decidiProfessionista(sessione, id, st, motivo) {
+  const p = PRO_D.find(x => x.id === id); if (!p) return { ok: false, motivo: 'Professionista non trovato' };
+  if (['Rifiutato', 'Sospeso'].includes(st) && !String(motivo || '').trim()) return { ok: false, motivo: 'Scrivi il motivo' };
+  Object.assign(p, { stato: st, motivo: motivo || null, deciso_il: new Date().toISOString() }); return { ok: true };
 }

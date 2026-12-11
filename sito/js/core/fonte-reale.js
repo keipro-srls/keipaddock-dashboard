@@ -548,8 +548,16 @@ export function segnaVista(pid, id) {
   const s = cache.sedi[pid], b = s && s.prenotazioni.find(x => x.id === id); if (b) b.vista_il = new Date().toISOString();
   rpc('segna_vista', { p_id: id }).catch(() => {}); return { ok: true };
 }
-// PRO-01 · professionisti in pista (meccanici, team, coach, foto): elenco con i contatti e salvataggio, solo per chi gestisce il catalogo della pista
+// PRO-02 · professionisti affiliati a KeiPRO: la pista li vede (sola lettura, senza contatti), la Direzione li approva
 const cachePro = {};
 export async function caricaProfessionisti(pid) { cachePro[pid] = (await rpc('professionisti_manager', { p_circuito: pid })) || []; return cachePro[pid]; }
 export const professionisti = (pid) => cachePro[pid] || null;
-export const salvaProfessionista = (pid, d) => rpc('professionista_salva', { p_circuito: pid, d }).then(id => caricaProfessionisti(pid).then(() => ({ ok: true, id })), e => ({ ok: false, motivo: e.message }));
+const cacheProDir = { l: null, chiesto: false, errore: false };
+export async function caricaProfessionistiDirezione() { cacheProDir.l = (await rpc('professionisti_direzione')) || []; return cacheProDir.l; }
+export function professionistiDirezione() {
+  if (!cacheProDir.l && !cacheProDir.chiesto) { cacheProDir.chiesto = true; caricaProfessionistiDirezione().then(() => notifica('professionisti'), () => { cacheProDir.errore = true; notifica('professionisti'); }); }
+  if (cacheProDir.errore && !cacheProDir.l) return null;
+  return cacheProDir.l || undefined;
+}
+export const decidiProfessionista = (sessione, id, stato, motivo) => rpc('professionista_decidi', { p_id: id, p_stato: stato, p_motivo: motivo || null })
+  .then(r => (r && r.ok ? caricaProfessionistiDirezione().then(() => { notifica('professionisti'); return r; }) : r), e => ({ ok: false, motivo: e.message }));
