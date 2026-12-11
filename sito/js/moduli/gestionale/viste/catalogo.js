@@ -37,8 +37,8 @@ function schedaMezzo(c, sede, mod) {
     if (!puo) return;
     const nuovo = !sede.modelli.find(x => x.id === b.id);
     c.F.scriviSede(c.pid, s => {
-      const pubblicazione = b.visibilita.stato === 'Pubblicato' && !(s.modelli.find(x => x.id === b.id) || {}).visibilita ? 'In revisione KeiPRO' : b.visibilita.stato;
-      const pulito = { ...copia(b), flotta: num(b.flotta), fuoriServizio: Math.min(num(b.fuoriServizio), num(b.flotta)), visibilita: { ...b.visibilita, stato: nuovo && pubblicazione === 'Pubblicato' ? 'In revisione KeiPRO' : pubblicazione } };
+      const pubblicazione = b.visibilita.stato === 'In revisione KeiPRO' ? 'Pubblicato' : b.visibilita.stato;
+      const pulito = { ...copia(b), flotta: num(b.flotta), fuoriServizio: Math.min(num(b.fuoriServizio), num(b.flotta)), visibilita: { ...b.visibilita, stato: pubblicazione } };
       const i = s.modelli.findIndex(x => x.id === b.id); if (i >= 0) s.modelli[i] = pulito; else s.modelli.push(pulito);
       for (const sv of b._servizi || []) { const x = s.servizi.find(y => y.id === sv.id); if (x) Object.assign(x, { capacita: num(sv.capacita), durata: num(sv.durata) || 1, intervallo: num(sv.intervallo), riservaCassa: num(sv.riservaCassa), online: !!sv.online, risorsa: sv.risorsa }); }
     });
@@ -120,17 +120,17 @@ function editorServizio(c, sede, modCat, modPrezzi) {
       if (b.nuovo) x.tipologia = b.tipologia;
       const gia = x.stato === 'Pubblicato' || x.giaPubblicato;
       if (b.tipo === A.TIPO) {   // KPD-ACCESSO-01: fasce, capacità, categorie, gruppi, requisiti; un prezzo cambiato dopo la pubblicazione torna in revisione KeiPRO
-        const nuovo = daBozza(b), cambiati = gia && !(c.sessione && c.sessione.interno === 'dir') && JSON.stringify(prezziFasce(x.fasce)) !== JSON.stringify(prezziFasce(nuovo.fasce));
+        const nuovo = daBozza(b), cambiati = false;   // Salvo 11/12: la pista pubblica da sola, prezzi compresi (niente revisione KeiPRO)
         if (cambiati) { inRev = true; const vecchi = Object.fromEntries((x.fasce || []).map(f => [f.id, f.prezzo])); nuovo.fasceProposte = nuovo.fasce; nuovo.fasce = nuovo.fasce.map(f => ({ ...f, prezzo: vecchi[f.id] ?? null })); nuovo.prezziInRevisione = true;
           nuovo.varianti = nuovo.fasce.map(f => ({ id: f.id, nome: f.nome, turni: 1, prezzo: f.prezzo })); }
-        else if (!gia || !x.prezziInRevisione) { delete x.fasceProposte; delete x.prezziInRevisione; }
+        else { delete x.fasceProposte; delete x.prezziInRevisione; }
         Object.assign(x, nuovo, { nome: b.nome, online: !!b.online, risorsa: b.risorsa, riservaCassa: 0, capacita: nuovo.capacita,
-          stato: b.stato === 'Pubblicato' && !gia ? 'In revisione KeiPRO' : b.stato, giaPubblicato: gia || undefined });
+          stato: b.stato === 'In revisione KeiPRO' ? 'Pubblicato' : b.stato, giaPubblicato: gia || b.stato === 'Pubblicato' || undefined });
         return;
       }
       if (b.nuovo) { delete x.tipo; }
       Object.assign(x, { nome: b.nome, durata: num(b.durata) || 1, intervallo: num(b.intervallo), capacita: num(b.capacita), riservaCassa: num(b.riservaCassa), online: !!b.online, risorsa: b.risorsa,
-        stato: b.stato === 'Pubblicato' && !gia ? 'In revisione KeiPRO' : b.stato, giaPubblicato: gia || undefined });
+        stato: b.stato === 'In revisione KeiPRO' ? 'Pubblicato' : b.stato, giaPubblicato: gia || b.stato === 'Pubblicato' || undefined });
       if (!modPrezzi && !x.varianti.length) x.varianti = [{ id: 'v1', nome: '1 turno', turni: 1, prezzo: null }];
       if (modPrezzi) x.varianti = b.varianti.map(v => ({ ...v, turni: Math.max(1, num(v.turni)), prezzo: v.modo === 'importo' ? (v.euro === '' || v.euro === null || isNaN(Number(String(v.euro).replace(',', '.'))) ? null : { modo: 'importo', euro: Number(String(v.euro).replace(',', '.')) }) : v.modo === 'mancante' ? null : { modo: v.modo } }));
     });

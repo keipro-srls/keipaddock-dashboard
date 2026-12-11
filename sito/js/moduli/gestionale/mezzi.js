@@ -153,7 +153,7 @@ export function schedaCompleta(c, sede, mod, prezzi) {
       if (svId === 'nuovo') {
         svId = s.id + '-sv' + n;
         s.servizi.push({ id: svId, nome: b.nome.trim() + ' · ' + Math.round(num(b.durata)) + ' minuti', tipologia: tip, risorsa: ris.id, tipoRisorsa: 'Unità singola', durata: Math.round(num(b.durata)), intervallo: 5,
-          capacita: ris.limite, riservaCassa: 0, online: !!b.online, stato: pubblicaOra ? 'In revisione KeiPRO' : 'Bozza', varianti });
+          capacita: ris.limite, riservaCassa: 0, online: !!b.online, stato: pubblicaOra ? 'Pubblicato' : 'Bozza', giaPubblicato: pubblicaOra || undefined, varianti });
       } else if (prezzi) {
         const x = s.servizi.find(y => y.id === svId);
         if (x) { const d = Math.round(num(b.durata)); if (d >= 1 && d !== x.durata) { for (const p of s.prenotazioni) if (p.servizio === x.id && p.durata == null) { p.durata = x.durata; p.intervallo = x.intervallo; } x.durata = d; }
@@ -165,8 +165,8 @@ export function schedaCompleta(c, sede, mod, prezzi) {
         eta: b.eta === '' ? null : num(b.eta), altezza: b.altezza === '' ? null : num(b.altezza), esperienza: b.esperienza, requisiti: b.requisiti.trim(), immagini: b.immagini.slice(), video: b.video.trim() };
       if (b.nuovo) {
         s.modelli.push({ id: s.id + '-mz' + n, nuovoInSessione: true, ...base, flotta: Math.round(num(b.quantita)), fuoriServizio: 0, etichette: [], descrizione: desc, sicurezza: sic, servizi: [svId], attivo: true,
-          visibilita: { gestionale: true, pubblica: !!b.pubblica, canali: b.pubblica ? ['portale'] : [], operatori: false, stato: pubblicaOra ? 'In revisione KeiPRO' : 'Bozza' } });
-        titolo = pubblicaOra ? 'Mezzo inserito · la prima pubblicazione passa dalla revisione KeiPRO, poi compare da sola nella pagina del circuito' : 'Mezzo inserito in bozza';
+          visibilita: { gestionale: true, pubblica: !!b.pubblica, canali: b.pubblica ? ['portale'] : [], operatori: false, stato: pubblicaOra ? 'Pubblicato' : 'Bozza' } });
+        titolo = pubblicaOra ? 'Mezzo inserito e pubblicato: compare nella pagina del circuito' : 'Mezzo inserito in bozza';
       } else {
         const x = s.modelli.find(y => y.id === b.id);
         const prima = x.descrizione && x.descrizione.it; const primaS = x.sicurezza && x.sicurezza.it;
@@ -174,7 +174,7 @@ export function schedaCompleta(c, sede, mod, prezzi) {
         if (prima !== desc.it) x.descrizione = desc; if (primaS !== sic.it) x.sicurezza = sic;
         if (!(x.servizi || []).includes(svId)) x.servizi = (x.servizi || []).concat(svId);
         x.visibilita.pubblica = !!b.pubblica;
-        if (b.pubblica && ['Bozza', 'Ritirato'].includes(x.visibilita.stato)) x.visibilita.stato = x.giaPubblicato || x.visibilita.stato === 'Ritirato' ? 'Pubblicato' : 'In revisione KeiPRO';
+        if (b.pubblica && ['Bozza', 'Ritirato'].includes(x.visibilita.stato)) x.visibilita.stato = 'Pubblicato';
         titolo = 'Scheda del mezzo aggiornata · la pagina del circuito si aggiorna da sola';
       }
     });

@@ -2,7 +2,7 @@
 // Una pagina sola, quattro riquadri grandi: Foto e logo · Noleggio kart · Con il proprio kart · Orari.
 // Ogni cosa si salva con un tocco. Dietro le quinte crea e aggiorna gli stessi dati delle pagine dettagliate
 // (tipologia, mezzo, servizio, fasce, orari): le pagine di prima restano per chi vuole i dettagli.
-// Pubblicare la prima volta passa dall'approvazione KeiPRO (una per servizio), come sempre; i cambi dopo vanno online subito, i prezzi passano dalla revisione.
+// Salvo 11/12/2026: «noi diamo i dettami, loro si arrangiano»: la pista pubblica da sola, senza approvazione KeiPRO (KeiPRO può ritirare dopo).
 import { h } from '../../core/ui.js';
 import * as M from '../../core/motore.js';
 import * as A from '../../core/accesso.js';
@@ -25,8 +25,7 @@ const fatto = (c, testo) => { setEsito('facile', testo); c.ridisegna(); };
 /** Stato di un servizio in parole semplici. */
 function statoSv(sv) {
   if (!sv) return ['neu', 'Spento'];
-  if (sv.stato === 'In revisione KeiPRO' || sv.prezziInRevisione) return ['warn', 'In attesa di KeiPRO'];
-  if (sv.stato === 'Pubblicato' && sv.online !== false) return ['ok', 'Online'];
+  if ((sv.stato === 'Pubblicato' || sv.stato === 'In revisione KeiPRO') && sv.online !== false) return ['ok', 'Online'];
   return ['neu', 'Spento'];
 }
 const pill = ([k, t]) => h('span', { class: 'stato ' + k, 'data-facile-stato': t, stile: 'font-size:15px;padding:6px 12px;border-radius:999px;font-weight:600;background:' + (k === 'ok' ? '#E3F7E8;color:#1B7A32' : k === 'warn' ? '#FFF4D6;color:#8A5A00' : '#EEE;color:#555') }, t);
@@ -98,7 +97,7 @@ function formNoleggio(c, sede, sv, mz) {
       if (!(m.servizi || []).includes(v.id)) m.servizi = [...(m.servizi || []), v.id];
     });
     st.aperto = null; st.b = null;
-    fatto(c, sv ? 'Noleggio aggiornato' : 'Noleggio pronto: KeiPRO lo controlla e lo mette online, di solito in giornata');
+    fatto(c, sv ? 'Noleggio aggiornato: è già online' : 'Noleggio online: i piloti lo vedono e prenotano');
   };
   return h('div', { stile: 'display:flex;flex-direction:column;gap:14px' },
     campo('Che kart hai?', inp(b, 'kart', { ph: 'es. SODI Sport 390', id: 'kart', largo: true })),
@@ -117,8 +116,8 @@ function formNoleggio(c, sede, sv, mz) {
 function interruttore(c, sv, id) {
   const acceso = sv.online !== false && (sv.stato === 'Pubblicato' || sv.stato === 'In revisione KeiPRO');
   return h('button', { class: 'btn', id, stile: STILE.grande, role: 'switch', 'aria-checked': String(acceso), onClick: () => {
-    c.F.scriviSede(c.pid, s => { const v = s.servizi.find(x => x.id === sv.id); if (acceso) v.online = false; else { v.online = true; if (v.stato !== 'In revisione KeiPRO') v.stato = 'Pubblicato'; } });
-    fatto(c, acceso ? 'Spento: i piloti non lo vedono più' : 'Acceso' + (sv.giaPubblicato ? '' : ': KeiPRO lo controlla e lo mette online'));
+    c.F.scriviSede(c.pid, s => { const v = s.servizi.find(x => x.id === sv.id); if (acceso) v.online = false; else { v.online = true; v.stato = 'Pubblicato'; v.giaPubblicato = true; } });
+    fatto(c, acceso ? 'Spento: i piloti non lo vedono più' : 'Acceso: i piloti lo vedono e prenotano');
   } }, acceso ? 'Spegni' : 'Accendi');
 }
 
@@ -147,7 +146,7 @@ function proprio(c, sede, puo) {
       Object.assign(v, { capacitaModo: 'giorno', capacita: posti, durata: Math.max(1, A.minuti(v.fasce[0])) });
     });
     st.aperto = null; st.b = null;
-    fatto(c, sv ? 'Prezzi e orari salvati' + (sv.giaPubblicato ? ' (i prezzi nuovi li approva KeiPRO)' : '') : 'Pronto: KeiPRO lo controlla e lo mette online, di solito in giornata');
+    fatto(c, sv ? 'Prezzi e orari salvati: sono già online' : 'Aperto: i piloti con il loro kart possono prenotare');
   };
   const b = st.b;
   return h('section', { stile: STILE.box, 'data-facile': 'proprio' },
