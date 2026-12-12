@@ -140,6 +140,12 @@ export function gestionale(sessione, circuito) {
   if (cache.soloRental) return { ctx, dati: { soloRental: true, slug: c.slug, nomeCircuito: c.nome, sedi: [{ id: circuito, nome: c.nome }], personale: [], sede: null } };
   return { ctx, dati: sede ? { slug: c.slug, nomeCircuito: c.nome, personale: [], sedi: [{ id: circuito, nome: c.nome }], sede, mascherato: ctx.tipo === 'delega' && !(ctx.permessi || []).includes('dati_personali') } : null };
 }
+// CAT-MODELLI-01: modelli di kart e di servizio del catalogo KeiPRO (keipaddock.catalogo_modelli); undefined = in caricamento
+let cacheModelli;
+export function catalogoModelli() {
+  if (cacheModelli === undefined) { cacheModelli = null; rpc('catalogo_modelli', {}).then(d => { cacheModelli = d || { kart: [], servizi: [] }; notifica('modelli'); }, () => { cacheModelli = { kart: [], servizi: [] }; }); }
+  return cacheModelli;
+}
 // POS-01: posizione e lunghezza della pista dal catalogo (keipaddock.pista_circuito); undefined = in caricamento, null = non letta
 const cachePista = {};
 export function pistaCircuito(circuito) {

@@ -4,6 +4,7 @@ import { h, riga, stato, sezione } from '../../core/ui.js';
 import { ICONE } from '../../core/ui.js';
 import { puoAdmin } from '../../core/permessi.js';
 import { sezioneAdmin } from './_sezione.js';
+import { vistaModelli } from './catalogo-modelli.js';
 
 const verifiche = {};
 
@@ -41,7 +42,6 @@ export default {
         (c.F.tassonomia ? c.F.tassonomia(c.sessione) : []).map(x => riga({ tipo: x.cerchio, titolo: x.voci.length ? x.voci.join(' · ') : 'Nessuna voce', sotto: x.nota || 'Tassonomia versionata · ancorata al motorsport', st: x.voci.length ? null : 'warn', stParola: x.voci.length ? null : 'Decisione aperta' })),
         !c.F.tassonomia ? h('p', { class: 'nota-ruolo' }, 'Tassonomia non ancora collegata al database: si vede solo nell’anteprima dimostrativa.') : null,
         h('p', { class: 'piccolo' }, 'Nomi della tassonomia ed elenco dei casi sensibili da confermare. Nessuna approvazione automatica per i casi sensibili.')) },
-      { id: 'mod', t: 'Modelli', render: () => h('div', { stile: 'display:flex;flex-direction:column;gap:8px' },
-        [['Noleggio a turni', 'Unità singola'], ['Prove libere', 'Capacità'], ['Gruppo', 'Capacità con referente'], ['Corso', 'Persona']].map(([m, r]) => riga({ tipo: 'Modello di servizio', titolo: m, sotto: 'Tipo di risorsa: ' + r + ' · prezzo uguale su tutti i canali, congelato alla prenotazione' }))) },
+      { id: 'mod', t: 'Modelli', render: (c) => vistaModelli(c) },   // CAT-MODELLI-01: kart e servizi, aggiunti dalla Direzione
     ] }),
 };

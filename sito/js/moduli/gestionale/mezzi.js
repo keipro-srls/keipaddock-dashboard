@@ -123,6 +123,22 @@ const campo = (id, et, input, nota) => h('div', { class: 'campo' }, h('label', {
 const inp = (b, k, id, at = {}) => h('input', { id, value: b[k] == null ? '' : String(b[k]), onInput: e => { b[k] = e.target.value; }, ...at });
 const txt = (b, k, id) => h('textarea', { id, onInput: e => { b[k] = e.target.value; } }, b[k] || '');
 
+// CAT-MODELLI-01: i modelli di kart del catalogo KeiPRO (Dashboard › Catalogo › Modelli) compilano la scheda; si può sempre scrivere a mano.
+function dalCatalogo(c, b, dis) {
+  if (!b.nuovo || b.categoria !== 'Kart' || !c.F.catalogoModelli) return null;
+  const cat = c.F.catalogoModelli();
+  const kart = cat && cat.kart ? cat.kart.filter(k => k.attivo) : [];
+  if (!kart.length) return null;
+  return campo('sc-cat', 'Dal catalogo KeiPRO', h('select', { id: 'sc-cat', disabled: dis, onChange: e => {
+    const k = kart.find(x => x.id === e.target.value); if (!k) return;
+    Object.assign(b, { marca: k.marca, modello: k.modello, nome: b.nome || k.marca + ' ' + k.modello, motore: k.motore || '', cilindrata: k.cilindrata ?? '', potenza: k.potenza || '',
+      eta: k.eta_min ?? '', altezza: k.altezza_min ?? '' });
+    if (b.tipologia === 'nuova' && !b.nuovaTip) b.nuovaTip = k.marca + ' ' + k.modello;
+    c.ridisegna(); } },
+    h('option', { value: '' }, 'Scegli un modello oppure scrivi a mano…'), kart.map(k => h('option', { value: k.id }, k.marca + ' ' + k.modello + (k.cilindrata ? ' · ' + k.cilindrata + ' cc' : '')))),
+    'Compila marca, modello, motore, cilindrata, età e altezza minime: puoi correggere tutto prima di salvare.');
+}
+
 export function schedaCompleta(c, sede, mod, prezzi) {
   const b = st.bozza;
   const tipCat = sede.tipologie.filter(t => t.categoria === b.categoria && !t.propri && !t.archiviata);
@@ -196,6 +212,7 @@ export function schedaCompleta(c, sede, mod, prezzi) {
           tipCat.map(t => h('option', { value: t.id, selected: t.id === b.tipologia ? true : null }, t.nome)), h('option', { value: 'nuova', selected: b.tipologia === 'nuova' ? true : null }, 'Nuova tipologia…')),
           'Regole del catalogo comune: compatibilità in pista ereditata dalla categoria; si cambia in Amministrazione › Catalogo completo.'),
         b.tipologia === 'nuova' ? campo('sc-ntip', 'Nome della nuova tipologia', inp(b, 'nuovaTip', 'sc-ntip', { disabled: dis })) : null,
+        dalCatalogo(c, b, dis),
         campo('sc-nome', 'Nome commerciale', inp(b, 'nome', 'sc-nome', { disabled: dis })),
         campo('sc-marca', 'Marca', inp(b, 'marca', 'sc-marca', { disabled: dis })),
         campo('sc-mod', 'Modello', inp(b, 'modello', 'sc-mod', { disabled: dis }))),
