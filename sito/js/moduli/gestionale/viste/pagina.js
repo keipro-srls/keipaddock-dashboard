@@ -13,7 +13,7 @@ const st = { bozza: null, sede: null, esito: '', errore: '' };
 
 function inBozza(p) {
   return { descrizione: typeof p.descrizione === 'string' ? p.descrizione : (p.descrizione && p.descrizione.it) || '', regione: p.regione || '', provincia: p.provincia || '', foto: typeof p.foto === 'string' ? p.foto : '',
-    strutture: (p.strutture || []).map(x => ({ id: x.id, tipo: x.tipo, nome: x.nome || '', descrizione: x.descrizione || '', orari: x.orari || '', telefono: x.telefono || '', foto: x.foto || '', prenotabile: !!x.prenotabile })) };
+    strutture: (p.strutture || []).map(x => ({ id: x.id, tipo: x.tipo, modulo: x.modulo || null, nome: x.nome || '', descrizione: x.descrizione || '', orari: x.orari || '', telefono: x.telefono || '', foto: x.foto || '', prenotabile: !!x.prenotabile })) };
 }
 function inPortale(b, pubblicato) {
   const foto = b.foto.trim() || null;   // il portale usa una sola foto di copertina (portale.foto, indirizzo)
@@ -25,7 +25,7 @@ function inPortale(b, pubblicato) {
   for (const x of b.strutture) {
     if (!x.nome.trim()) return { errore: 'Servizi della pista: ogni servizio ha un nome' };
     if (x.foto.trim() && !/^https:\/\//.test(x.foto.trim())) return { errore: 'Servizi della pista: foto solo con indirizzo https://' };
-    const o = { id: x.id, tipo: x.tipo, nome: x.nome.trim(), descrizione: x.descrizione.trim() || null, orari: x.orari.trim() || null, telefono: x.telefono.trim() || null, foto: x.foto.trim() || null, prenotabile: !!x.prenotabile };
+    const o = { id: x.id, tipo: x.tipo, modulo: x.modulo || null, nome: x.nome.trim(), descrizione: x.descrizione.trim() || null, orari: x.orari.trim() || null, telefono: x.telefono.trim() || null, foto: x.foto.trim() || null, prenotabile: !!x.prenotabile };
     for (const k of Object.keys(o)) if (o[k] === null) delete o[k];
     strutture.push(o);
   }
@@ -67,6 +67,7 @@ function servizi(c, b, dis) {
     h('p', { class: 'piccolo', stile: 'margin:0' }, 'Ristorante, bar, hotel, eventi aziendali…: compaiono sulla pagina. Se sono prenotabili, il pilota con l’account manda una richiesta che trovi in «Richieste dei servizi». Si pagano alla pista.'),
     b.strutture.map((x, i) => {
       const mod = moduloDi(cat, x.tipo), si = mod !== 'nessuno';
+      x.modulo = mod;   // il sito pubblico non legge il catalogo: il modulo viaggia con il servizio
       return h('div', { 'data-struttura': x.id, stile: 'display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line);padding-top:10px' },
         h('span', { class: 'piccolo' }, ((cat.find(k => k.id === x.tipo) || {}).nome || x.tipo) + ' · ' + (MODULI[mod] || MODULI.generica).it),
         h('div', { class: 'griglia2' }, ins(x, 'nome', 'Nome', { maxlength: '60', 'data-campo': 'nome' }), ins(x, 'orari', 'Orari', { maxlength: '80', placeholder: 'Es. 12:00–15:00 · 19:30–23:00' }),
@@ -80,7 +81,7 @@ function servizi(c, b, dis) {
     dis ? null : h('label', { class: 'campo', stile: 'display:flex;flex-direction:column;gap:4px;max-width:360px' }, h('span', null, 'Aggiungi un servizio'),
       h('select', { 'data-aggiungi-struttura': '', onChange: e => {
         const t = attivi.find(k => k.id === e.target.value); if (!t) return;
-        b.strutture.push({ id: 'st-' + Math.random().toString(36).slice(2, 8), tipo: t.id, nome: t.nome, descrizione: '', orari: '', telefono: '', foto: '', prenotabile: t.modulo !== 'nessuno' });
+        b.strutture.push({ id: 'st-' + Math.random().toString(36).slice(2, 8), tipo: t.id, modulo: t.modulo, nome: t.nome, descrizione: '', orari: '', telefono: '', foto: '', prenotabile: t.modulo !== 'nessuno' });
         c.ridisegna(); } },
         h('option', { value: '' }, 'Scegli dal catalogo KeiPRO…'), attivi.map(t => h('option', { value: t.id }, t.nome)))));
 }
