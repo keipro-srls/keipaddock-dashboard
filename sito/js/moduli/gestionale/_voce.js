@@ -14,6 +14,7 @@ export function testata(c, voce, titolo, sotto, destra) {
     esitoUltimo.voce === voce && esitoUltimo.t ? esito(esitoUltimo.t) : null,
   ];
 }
+export function esitoDi(voce) { return esitoUltimo.voce === voce && esitoUltimo.t ? esito(esitoUltimo.t) : null; }
 export function pulisci() { esitoUltimo = { voce: null, t: '' }; }
 export function nessunDato(c) {
   return h('p', { class: 'testo2' }, 'Nessun dato dimostrativo per ' + c.F.nomePartner(c.pid) + '.');

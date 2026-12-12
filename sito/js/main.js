@@ -192,6 +192,7 @@ function disegna() {
   document.body.classList.toggle('p-doc', parti[0] === 'portale');
   // identità KeiPaddock nel portale e nel Manager; l'Admin resta KeiPaddock
   document.body.classList.toggle('ikm', parti[0] === 'p');
+  document.body.classList.remove('host');
   if (parti[0] === 'p' || (parti[0] === 'portale' && parti[1] === 'mie')) cssPlus();
   favicon('assets/favicon.svg');
   if (parti[0] === 'portale') { portale(parti); return; }
@@ -240,6 +241,10 @@ function disegna() {
     contenuto = accessoNegato('Nessun accesso', 'Il profilo non ha ruoli riconosciuti in KeiPaddock. Nel dubbio l’accesso è negato.', false);
   }
   document.title = (titoloPag ? titoloPag + ' · ' : '') + (area === 'partner' ? 'KeiPaddock Manager' : 'KeiPaddock');
+
+  // ═══ HOST-01 (Salvo 12/12/2026, «qui hai il gestionale di Airbnb… fallo su tutte le piste»): il Manager delle piste come il gestionale host di Airbnb.
+  // In alto quattro schede (Oggi, Calendario, La tua pista, Prenotazioni), la pista a destra e il «Menu» con tutto il resto; sul telefono la barra in basso.
+  if (area === 'partner') { app.append(...gusciHost({ voci, attiva, contenuto, pid, g: gCorrente, ctxPartner, titoloPag })); return; }
 
   // ---------- barra laterale
   const chiN = ruoloInternoValido(sessione.interno) ? RUOLI_INTERNI[sessione.interno] : sessione.membri[0] ? { nome: RUOLI_PARTNER[sessione.membri[0].ruolo].nome, sotto: F.nomePartner(sessione.membri[0].partnerId), ini: sessione.membri[0].ruolo === 'titolare' ? 'T' : 'O' } : { nome: 'Ruolo non riconosciuto', sotto: 'nessun accesso', ini: '?' };
@@ -301,6 +306,54 @@ function disegna() {
   }
 }
 
+const SCHEDE_HOST = [['oggi', 'Oggi'], ['calendario', 'Calendario'], ['facile', 'La tua pista'], ['prenotazioni', 'Prenotazioni']];
+let menuHost = false;
+function gusciHost({ voci, attiva, contenuto, pid, g, ctxPartner }) {
+  const schede = SCHEDE_HOST.map(([id, t_]) => voci.find(v => v.m.id === id) && [id, t_]).filter(Boolean);
+  const sede = g && g.dati && g.dati.sede, slug = sede && sede.portale && sede.portale.pubblicato && sede.portale.slug;
+  const ora = F.oggi(), mese = ora.slice(0, 7);
+  const delMese = sede ? (sede.prenotazioni || []).filter(b => String(b.data || '').slice(0, 7) === mese && !['Cancellata', 'Rifiutata'].includes(b.stato)) : [];
+  const piste = (sessione.membri || []);
+  const scegli = piste.length > 1 ? h('label', { class: 'host-pista' }, h('span', { class: 'vh' }, 'Pista'),
+    h('select', { 'aria-label': 'Pista', 'data-host-pista': '', onChange: e => { location.hash = '#/p/' + e.target.value + '/' + (attiva || 'oggi'); } },
+      piste.map(m => [m.partnerId, F.nomePartner(m.partnerId) || 'Pista']).sort((a, b) => String(a[1]).localeCompare(String(b[1]))).map(([id, n]) => h('option', { value: id, selected: id === pid ? true : null }, n))))
+    : h('span', { class: 'host-pista-nome' }, F.nomePartner(pid) || '');
+  const testata = h('header', { class: 'host-testa' },
+    h('a', { class: 'host-logo', href: '#/p/' + pid + '/oggi', 'aria-label': 'KeiPaddock Manager, Oggi' }, h('img', { src: logoIkerbs(), alt: 'KeiPaddock', width: 153, height: 22 }), h('span', null, 'Manager')),
+    h('nav', { class: 'host-schede', 'aria-label': 'Sezioni principali' }, schede.map(([id, t_]) => { const v = voci.find(x => x.m.id === id); return h('a', { href: '#/p/' + pid + '/' + id, 'aria-current': attiva === id || (id === 'prenotazioni' && attiva === 'nuova') ? 'page' : null }, t(t_),
+      v && v.conta && v.conta.n ? h('span', { class: 'conta ' + (v.conta.lvl >= 3 ? 'stop' : v.conta.lvl === 2 ? 'warn' : '') }, String(v.conta.n)) : null); })),
+    h('div', { class: 'host-destra' }, scegli,
+      slug ? h('a', { class: 'host-mostra', href: 'https://keipaddock.com/#pista-' + slug, target: '_blank', rel: 'noopener' }, 'Vedi la pagina') : null,
+      h('button', { class: 'host-menu-btn', type: 'button', 'aria-label': 'Menu', 'aria-haspopup': 'dialog', 'aria-expanded': String(menuHost), 'data-host-menu': '', onClick: () => { menuHost = !menuHost; disegna(); } },
+        icona('M3 6h18M3 12h18M3 18h18', 18, { spessore: '2' }), h('span', { class: 'host-ini', 'aria-hidden': 'true' }, String((sessione.nome || '?')[0]).toUpperCase()))));
+  const altre = voci.filter(v => !v.m.nascosta && !SCHEDE_HOST.some(([id]) => id === v.m.id));
+  const menu = menuHost ? h('div', { class: 'host-velo', onClick: e => { if (e.target === e.currentTarget) { menuHost = false; disegna(); } } },
+    h('aside', { class: 'host-menu', role: 'dialog', 'aria-label': 'Menu' },
+      h('div', { class: 'host-menu-testa' }, h('h2', null, 'Menu'), h('button', { class: 'host-chiudi', type: 'button', 'aria-label': 'Chiudi il menu', onClick: () => { menuHost = false; disegna(); } }, '✕')),
+      h('div', { class: 'host-carte' },
+        h('a', { class: 'host-carta', href: '#/p/' + pid + '/prenotazioni', onClick: () => { menuHost = false; } }, h('b', null, 'Prenotazioni'), h('span', null, new Date(ora).toLocaleDateString('it-IT', { month: 'long', year: 'numeric' })), h('strong', null, String(delMese.length))),
+        h('a', { class: 'host-carta', href: slug ? 'https://keipaddock.com/#pista-' + slug : '#/p/' + pid + '/facile', target: slug ? '_blank' : null, rel: slug ? 'noopener' : null }, h('b', null, 'La pagina della pista'), h('span', null, slug ? 'keipaddock.com' : 'non ancora online'), h('strong', null, slug ? 'Apri' : '—'))),
+      h('nav', { class: 'host-voci', 'aria-label': 'Altre sezioni' }, altre.map((v, i, l) => [v.m.gruppo && (i === 0 || l[i - 1].m.gruppo !== v.m.gruppo) ? h('div', { class: 'host-gruppo' }, t(v.m.gruppo)) : null,
+        h('a', { class: 'host-voce', href: v.href, 'aria-current': v.m.id === attiva ? 'page' : null, onClick: () => { menuHost = false; } }, icona(v.m.icona, 22), h('span', null, t(v.m.titolo)),
+          v.conta && v.conta.n ? h('span', { class: 'conta ' + (v.conta.lvl >= 3 ? 'stop' : v.conta.lvl === 2 ? 'warn' : '') }, String(v.conta.n)) : null)])),
+      h('div', { class: 'host-fondo' },
+        h('button', { class: 'host-voce', type: 'button', onClick: () => { menuHost = false; const att = LINGUE.filter(l => l.attiva); const i = att.findIndex(l => l.id === lingua()); cambiaLingua(att[(i + 1) % att.length].id); disegna(); } }, icona('M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18', 22), h('span', null, t('Lingua') + ' · ' + lingua().toUpperCase())),
+        h('button', { class: 'host-voce', type: 'button', onClick: () => { menuHost = false; cambiaTema(); } }, icona(ICONE.tema, 22), h('span', null, t('Tema'))),
+        h('button', { class: 'host-voce', type: 'button', onClick: esci }, icona(ICONE.esci, 22), h('span', null, 'Esci'))))) : null;
+  const fasce = [];
+  if (erroreServer) fasce.push(h('div', { class: 'fascia-p0', role: 'alert' }, h('b', { stile: 'font-weight:600' }, 'Il server non ha accettato l’operazione'), h('span', null, erroreServer),
+    h('button', { class: 'btn', onClick: () => { erroreServer = null; disegna(); } }, 'Ho capito')));
+  if (ctxPartner && ctxPartner.tipo === 'delega') fasce.push(h('div', { class: 'fascia-delega', role: 'status' }, h('span', null, h('b', { stile: 'font-weight:600' }, 'Stai agendo per conto di ' + F.nomePartner(pid))), h('button', { onClick: terminaDelega }, 'Termina')));
+  if (g && g.dati && g.dati.sedi.length > 1) fasce.push(h('div', { class: 'fascia-sede', role: 'region', 'aria-label': 'Sede operativa' }, h('label', { for: 'sel-sede' }, t('Sede')),
+    h('select', { id: 'sel-sede', onChange: e => { F.scegliSede(pid, e.target.value); disegna(); } }, g.dati.sedi.map(s => h('option', { value: s.id, selected: g.dati.sede && s.id === g.dati.sede.id ? true : null }, s.nome)))));
+  const basso = h('nav', { class: 'host-basso', 'aria-label': 'Sezioni principali' },
+    schede.map(([id, t_]) => h('a', { href: '#/p/' + pid + '/' + id, 'aria-current': attiva === id ? 'page' : null }, icona((voci.find(v => v.m.id === id) || { m: {} }).m.icona || ICONE.altro, 22), t(t_))),
+    h('button', { type: 'button', 'data-host-menu': '', onClick: () => { menuHost = true; disegna(); } }, icona('M3 6h18M3 12h18M3 18h18', 22, { spessore: '2' }), 'Menu'));
+  document.body.classList.add('host');
+  return [banda(), h('a', { class: 'vh', href: '#contenuto' }, 'Vai al contenuto'), testata, fasce.length ? h('div', { class: 'host-fasce' }, fasce) : null,
+    h('main', { class: 'host-pagina pagina', id: 'contenuto', tabindex: '-1', 'data-voce': attiva }, contenuto), basso, menu].filter(Boolean);
+}
+
 // ═══ PADDOCK-DASHBOARD-01 · selettore della pista e ricerca globale (Cmd+K): codice nel modulo dell'Admin (T7: la pagina pubblica non pesa di più)
 let pisteChieste = false, DB = null;
 const barra = () => DB || (RA && (DB = RA.creaBarraDashboard({ F, ss, disegna, t })));
@@ -338,7 +391,7 @@ function foglioAltro(area, voci) {
     h('button', { class: 'btn', onClick: chiudi, stile: 'margin-top:8px' }, 'Chiudi'));
 }
 
-window.addEventListener('hashchange', () => { altroAperto = false; if (DB) DB.chiudi(true); aggiorna(); if (document.body.classList.contains('p-doc')) window.scrollTo(0, 0); document.getElementById('contenuto')?.focus({ preventScroll: true }); });
+window.addEventListener('hashchange', () => { altroAperto = false; menuHost = false; if (DB) DB.chiudi(true); aggiorna(); if (document.body.classList.contains('p-doc')) window.scrollTo(0, 0); document.getElementById('contenuto')?.focus({ preventScroll: true }); });
 matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => disegna());
 
 // ═══ Modalità reale: accesso con l'account KartLab Pro ═══
