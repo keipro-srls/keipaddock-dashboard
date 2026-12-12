@@ -25,7 +25,7 @@ export const PERMESSI_AGGIUNTIVI = ['prezzi', 'riapertura', 'catalogo', 'rapport
 // KeiPaddock, gestionale dell'ecosistema (1/12/2026): stessa logica D4
 /* KartLab Pro: il Box in sola lettura */
 const SEZIONI_KLP = ['klp-oggi', 'klp-persone', 'klp-soldi', 'klp-comunicazione', 'klp-sito', 'klp-piste', 'klp-tecnica', 'ikb-circuiti', 'preventivi'];
-export const SEZIONI_ADMIN = ['control-room', 'approvazioni', 'ecosistema', 'home', 'persone', 'partner', 'professionisti-dir', 'soldi', 'economia', 'resa-piste', 'calendario-pagamenti', 'prezzi', 'social', 'sagome', 'comunicazioni', 'squadra', 'catalogo', 'operativita', 'conformita', 'configurazione', ...SEZIONI_KLP];
+export const SEZIONI_ADMIN = ['control-room', 'approvazioni', 'ecosistema', 'home', 'persone', 'partner', 'professionisti-dir', 'richieste-piste', 'soldi', 'economia', 'resa-piste', 'calendario-pagamenti', 'prezzi', 'social', 'sagome', 'comunicazioni', 'squadra', 'catalogo', 'operativita', 'conformita', 'configurazione', ...SEZIONI_KLP];
 const NASCOSTE = { ass: ['economia', 'resa-piste', 'calendario-pagamenti', 'conformita', 'soldi', 'prezzi', 'squadra', 'klp-soldi', 'klp-tecnica', 'preventivi'],
   tec: ['catalogo', 'economia', 'resa-piste', 'calendario-pagamenti', 'soldi', 'prezzi', 'persone', 'social', 'squadra', ...SEZIONI_KLP.slice(0, 5), 'preventivi'] };
 // PADDOCK-DASHBOARD-01 · reparti: per Commerciale e Marketing si elencano le sezioni VISTE (tutto il resto è negato).
@@ -34,7 +34,7 @@ const SOLO = {
   mkt: ['control-room', 'ecosistema', 'klp-persone', 'klp-comunicazione', 'klp-sito', 'social', 'sagome', 'comunicazioni'],
 };
 // Margini, versamenti alle piste e approvazioni: solo la Direzione (Salvo, 10/12/2026, PADDOCK-DASHBOARD-01 punto 6).
-export const SOLO_DIREZIONE = ['approvazioni', 'resa-piste', 'professionisti-dir'];
+export const SOLO_DIREZIONE = ['approvazioni', 'resa-piste', 'professionisti-dir', 'richieste-piste'];
 
 export function ruoloInternoValido(r) { return Object.prototype.hasOwnProperty.call(RUOLI_INTERNI, r); }
 

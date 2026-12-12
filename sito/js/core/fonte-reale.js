@@ -559,5 +559,14 @@ export function professionistiDirezione() {
   if (cacheProDir.errore && !cacheProDir.l) return null;
   return cacheProDir.l || undefined;
 }
+// AGGIUNGI-01 · richieste delle piste (Direzione)
+const cacheRP = { l: null, chiesto: false, errore: false };
+async function caricaRichiestePiste() { cacheRP.l = (await rpc('richieste_piste_direzione')) || []; return cacheRP.l; }
+export function richiestePiste() {
+  if (!cacheRP.l && !cacheRP.chiesto) { cacheRP.chiesto = true; caricaRichiestePiste().then(() => notifica('richieste-piste'), () => { cacheRP.errore = true; notifica('richieste-piste'); }); }
+  if (cacheRP.errore && !cacheRP.l) return null;
+  return cacheRP.l || undefined;
+}
+export const statoRichiestaPista = (id, stato) => rpc('richiesta_pista_stato', { p_id: id, p_stato: stato }).then(() => caricaRichiestePiste()).then(() => notifica('richieste-piste'), () => {});
 export const decidiProfessionista = (sessione, id, stato, motivo) => rpc('professionista_decidi', { p_id: id, p_stato: stato, p_motivo: motivo || null })
   .then(r => (r && r.ok ? caricaProfessionistiDirezione().then(() => { notifica('professionisti'); return r; }) : r), e => ({ ok: false, motivo: e.message }));
