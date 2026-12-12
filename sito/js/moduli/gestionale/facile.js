@@ -10,6 +10,7 @@ import * as A from '../../core/accesso.js';
 import { puoPartner } from '../../core/permessi.js';
 import { testata, setEsito , esitoDi } from './_voce.js';
 import * as I from '../../core/immagini.js';
+import * as TF from './pista-thefork.js';
 
 const st = { aperto: null, b: null, caricando: null, scegli: null, anteprima: {} };
 const nid = (s, p) => s.id + '-' + p + Date.now().toString(36) + Math.floor(Math.random() * 1e3);
@@ -308,8 +309,8 @@ function fotoLogo(c, sede, puo) {
   };
   const bottone = (k, et) => puo ? h('label', { class: 'btn pieno', stile: STILE.grande + ';display:inline-flex;align-items:center;cursor:pointer;align-self:flex-start', for: 'fac-' + k },
     st.caricando === k ? 'Carico…' : et, h('input', { id: 'fac-' + k, type: 'file', accept: I.ACCETTA, stile: 'position:absolute;width:1px;height:1px;opacity:0', onChange: e => { const f = e.target.files[0]; e.target.value = ''; carica(k, f); } })) : null;
-  return h('section', { stile: STILE.box, 'data-facile': 'foto' },
-    h('h2', { stile: STILE.tit }, 'Foto e logo'),
+  return h('section', { stile: STILE.box, 'data-facile': 'copertina' },
+    h('h2', { stile: STILE.tit }, 'Copertina e logo'),
     h('div', { stile: 'display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start' },
       h('div', { stile: 'display:flex;flex-direction:column;gap:10px' },
         foto ? h('img', { src: foto, alt: 'Foto della pista', stile: 'width:280px;height:170px;object-fit:cover;border-radius:16px' }) : h('div', { stile: 'width:280px;height:170px;border-radius:16px;background:#EEE;display:flex;align-items:center;justify-content:center;color:#666' }, 'Nessuna foto'),
@@ -352,7 +353,8 @@ function orari(c, sede, puo) {
 }
 
 // Salvo 11/12/2026 (stile Airbnb): una cosa per schermata, con «Avanti». 1 Foto e logo · 2 Cosa vendi · 3 Accessori · 4 Orari · 5 Fatto.
-const PASSI = [['foto', 'Foto e logo'], ['vendi', 'Cosa vendi'], ['accessori', 'Accessori'], ['orari', 'Orari'], ['fatto', 'Fatto']];
+// TheFork (Salvo 12/12/2026): Le mie foto · Profilo · Servizi (panoramica e «Crea un servizio» a 5 passi) · Accessori · Esperienze ed eventi · Orari · Pagina pubblica.
+const PASSI = [['foto', 'Le mie foto'], ['profilo', 'Profilo'], ['servizi', 'Servizi'], ['accessori', 'Accessori'], ['esperienze', 'Esperienze ed eventi'], ['orari', 'Orari'], ['fatto', 'Fatto']];
 let passo = 'foto', ultimoIndirizzo = null;
 function riepilogo(c, sede) {
   const p = sede.portale || {}, on = vendibili(sede).filter(online), nEx = (sede.extra || []).filter(e => e.attivo && !e.archiviato && !e.attrezzatura).length;
@@ -362,8 +364,8 @@ function riepilogo(c, sede) {
   return h('section', { stile: STILE.box, 'data-facile': 'fatto' },
     h('h2', { stile: STILE.tit }, on.length ? 'La tua pista è pronta' : 'Manca poco'),
     h('ul', { stile: 'list-style:none;margin:0;padding:0' },
-      voce(/^https:/.test(p.foto || ''), 'Foto della pista', 'foto'), voce(/^https:/.test(p.logo || ''), 'Logo', 'foto'),
-      voce(on.length > 0, on.length ? (on.length === 1 ? '1 cosa in vendita online' : on.length + ' cose in vendita online') : 'Niente in vendita online', 'vendi'),
+      voce(/^https:/.test(p.foto || ''), 'Foto della pista', 'foto'), voce(/^https:/.test(p.logo || ''), 'Logo', 'foto'), voce(!!TF.profiloDi(sede).trasporti, 'Come arrivare (Profilo)', 'profilo'),
+      voce(on.length > 0, on.length ? (on.length === 1 ? '1 cosa in vendita online' : on.length + ' cose in vendita online') : 'Niente in vendita online', 'servizi'),
       voce(true, nEx ? (nEx === 1 ? '1 accessorio' : nEx + ' accessori') : 'Nessun accessorio (facoltativi)', 'accessori'),
       voce((sede.cfg.orari.fasce || []).length > 0, 'Orari di apertura', 'orari')),
     p.pubblicato && p.slug ? h('p', { stile: 'font-size:18px;margin:0' }, 'I piloti la vedono qui: ', h('a', { href: 'https://keipaddock.com/circuito/' + p.slug + '/', target: '_blank', rel: 'noopener' }, 'keipaddock.com/circuito/' + p.slug))
@@ -374,27 +376,34 @@ function vai(c, id) { passo = id; c.vai('#/p/' + c.pid + '/facile/' + id); }
 function pagina(c) {
   const sede = c.dati && c.dati.sede;
   if (!sede) return h('div', null, testata(c, 'facile', 'La tua pista'), h('p', { class: 'testo2' }, 'Dati del circuito non disponibili.'));
-  if (c.id && PASSI.some(x => x[0] === c.id) && c.id !== ultimoIndirizzo) passo = c.id;
+  const idc = c.id === 'vendi' ? 'servizi' : c.id;   // vecchi collegamenti a «Cosa vendi»
+  if (idc && PASSI.some(x => x[0] === idc) && c.id !== ultimoIndirizzo) passo = idc;
+  if (passo === 'vendi') passo = 'servizi';
   ultimoIndirizzo = c.id || null;
   const puoCat = puoPartner(c.ctx, 'catalogo.modifica') && puoPartner(c.ctx, 'prezzi.varia'), puoSede = puoPartner(c.ctx, 'sede.configura'), puoOrari = puoPartner(c.ctx, 'calendario.configura');
   const n = PASSI.findIndex(x => x[0] === passo), prec = PASSI[n - 1], succ = PASSI[n + 1];
-  const corpo = { foto: () => fotoLogo(c, sede, puoSede), vendi: () => cosaVendi(c, sede, puoCat), accessori: () => accessori(c, sede, puoCat), orari: () => orari(c, sede, puoOrari), fatto: () => riepilogo(c, sede) }[passo]();
+  const U = { st, fatto, formAccesso, bozzaAccesso };
+  const corpo = { foto: () => TF.fotoPanel(c, sede, puoSede, U, fotoLogo(c, sede, puoSede)), profilo: () => TF.profiloPanel(c, sede, puoSede, U), servizi: () => TF.serviziPanel(c, sede, puoCat, U),
+    accessori: () => accessori(c, sede, puoCat), esperienze: () => TF.esperienzePanel(c, sede, puoSede, U), orari: () => orari(c, sede, puoOrari), fatto: () => riepilogo(c, sede) }[passo]();
   // HOST-01 (Salvo 12/12/2026, «come il gestionale di Airbnb»): l'editor della pista. A sinistra i riquadri con il riassunto, a destra quello scelto.
   const p = sede.portale || {}, on = vendibili(sede).filter(online), nEx = (sede.extra || []).filter(e => e.attivo && !e.archiviato && !e.attrezzatura).length;
   const fasce = (sede.cfg.orari.fasce || []).map(f => f.da + '–' + f.a).join(', ');
   const riassunto = {
-    foto: () => h('div', { class: 'ed-foto' }, /^https:/.test(p.foto || '') ? h('img', { src: p.foto, alt: '' }) : h('span', null, 'Nessuna foto'), /^https:/.test(p.logo || '') ? h('img', { class: 'ed-logo', src: p.logo, alt: 'Logo' }) : null),
-    vendi: () => h('span', null, on.length ? on.slice(0, 3).map(x => x.nome).join(' · ') + (on.length > 3 ? ' · +' + (on.length - 3) : '') : 'Niente in vendita online'),
+    foto: () => h('div', { class: 'ed-foto' }, /^https:/.test(p.foto || '') ? h('img', { src: p.foto, alt: '' }) : h('span', null, 'Nessuna foto'), /^https:/.test(p.logo || '') ? h('img', { class: 'ed-logo', src: p.logo, alt: 'Logo' }) : null,
+      h('small', { class: 'ed-n' }, TF.riassunti.foto(sede) + ' foto')),
+    profilo: () => h('span', null, TF.riassunti.profilo(sede)),
+    servizi: () => h('span', null, TF.riassunti.servizi(sede)),
+    esperienze: () => h('span', null, TF.riassunti.esperienze(sede)),
     accessori: () => h('span', null, nEx ? (nEx === 1 ? '1 accessorio' : nEx + ' accessori') : 'Nessun accessorio'),
     orari: () => h('span', null, fasce || 'Orari da impostare'),
     fatto: () => h('span', null, p.pubblicato ? 'Online su keipaddock.com' : 'Non ancora online'),
   };
-  const TITOLI = { foto: 'Foto e logo', vendi: 'Cosa vendi', accessori: 'Accessori', orari: 'Orari', fatto: 'Pagina pubblica' };
+  const TITOLI = { foto: 'Le mie foto', profilo: 'Profilo della pista', servizi: 'Servizi', accessori: 'Accessori', esperienze: 'Esperienze ed eventi', orari: 'Orari', fatto: 'Pagina pubblica' };
   return h('div', { class: 'ed-pista', 'data-facile-pagina': '', 'data-passo': passo },
     h('aside', { class: 'ed-lista', 'aria-label': 'Parti della pista' },
       h('div', { class: 'ed-testa' }, h('h1', { class: 'h-pag' }, 'La tua pista'),
         p.pubblicato && p.slug ? h('a', { class: 'ed-mostra', href: 'https://keipaddock.com/#pista-' + p.slug, target: '_blank', rel: 'noopener' }, 'Mostra') : null),
-      PASSI.map(([id]) => h('button', { type: 'button', class: 'ed-carta', 'data-vai-passo': id, 'aria-current': id === passo ? 'true' : null, onClick: () => { st.aperto = null; st.b = null; vai(c, id); if (innerWidth <= 900) setTimeout(() => document.querySelector('.ed-pannello')?.scrollIntoView({ block: 'start' }), 50); } },
+      PASSI.map(([id]) => h('button', { type: 'button', class: 'ed-carta', 'data-vai-passo': id, 'aria-current': id === passo ? 'true' : null, onClick: () => { st.aperto = null; st.b = null; TF.st.wiz = null; TF.st.menu = null; vai(c, id); if (innerWidth <= 900) setTimeout(() => document.querySelector('.ed-pannello')?.scrollIntoView({ block: 'start' }), 50); } },
         h('b', null, TITOLI[id]), riassunto[id]()))),
     h('section', { class: 'ed-pannello', 'aria-label': TITOLI[passo] }, esitoDi('facile'), corpo));
 }

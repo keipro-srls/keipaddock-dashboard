@@ -871,6 +871,10 @@ const PRO_D = [
 export async function caricaProfessionisti(pid) { return professionisti(pid); }
 export const professionisti = (pid) => PRO_D.filter(p => p.stato === 'Approvato' && p.tutte).map(p => ({ ...p, telefono: undefined, email: undefined, piste: [{ id: pid, slug: 'pista', nome: 'Questa pista' }] }));
 export const professionistiDirezione = () => PRO_D.map(p => ({ ...p, piste_dettaglio: p.tutte ? [{ id: 'x', slug: 'triscina', nome: 'Triscina' }] : [] }));
+// ESPERIENZE-01 (demo)
+const RE_D = {};
+export function richiesteEsperienze(pid) { return RE_D[pid] || (RE_D[pid] = []); }
+export async function statoRichiestaEsperienza(pid, id, stato) { const r = (RE_D[pid] || []).find(x => x.id === id); if (r) r.stato = stato; }
 // AGGIUNGI-01 (demo)
 const RP_D = [{ id: 1, creato: new Date().toISOString(), pista: 'Kartodromo d’esempio', citta: 'Ragusa', nome: 'Mario', contatto: '333 0000000', kart: 12, attivita: ['Noleggio'], nota: null, stato: 'Nuova' }];
 export const richiestePiste = () => RP_D;

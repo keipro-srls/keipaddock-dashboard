@@ -584,6 +584,15 @@ export function professionistiDirezione() {
   if (cacheProDir.errore && !cacheProDir.l) return null;
   return cacheProDir.l || undefined;
 }
+// ESPERIENZE-01 · richieste delle esperienze ed eventi della pista
+const cacheRE = {};
+async function caricaRE(pid) { cacheRE[pid] = { l: (await rpc('richieste_esperienze_circuito', { p_circuito: pid })) || [] }; return cacheRE[pid].l; }
+export function richiesteEsperienze(pid) {
+  const c = cacheRE[pid];
+  if (!c) { cacheRE[pid] = { l: undefined }; caricaRE(pid).then(() => notifica('esperienze'), () => { cacheRE[pid] = { l: null }; notifica('esperienze'); }); return undefined; }
+  return c.l;
+}
+export const statoRichiestaEsperienza = (pid, id, stato) => rpc('richiesta_esperienza_stato', { p_id: id, p_stato: stato }).then(() => caricaRE(pid)).then(() => notifica('esperienze'), () => notifica({ errore: 'Stato non cambiato' }));
 // AGGIUNGI-01 · richieste delle piste (Direzione)
 const cacheRP = { l: null, chiesto: false, errore: false };
 async function caricaRichiestePiste() { cacheRP.l = (await rpc('richieste_piste_direzione')) || []; return cacheRP.l; }

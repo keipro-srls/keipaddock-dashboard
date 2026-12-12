@@ -123,6 +123,19 @@ function verificaAccesso(sede, sv, { data, piloti, ora, escludi }) {
   const liberi = Math.max(0, cap - usati), ok = liberi >= piloti;
   return { ok, liberi, motivo: ok ? '' : (liberi === 0 ? 'Completo' : 'Posti liberi: ' + liberi + ' su ' + piloti + ' richiesti') + ' · capacità ' + (perFascia ? 'della fascia' : 'del giorno') };
 }
+/** SERVIZI-01 (TheFork, 12/12/2026): periodo del servizio, giorni e orari suoi, ultima partenza, piloti al massimo online. Come keipaddock._calendario_servizio. */
+export function calendarioServizio(sede, sv, data, ora, turni, canale, piloti) {
+  const p = sv.periodo;
+  if (p && ((p.dal && data < p.dal) || (p.al && data > p.al))) return 'Fuori dal periodo del servizio';
+  if (sv.orari && typeof sv.orari === 'object') {
+    const o = sv.orari[String(giornoSett(data))];
+    if (!o) return 'Attività non prevista in questo giorno';
+    if (ora) { const m = min(ora), fineT = m + celle(sede, sv, ora, turni || 1).length * passo(sede);
+      if (m < min(o.da) || m > min(o.ultimo || o.a) || fineT > min(o.a)) return 'Fuori dagli orari del servizio'; }
+  }
+  if (canale === 'portale' && Number(sv.maxOnline) > 0 && Number(piloti) > Number(sv.maxOnline)) return 'Online fino a ' + sv.maxOnline + ' piloti: per un gruppo più grande scrivi alla pista';
+  return '';
+}
 export function verifica(sede, { data, servizio: idSv, piloti, turni, ora, canale, escludi, modello }) {
   const sv = servizio(sede, idSv);
   if (!sv || !servizioAttivo(sv)) return { ok: false, liberi: 0, motivo: 'Servizio non disponibile' };
@@ -134,6 +147,8 @@ export function verifica(sede, { data, servizio: idSv, piloti, turni, ora, canal
   if (sede.operativo && sede.operativo[data] && sede.operativo[data].stato === 'chiusa') return { ok: false, liberi: 0, motivo: 'Pista chiusa per la giornata' };
   const esc = (sede.cfg.orari.attivitaEscluse || {})[giornoSett(data)] || [];
   if (esc.includes(sv.id)) return { ok: false, liberi: 0, motivo: 'Attività non prevista in questo giorno' };
+  const cal = calendarioServizio(sede, sv, data, ora, turni, canale, piloti);
+  if (cal) return { ok: false, liberi: 0, motivo: cal };
   const mo = modello ? sede.modelli.find(m => m.id === modello) : null;
   if (modello && (!mo || !disponibili(mo))) return { ok: false, liberi: 0, motivo: 'Mezzo non disponibile' };
   const f0 = fasciaDi(sede, data, lista[0]);
