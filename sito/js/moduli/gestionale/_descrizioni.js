@@ -34,7 +34,7 @@ export const DESCRIZIONI = {
   'Dashboard statistica': 'Andamento di prenotazioni, presenze e valore.',
   'Centro reputazione': 'Recensioni verificate, gradimento e risposte.',
   'Valore generato da KeiPRO': 'Turni ed extra arrivati dai canali KeiPRO.',
-  'Notifiche': 'Conferme, promemoria e avvisi al gestore.',
+  'Notifiche': 'Conferme, promemoria e avvisi al Paddocker.',
   'Integrazioni': 'Collegamenti autorizzati e loro stato.',
 };
 export const descrizione = (voce, titolo) => DESCRIZIONI[titolo] || DESCRIZIONI[voce] || null;

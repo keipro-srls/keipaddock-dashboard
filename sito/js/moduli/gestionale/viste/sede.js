@@ -10,7 +10,7 @@ import * as I from '../../../core/immagini.js';
 const st = { scheda: 'gen', bozza: null };
 const copia = (x) => JSON.parse(JSON.stringify(x));
 const GIORNI = ['Domenica', 'Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato'];
-const EVENTI = [['conferma', 'Conferme'], ['promemoria', 'Promemoria'], ['modifica', 'Modifiche'], ['cancellazione', 'Cancellazioni'], ['ringraziamento', 'Ringraziamenti'], ['gestore', 'Notifiche operative al gestore']];
+const EVENTI = [['conferma', 'Conferme'], ['promemoria', 'Promemoria'], ['modifica', 'Modifiche'], ['cancellazione', 'Cancellazioni'], ['ringraziamento', 'Ringraziamenti'], ['gestore', 'Notifiche operative al Paddocker']];
 
 const campo = (id, et, input, nota) => h('div', { class: 'campo' }, h('label', { for: id }, et), input, nota ? h('span', { class: 'piccolo' }, nota) : null);
 const spunta = (t, v, on, dis) => h('label', { class: 'spunta' + (dis ? ' disab' : '') }, h('input', { type: 'checkbox', checked: v ? true : null, disabled: dis ? true : null, onChange: e => on(e.target.checked) }), t);
@@ -104,7 +104,7 @@ export default function vistaSede(c, solo) {
         [['email', 'Email'], ['noteCliente', 'Note sul cliente'], ['notePrenotazione', 'Note sulla prenotazione'], ['occasione', 'Occasioni speciali'], ['tag', 'Marcatori e tag']].map(([k, t]) => spunta(t, p.campi[k], v => { p.campi[k] = v; }, !puo)))),
       h('h3', { class: 'h-blk' }, 'Impostazioni di conferma e controlli obbligatori'),
       h('div', { class: 'pannello bloccati' },
-        spunta('Conferma del gestore: nessuna conferma automatica al lancio (§3.1)', true, () => {}, true),
+        spunta('Conferma del Paddocker: nessuna conferma automatica al lancio (§3.1)', true, () => {}, true),
         spunta('Limite di sicurezza della pista: mai superato', true, () => {}, true),
         spunta('Gruppi confermati solo per intero', true, () => {}, true),
         spunta('Informativa privacy e consensi distinti', true, () => {}, true),

@@ -2,7 +2,7 @@
 import { h, riga, tabella, ICONE, conferma } from '../../core/ui.js';
 import { sezioneAdmin } from './_sezione.js';
 import { euro, intero } from '../../core/motore.js';
-import * as IK from '../../core/ikerbs.js';
+import * as IK from '../../core/regole-portale.js';
 import * as RS from '../../core/resa.js';
 import { riquadri } from './_kp.js';
 
@@ -13,7 +13,7 @@ const mesiPrima = (oggi, n) => Array.from({ length: n }, (_, i) => { const d = n
 const NOMI_MESI = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];
 const nomeMese = (m) => NOMI_MESI[+m.slice(5, 7) - 1] + ' ' + m.slice(0, 4);
 const eur = (cent) => IK.euroCent(cent) + ' €';
-function quoteIkerbs(c) {
+function quoteKeipaddock(c) {
   const mesi = mesiPrima(c.F.oggi(), 3);
   if (!statoQ.mese) statoQ.mese = mesi[1];
   const dati = c.F.ikbRiepilogo(c.sessione, statoQ.mese);
@@ -28,14 +28,14 @@ function quoteIkerbs(c) {
   };
   const scarica = () => {
     const testo = c.F.ikbCSV(c.sessione, statoQ.mese);
-    const a = h('a', { href: URL.createObjectURL(new Blob(['\ufeff' + testo], { type: 'text/csv;charset=utf-8' })), download: 'quote-ikerbs-' + statoQ.mese + '.csv' });
+    const a = h('a', { href: URL.createObjectURL(new Blob(['\ufeff' + testo], { type: 'text/csv;charset=utf-8' })), download: 'quote-keipaddock-' + statoQ.mese + '.csv' });
     document.body.append(a); a.click(); a.remove();
     statoQ.esito = 'File per la fattura scaricato · solo i mesi chiusi, nessun dato dei piloti'; c.ridisegna();
   };
   const tot = dati.reduce((a, m) => ({ q: a.q + m.quotaCent, i: a.i + m.ivaCent, t: a.t + m.totaleCent }), { q: 0, i: 0, t: 0 });
   const chiusi = dati.filter(m => m.stato !== 'aperto');
   const det = dati.find(m => m.sede === statoQ.dettaglio);
-  return h('div', { stile: 'display:flex;flex-direction:column;gap:12px', 'data-quote-ikerbs': statoQ.mese },
+  return h('div', { stile: 'display:flex;flex-direction:column;gap:12px', 'data-quote-keipaddock': statoQ.mese },
     h('p', { class: 'testo2' }, 'Il pilota prenota su KeiPaddock e paga il turno in pista. A fine mese KeiPRO fattura al circuito la quota: percentuale del prezzo del turno senza IVA, per ogni pilota presentato, più IVA. Nessuna quota su no-show e disdette. Qui si prepara solo il riepilogo: nessuna fattura, nessun addebito SEPA.'),
     h('div', { class: 'filtri-riga' }, h('div', { class: 'campo compatto' }, h('label', { for: 'qi-mese' }, 'Mese'),
       h('select', { id: 'qi-mese', onChange: e => { statoQ.mese = e.target.value; statoQ.dettaglio = ''; statoQ.esito = ''; c.ridisegna(); } }, mesi.map(m => h('option', { value: m, selected: m === statoQ.mese ? true : null }, nomeMese(m)))))),
@@ -235,7 +235,7 @@ export default {
   render: sezioneAdmin({ id: 'economia', titolo: 'Economia', decisioni: '12, 13', aperte: 'D (modello economico); valori da fissare in Direzione',
     schede: [
       { id: 'keipro', t: 'Turni venduti da KeiPRO', render: (c) => turniKeipro(c) },
-      { id: 'quote', t: 'Quote KeiPaddock', render: (c) => quoteIkerbs(c) },
+      { id: 'quote', t: 'Quote KeiPaddock', render: (c) => quoteKeipaddock(c) },
       { id: 'resa', t: 'Resa delle piste', visibile: (x) => ['dir', 'adm'].includes(x && x.interno), render: (c) => resaPiste(c) },
       { id: 'versamenti', t: 'Versamenti gare', render: (c) => versamentiGare(c) },
       { id: 'costi', t: 'Costi', render: () => tabella([{ t: 'Famiglia di costo', v: r => r }, { t: 'Monetari', num: true, v: () => 'Non impostato' }, { t: 'Interni valorizzati', num: true, v: () => 'Non impostato' }, { t: 'Investimenti', num: true, v: () => '—' }],

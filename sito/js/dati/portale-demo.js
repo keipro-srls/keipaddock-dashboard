@@ -61,7 +61,7 @@ function recensioni(sede, r) {
 }
 
 // Foto dimostrative (concept IKB-00): nel reale arrivano dalla grafica caricata dal circuito
-const FOTO = { triscina: 'assets/ikerbs/foto/pista-mare.jpg', 'circuito-demo-01': 'assets/ikerbs/foto/kart-curva.jpg', 'circuito-demo-02': 'assets/ikerbs/foto/pista-costa.jpg' };
+const FOTO = { triscina: 'assets/portale/foto/pista-mare.jpg', 'circuito-demo-01': 'assets/portale/foto/kart-curva.jpg', 'circuito-demo-02': 'assets/portale/foto/pista-costa.jpg' };
 export const PUBBLICI = {
   'p13-s1': { slug: 'triscina', regione: 'Sicilia', provincia: 'TP', lat: 37.5876, lon: 12.7905, tracciato: TRACCIATO_TRISCINA, lunghezza: 1238.6, larghezza: 'non disponibile', senso: 'antiorario (dimostrativo)',
     fonte: 'Tracciato approvato KartLab Pro · versione del 27/10/2026 · copia dimostrativa', omologazione: 'non disponibile', descrizione: { it: 'Circuito internazionale nella Sicilia occidentale, a pochi minuti dal mare di Selinunte.', en: 'International circuit in western Sicily, minutes from the sea at Selinunte.' } },

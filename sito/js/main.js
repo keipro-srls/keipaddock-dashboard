@@ -69,7 +69,7 @@ import portaleMie from './moduli/portale/mie.js';
 
 // Demo privata: banda fissa su ogni schermata (direttiva Direzione 29/11/2026)
 // Punti di vista della demo, senza ricaricare.
-const VISTE = [['cliente', 'Cliente', 'Cliente', null, '#/portale'], ['gestore', 'Gestore · Triscina', 'Triscina', 'tittri', '#/p/p13/oggi'], ['pergusa', 'Gestore · Pergusa', 'Pergusa', 'titper', '#/p/p14/corse'], ['direzione', 'Direzione KeiPRO', 'KeiPRO', 'dir', '#/admin/ecosistema']];
+const VISTE = [['cliente', 'Cliente', 'Cliente', null, '#/portale'], ['gestore', 'Paddocker · Triscina', 'Triscina', 'tittri', '#/p/p13/oggi'], ['pergusa', 'Paddocker · Pergusa', 'Pergusa', 'titper', '#/p/p14/corse'], ['direzione', 'Direzione KeiPRO', 'KeiPRO', 'dir', '#/admin/ecosistema']];
 const srcQr = (q) => { let t = String(q || '').trim(); if (/;base64,/.test(t)) return t; if (t.startsWith('data:')) t = t.slice(t.indexOf(',') + 1);
   try { if (/%3C/i.test(t)) t = decodeURIComponent(t); } catch { /* in chiaro */ } return 'data:image/svg+xml,' + encodeURIComponent(t); };   // QR TOTP di Supabase: SVG grezzo o data URI
 function vistaAttiva() { if ((location.hash || '').startsWith('#/portale')) return 'cliente'; const p = sessione && sessione.id; return p === 'tittri' ? 'gestore' : p === 'titper' ? 'pergusa' : p === 'dir' ? 'direzione' : ''; }
@@ -99,7 +99,7 @@ function portale(parti) {
     v = parti[2] === 'campionato' ? portaleGare.campionatoPagina(c, parti[3]) : parti[2] ? portaleGare.dettaglio(c, parti[2]) : portaleGare.elenco(c);
   }
   else if (parti[1] === 'kart-proprio') { impostaTipo('kart-proprio'); v = portaleHome(c); }
-  else if (parti[1] === 'c') { cssPlus(); v = portaleCircuito(c, parti[2]); }   // la testata con la foto vive in ikerbs-plus.css (Salvo, 10/12/2026: senza, il velo copriva tutta la pagina)
+  else if (parti[1] === 'c') { cssPlus(); v = portaleCircuito(c, parti[2]); }   // la testata con la foto vive in portale-plus.css (Salvo, 10/12/2026: senza, il velo copriva tutta la pagina)
   else if (parti[1] === 'p') v = portalePrenotazione(c, parti[2]);
   else if (parti[1] === 'regala') v = regala(c);
   else if (parti[1] === 'buono') v = verificaBuono(c);
@@ -160,10 +160,10 @@ function rottaPredefinita() {
 }
 
 function favicon(href) { const l = document.querySelector('link[rel="icon"]'); if (l && l.getAttribute('href') !== href) l.setAttribute('href', href); }
-const MARCHIO_IKERBS = CONFIG.marchio && CONFIG.marchio.gestionale === 'KeiPaddock Manager';
+const MARCHIO_KEIPADDOCK = CONFIG.marchio && CONFIG.marchio.gestionale === 'KeiPaddock Manager';
 const logo = (tipo) => { const scuro = document.documentElement.dataset.tema === 'scuro';
   return 'assets/logo/' + (tipo === 'sim' ? 'simbolo' : 'logo') + '-C-' + (scuro ? 'scuro' : 'chiaro') + '.svg'; };
-const logoIkerbs = () => logo('logo');
+const logoKeipaddock = () => logo('logo');
 
 function voceNav(m, attiva, href, conta) {
   return h('a', { class: 'voce', href, 'aria-current': attiva ? 'page' : null, 'aria-label': t(m.titolo), title: m.desc || null, 'data-blocco': m.n || null },
@@ -250,7 +250,7 @@ function disegna() {
   const chiN = ruoloInternoValido(sessione.interno) ? RUOLI_INTERNI[sessione.interno] : sessione.membri[0] ? { nome: RUOLI_PARTNER[sessione.membri[0].ruolo].nome, sotto: F.nomePartner(sessione.membri[0].partnerId), ini: sessione.membri[0].ruolo === 'titolare' ? 'T' : 'O' } : { nome: 'Ruolo non riconosciuto', sotto: 'nessun accesso', ini: '?' };
   const lato = h('nav', { class: 'lato', 'aria-label': area === 'admin' ? 'Sezioni dell’Admin' : 'Sezioni del gestionale' },
     area === 'partner'
-      ? h('div', { class: 'marchio' }, h('img', { class: 'logo', src: logoIkerbs(), alt: 'KeiPaddock', width: 153, height: 22 }), h('img', { class: 'sim', src: logo('sim'), alt: 'KeiPaddock' }), h('span', { class: 'ikm-sotto' }, 'Manager'))
+      ? h('div', { class: 'marchio' }, h('img', { class: 'logo', src: logoKeipaddock(), alt: 'KeiPaddock', width: 153, height: 22 }), h('img', { class: 'sim', src: logo('sim'), alt: 'KeiPaddock' }), h('span', { class: 'ikm-sotto' }, 'Manager'))
       : h('div', { class: 'marchio' }, h('img', { class: 'logo', src: logo('logo'), alt: 'KeiPaddock' }), h('img', { class: 'sim', src: logo('sim'), alt: 'KeiPaddock' })),
     area === 'partner' && ctxPartner ? h('div', { class: 'gruppo-et' }, F.nomePartner(pid)) : null,
     voci.filter(v => !v.m.nascosta).map((v, i, l) => [v.m.gruppo && (i === 0 || l[i - 1].m.gruppo !== v.m.gruppo) ? h('div', { class: 'gruppo-et' }, t(v.m.gruppo)) : null, voceNav(v.m, v.m.id === attiva || (v.m.id === 'prenotazioni' && attiva === 'nuova'), v.href, v.conta)]),
@@ -319,7 +319,7 @@ function gusciHost({ voci, attiva, contenuto, pid, g, ctxPartner }) {
       piste.map(m => [m.partnerId, F.nomePartner(m.partnerId) || 'Pista']).sort((a, b) => String(a[1]).localeCompare(String(b[1]))).map(([id, n]) => h('option', { value: id, selected: id === pid ? true : null }, n))))
     : h('span', { class: 'host-pista-nome' }, F.nomePartner(pid) || '');
   const testata = h('header', { class: 'host-testa' },
-    h('a', { class: 'host-logo', href: '#/p/' + pid + '/oggi', 'aria-label': 'KeiPaddock Manager, Oggi' }, h('img', { src: logoIkerbs(), alt: 'KeiPaddock', width: 153, height: 22 }), h('span', null, 'Manager')),
+    h('a', { class: 'host-logo', href: '#/p/' + pid + '/oggi', 'aria-label': 'KeiPaddock Manager, Oggi' }, h('img', { src: logoKeipaddock(), alt: 'KeiPaddock', width: 153, height: 22 }), h('span', null, 'Manager')),
     h('nav', { class: 'host-schede', 'aria-label': 'Sezioni principali' }, schede.map(([id, t_]) => { const v = voci.find(x => x.m.id === id); return h('a', { href: '#/p/' + pid + '/' + id, 'aria-current': attiva === id || (id === 'prenotazioni' && attiva === 'nuova') ? 'page' : null }, t(t_),
       v && v.conta && v.conta.n ? h('span', { class: 'conta ' + (v.conta.lvl >= 3 ? 'stop' : v.conta.lvl === 2 ? 'warn' : '') }, String(v.conta.n)) : null); })),
     h('div', { class: 'host-destra' }, scegli,
@@ -329,7 +329,7 @@ function gusciHost({ voci, attiva, contenuto, pid, g, ctxPartner }) {
   const altre = voci.filter(v => !v.m.nascosta && !SCHEDE_HOST.some(([id]) => id === v.m.id));
   const menu = menuHost ? h('div', { class: 'host-velo', onClick: e => { if (e.target === e.currentTarget) { menuHost = false; disegna(); } } },
     h('aside', { class: 'host-menu', role: 'dialog', 'aria-label': 'Menu' },
-      h('div', { class: 'host-menu-testa' }, h('h2', null, 'Menu'), h('button', { class: 'host-chiudi', type: 'button', 'aria-label': 'Chiudi il menu', onClick: () => { menuHost = false; disegna(); } }, '✕')),
+      h('div', { class: 'host-menu-testa' }, h('h2', null, 'Area Paddocker'), h('button', { class: 'host-chiudi', type: 'button', 'aria-label': 'Chiudi il menu', onClick: () => { menuHost = false; disegna(); } }, '✕')),
       h('div', { class: 'host-carte' },
         h('a', { class: 'host-carta', href: '#/p/' + pid + '/prenotazioni', onClick: () => { menuHost = false; } }, h('b', null, 'Prenotazioni'), h('span', null, new Date(ora).toLocaleDateString('it-IT', { month: 'long', year: 'numeric' })), h('strong', null, String(delMese.length))),
         h('a', { class: 'host-carta', href: slug ? 'https://keipaddock.com/#pista-' + slug : '#/p/' + pid + '/facile', target: slug ? '_blank' : null, rel: slug ? 'noopener' : null }, h('b', null, 'La pagina della pista'), h('span', null, slug ? 'keipaddock.com' : 'non ancora online'), h('strong', null, slug ? 'Apri' : '—'))),
@@ -433,8 +433,8 @@ function accessoReale() {
     h('div', { class: 'campo' }, h('label', { for: 'acc-cod' }, 'Codice a 6 cifre dell’app di autenticazione'), h('input', { id: 'acc-cod', name: 'codice', inputmode: 'numeric', autocomplete: 'one-time-code', pattern: '[0-9]{6}', required: true })),
     err, h('button', { class: 'btn pieno grande', type: 'submit' }, 'Verifica'),
     h('button', { class: 'btn-testo', type: 'button', onClick: () => vai(async () => { await RM.rpc('chiedi_recupero_fattore'); st.errore = 'Richiesta registrata: la Direzione KeiPRO verificherà la tua identità prima di sbloccare l’accesso.'; }) }, 'Ho perso il telefono'));
-  return h('main', { class: 'accesso-reale colonna', id: 'contenuto' }, MARCHIO_IKERBS ? h('img', { class: 'logo', src: logoIkerbs(), alt: 'KeiPaddock', width: 229, height: 33 }) : h('img', { class: 'logo', src: logo('logo'), alt: 'KeiPaddock' }),
-    MARCHIO_IKERBS ? h('p', { class: 'piccolo', 'data-marchio-accesso': '' }, 'KeiPaddock Manager') : null, h('h1', { class: 'h-pag' }, 'Accesso al gestionale'), corpo);
+  return h('main', { class: 'accesso-reale colonna', id: 'contenuto' }, MARCHIO_KEIPADDOCK ? h('img', { class: 'logo', src: logoKeipaddock(), alt: 'KeiPaddock', width: 229, height: 33 }) : h('img', { class: 'logo', src: logo('logo'), alt: 'KeiPaddock' }),
+    MARCHIO_KEIPADDOCK ? h('p', { class: 'piccolo', 'data-marchio-accesso': '' }, 'KeiPaddock Manager') : null, h('h1', { class: 'h-pag' }, 'Accesso al gestionale'), corpo);
 }
 
 avviaTabelleOrdinabili();   // tutte le tabelle ordinabili toccando l'intestazione (Salvo, 10/12/2026)

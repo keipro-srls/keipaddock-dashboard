@@ -1,5 +1,5 @@
 // KeiPaddock · KeiPaddock › Circuiti (Salvo, 08/12/2026 22:29: «mi deve poter far creare nuovi profili piste, accendere o
-// spegnere i servizi per ikerbs»; «passalo a reale»).
+// spegnere i servizi per KeiPaddock»; «passalo a reale»).
 // Dati veri su keipaddock.com, con le funzioni già in produzione e controllate dal database (comune.e_admin):
 //   · nuovo circuito: comune.crea_organizzazione + comune.crea_circuito (nasce in «bozza», non visibile su KeiPaddock);
 //   · visibile su KeiPaddock sì/no: comune.imposta_stato_circuito (attivo ↔ sospeso), con il motivo;
@@ -164,7 +164,7 @@ function schedaCircuito(c, x, d, puo) {
   return h('section', { class: 'kp-dettaglio', 'aria-label': 'Circuito ' + x.nome, 'data-circuito': x.slug },
     h('div', { class: 'kp-dettaglio-testa' }, h('h3', { class: 'h-sez' }, x.nome), stato(sk, sp)),
     h('dl', { class: 'kp-campi' },
-      h('dt', null, 'Indirizzo su KeiPaddock'), h('dd', null, 'ikerbs.com · ' + x.slug),
+      h('dt', null, 'Indirizzo su KeiPaddock'), h('dd', null, 'keipaddock.com/circuito/' + x.slug),
       h('dt', null, 'Pista KartLab'), h('dd', null, x.pista_id || h('span', { class: 'na' }, 'Non collegata')),
       h('dt', null, 'Organizzazione'), h('dd', null, (org.nome || '—') + (org.stato ? ' · ' + org.stato : ''))),
     h('div', { class: 'kp-interruttori', role: 'group', 'aria-label': 'Servizi di ' + x.nome },
@@ -225,7 +225,7 @@ function nuovoCircuito(c, d, puo) {
     if (slug.length < 2) { st.err = 'L’indirizzo deve avere almeno 2 lettere o numeri'; c.ridisegna(); return; }
     if (d.circuiti.some(x => x.slug === slug)) { st.err = 'L’indirizzo «' + slug + '» è già usato'; c.ridisegna(); return; }
     const ok = await conferma({ titolo: 'Crei il profilo di ' + nome + '?', etichetta: 'Crea', azione: 'creare un nuovo circuito su KeiPaddock, in bozza',
-      perimetro: nome + ' · ikerbs.com · ' + slug, conseguenze: ['nasce in bozza: non è visibile finché non premi «Rendi visibile»', 'l’indirizzo ' + slug + ' poi non si cambia più'],
+      perimetro: nome + ' · keipaddock.com/circuito/' + slug, conseguenze: ['nasce in bozza: non è visibile finché non premi «Rendi visibile»', 'l’indirizzo ' + slug + ' poi non si cambia più'],
       responsabilita: 'Direzione KeiPRO' });
     if (!ok) return;
     st.invio = true; c.ridisegna();

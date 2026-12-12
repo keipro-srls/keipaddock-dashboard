@@ -1,6 +1,6 @@
 // KeiPaddock · fonte KartLab Pro: letture del Box più due azioni (Salvo, 1/12/2026; keipaddock.com reale dall'08/12/2026).
 // Su keipaddock.com usa la stessa sessione dell'accesso a KeiPaddock (email, password e codice a 6 cifre, core/remoto.js):
-// nessun secondo accesso. Altrove (anteprima, manager.ikerbs.com) resta spenta e si vedono i dati dimostrativi.
+// nessun secondo accesso. Altrove (anteprima, altri indirizzi) resta spenta e si vedono i dati dimostrativi.
 // Tre chiusure, una dentro l'altra:
 //   1. il codice: qui esistono solo GET su /rest/v1/<tabella in elenco> e POST su /rest/v1/rpc/<funzione in elenco>
 //      (le funzioni in elenco sono controllate come «non scrivono»), più le due azioni in AZIONI, con forma e campi fissi:

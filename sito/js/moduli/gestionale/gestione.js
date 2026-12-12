@@ -22,7 +22,7 @@ const SEZIONI = [
   ['dashboard', 'Dashboard statistica', 'Andamento di prenotazioni, presenze e valore'],
   ['reputazione', 'Centro reputazione', 'Recensioni verificate, gradimento e risposte'],
   ['keipro', 'Valore generato da KeiPRO', 'Turni ed extra arrivati dai canali KeiPRO'],
-  ['not', 'Notifiche', 'Conferme, promemoria e avvisi al gestore'],
+  ['not', 'Notifiche', 'Conferme, promemoria e avvisi al Paddocker'],
   ['int', 'Integrazioni', 'Collegamenti autorizzati e loro stato'],
 ];
 

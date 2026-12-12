@@ -1,6 +1,6 @@
 // Configurazione dell'ambiente: chi parla con quale database. Storia e decisioni: docs/ambienti.md.
 const DEMO = typeof location !== 'undefined' && /(^|[?&])demo(=|&|$)/.test(location.search);
-const COLLAUDO = typeof location !== 'undefined' && /^manager\.(ikerbs|keipaddock)\.com$/.test(location.hostname) && !DEMO;
+const COLLAUDO = typeof location !== 'undefined' && /^manager\.keipaddock\.com$/.test(location.hostname) && !DEMO;
 // dashboard.keipaddock.com: la Dashboard unica di KeiPRO (PADDOCK-DASHBOARD-01, Salvo 10/12/2026), stesso codice e stesso database
 const KEIPADDOCK = typeof location !== 'undefined' && /^((www|dashboard)\.)?keipaddock\.com$/.test(location.hostname);
 /* ambiente di prova condiviso (supabase/locale/avvia.sh di karting-lab-sicilia): solo su 127.0.0.1/localhost, con

@@ -1,20 +1,20 @@
-# Condizioni d'uso di iKerbs per i piloti
+# Condizioni d'uso di KeiPaddock per i piloti
 
 Bozza del 1 dicembre 2026 · da far rivedere a un legale · non in vigore.
 
-## 1. Chi siamo e cosa fa iKerbs
+## 1. Chi siamo e cosa fa KeiPaddock
 
-iKerbs è un servizio di KeiPRO srls, Piazza Bellipanni 32, 90015 Cefalù (PA), partita IVA 07464540827.
+KeiPaddock è un servizio di KeiPRO srls, Piazza Bellipanni 32, 90015 Cefalù (PA), partita IVA 07464540827.
 
-iKerbs ti fa trovare un circuito di karting, vedere turni, prezzi e disponibilità, prenotare e iscriverti alle gare. Il turno e la gara li organizza ed eroga il circuito: iKerbs non organizza l'attività in pista e non è il gestore della pista.
+KeiPaddock ti fa trovare un circuito di karting, vedere turni, prezzi e disponibilità, prenotare e iscriverti alle gare. Il turno e la gara li organizza ed eroga il circuito: KeiPaddock non organizza l'attività in pista e non è il gestore della pista.
 
 Il prezzo del turno lo incassa il circuito, in pista. Le quote d'iscrizione alle gare le incassa KeiPRO online, per conto del circuito, e le versa al circuito (punto 6).
 
-Contatti: [DA INDICARE: indirizzo email di assistenza iKerbs].
+Contatti: [DA INDICARE: indirizzo email di assistenza KeiPaddock].
 
 ## 2. Il tuo account e il tuo codice pilota
 
-Su iKerbs si prenota con il proprio account, lo stesso di KartLab Pro. Sei responsabile delle informazioni che inserisci e di chi usa il tuo account. I dati devono essere veri: nome e cognome di ogni pilota, telefono raggiungibile.
+Su KeiPaddock si prenota con il proprio account, lo stesso di KartLab Pro. Sei responsabile delle informazioni che inserisci e di chi usa il tuo account. I dati devono essere veri: nome e cognome di ogni pilota, telefono raggiungibile.
 
 Al tuo account è associato un **codice pilota**. Serve a riconoscere le tue iscrizioni e i tuoi pagamenti senza usare il tuo nome, per esempio nella causale dei bonifici che KeiPRO fa ai circuiti.
 
@@ -33,26 +33,26 @@ Il circuito può chiedere in pista documenti, requisiti di età, altezza o esper
 ## 4. Prezzi e pagamenti
 
 - **Il turno si paga in pista, al circuito**, il giorno della prenotazione. Il prezzo mostrato è quello del listino del circuito, IVA inclusa.
-- **Le quote d'iscrizione alle gare si pagano online su iKerbs**, a KeiPRO srls, che le incassa per conto del circuito (punto 6).
-- **I servizi di iKerbs**, come il video on-board, si pagano online a KeiPRO. Il prezzo è indicato prima dell'acquisto.
+- **Le quote d'iscrizione alle gare si pagano online su KeiPaddock**, a KeiPRO srls, che le incassa per conto del circuito (punto 6).
+- **I servizi di KeiPaddock**, come il video on-board, si pagano online a KeiPRO. Il prezzo è indicato prima dell'acquisto.
 - **I servizi dei professionisti e dei partner** (per esempio coach, foto, gomme) si pagano a KeiPRO, che paga il professionista.
 - **I buoni regalo** sono emessi da KeiPRO e si usano secondo le condizioni mostrate al momento dell'acquisto.
-- I pagamenti online passano da un fornitore di servizi di pagamento: iKerbs non vede e non conserva i dati della tua carta.
+- I pagamenti online passano da un fornitore di servizi di pagamento: KeiPaddock non vede e non conserva i dati della tua carta.
 
 ## 5. Disdetta, modifiche e mancata presentazione dei turni
 
-- Puoi disdire gratis da iKerbs fino a **2 ore prima** dell'inizio del turno. Dopo, per disdire contatta il circuito.
+- Puoi disdire gratis da KeiPaddock fino a **2 ore prima** dell'inizio del turno. Dopo, per disdire contatta il circuito.
 - Una giornata intera di prove libere si disdice tutta insieme.
-- Se non ti presenti, il circuito lo segna. iKerbs non ti addebita nulla per un turno; le conseguenze di una mancata presentazione al circuito le stabilisce il circuito nel suo regolamento.
+- Se non ti presenti, il circuito lo segna. KeiPaddock non ti addebita nulla per un turno; le conseguenze di una mancata presentazione al circuito le stabilisce il circuito nel suo regolamento.
 - Se il circuito annulla (per esempio per meteo o per sicurezza), la prenotazione si chiude senza costi per te. Per i servizi già pagati online vale il punto 8.
 
 ## 6. Gare
 
-- L'iscrizione a una gara si fa con il tuo account e **si paga online su iKerbs**, a KeiPRO srls: **il pagamento conferma l'iscrizione**. Mentre paghi il posto resta tenuto per 15 minuti; senza pagamento l'iscrizione non vale.
+- L'iscrizione a una gara si fa con il tuo account e **si paga online su KeiPaddock**, a KeiPRO srls: **il pagamento conferma l'iscrizione**. Mentre paghi il posto resta tenuto per 15 minuti; senza pagamento l'iscrizione non vale.
 - KeiPRO incassa la quota per conto del circuito che organizza la gara e gliela versa, al netto della propria commissione, **entro il giorno della gara**. Il circuito resta l'organizzatore della gara.
 - Nelle gare agonistiche dichiari il numero della tua licenza ACI Sport: il circuito la controlla alle verifiche. Se la licenza non è valida, non puoi correre. [DA DECIDERE: rimborso in caso di licenza non valida]
 - Nelle gare a squadre chi iscrive la squadra indica il nome di ogni pilota e paga la quota di tutta la squadra.
-- Puoi annullare l'iscrizione da iKerbs fino a **2 ore prima** della gara: la quota ti viene rimborsata.
+- Puoi annullare l'iscrizione da KeiPaddock fino a **2 ore prima** della gara: la quota ti viene rimborsata.
 - Se il circuito **annulla la gara**, ti rimborsiamo per intero. Se ne **cambia giorno o orario**, ti avvisiamo e, se non puoi più esserci, puoi annullare fino a 2 ore prima con il rimborso.
 - Se paghi quando il posto non c'è più (per esempio dopo la scadenza dei 15 minuti, con la gara piena), il pagamento ti viene rimborsato.
 - Se non ti presenti alla gara, la quota pagata non viene rimborsata.
@@ -63,7 +63,7 @@ Il circuito può chiedere in pista documenti, requisiti di età, altezza o esper
 - Alcune gare sono **prove di un campionato**. Il circuito che organizza il campionato decide quanti punti dare a ogni posizione di arrivo e quanti risultati peggiori scartare, e lo indica sulla pagina del campionato.
 - L'organizzatore **può cambiare il punteggio anche durante la stagione**: in quel caso la classifica si ricalcola su tutte le prove già corse e il punteggio nuovo è indicato sulla pagina. Ogni cambio resta registrato. A campionato concluso il punteggio non si cambia più.
 - Le posizioni di arrivo le registra il circuito. Per contestarle ti rivolgi al circuito, secondo il regolamento della gara.
-- La **classifica è pubblica** su iKerbs e mostra il tuo **nome e l'iniziale del cognome**, con i punti di ogni prova. Non mostra mai i tuoi contatti.
+- La **classifica è pubblica** su KeiPaddock e mostra il tuo **nome e l'iniziale del cognome**, con i punti di ogni prova. Non mostra mai i tuoi contatti.
 
 ## 8. Rimborsi dei servizi pagati online
 
@@ -71,7 +71,7 @@ Il circuito può chiedere in pista documenti, requisiti di età, altezza o esper
 
 ## 9. Avvisi
 
-Gli avvisi su prenotazioni e gare (per esempio una gara annullata o spostata) li trovi nel tuo account iKerbs, nella sezione delle tue gare e prenotazioni. Quando sarà attivo, ti arriverà anche una email. Tieni aggiornati i tuoi contatti.
+Gli avvisi su prenotazioni e gare (per esempio una gara annullata o spostata) li trovi nel tuo account KeiPaddock, nella sezione delle tue gare e prenotazioni. Quando sarà attivo, ti arriverà anche una email. Tieni aggiornati i tuoi contatti.
 
 ## 10. Recensioni
 
@@ -79,15 +79,15 @@ Può recensire solo chi ha una prenotazione che il circuito ha segnato come svol
 
 ## 11. Comportamenti non ammessi
 
-Non è ammesso prenotare o iscriversi per conto di altri senza il loro consenso, fare prenotazioni false, usare iKerbs in modo automatico o fraudolento, scrivere recensioni false. In questi casi KeiPRO può sospendere o chiudere l'account.
+Non è ammesso prenotare o iscriversi per conto di altri senza il loro consenso, fare prenotazioni false, usare KeiPaddock in modo automatico o fraudolento, scrivere recensioni false. In questi casi KeiPRO può sospendere o chiudere l'account.
 
 ## 12. Responsabilità
 
-L'attività in pista, le gare e i campionati sono organizzati ed erogati dal circuito, che ne risponde secondo la legge e il proprio regolamento, anche per sicurezza, assicurazione, verifiche tecniche e risultati. KeiPRO risponde del funzionamento di iKerbs, dell'incasso e del versamento delle quote di gara e dei servizi che vende direttamente. Le informazioni sul circuito (orari, prezzi, mezzi, foto, regolamenti) sono fornite dal circuito.
+L'attività in pista, le gare e i campionati sono organizzati ed erogati dal circuito, che ne risponde secondo la legge e il proprio regolamento, anche per sicurezza, assicurazione, verifiche tecniche e risultati. KeiPRO risponde del funzionamento di KeiPaddock, dell'incasso e del versamento delle quote di gara e dei servizi che vende direttamente. Le informazioni sul circuito (orari, prezzi, mezzi, foto, regolamenti) sono fornite dal circuito.
 
 ## 13. Dati personali
 
-Come trattiamo i dati è spiegato nell'informativa privacy di iKerbs.
+Come trattiamo i dati è spiegato nell'informativa privacy di KeiPaddock.
 
 ## 14. Modifiche, legge e reclami
 

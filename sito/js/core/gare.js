@@ -1,6 +1,6 @@
 // KeiPaddock · Gare · regole condivise dall'interfaccia e dalla demo. Le stesse regole stanno nel database
 // (keipaddock.ikerbs_iscrivi_gara, migrazione 20261201130000): messaggi uguali, nessun secondo motore lato server.
-import { minuti } from './ikerbs.js';
+import { minuti } from './regole-portale.js';
 
 export const inizio = (g) => minuti(g.giorno, g.inizio || '09:00');
 export const chiusura = (g) => (g.chiusura ? minuti(g.chiusura.slice(0, 10), g.chiusura.slice(11, 16)) : inizio(g));
@@ -87,6 +87,6 @@ export function urlLocandina(x, base = 'https://kueahvxirppyjhfpmxii.supabase.co
   if (!x) return null;
   if (/^locandine\//.test(x)) return base + '/storage/v1/object/public/' + x;
   if (/^(https?:|blob:|data:|\/)/.test(x)) return x;
-  return 'assets/ikerbs/foto/' + x;
+  return 'assets/portale/foto/' + x;
 }
 export const LOCANDINA = { tipi: ['image/jpeg', 'image/png', 'image/webp'], maxMb: 5 };

@@ -2,7 +2,7 @@
 
 Bozza del 1 dicembre 2026 · da far rivedere a un legale · non in vigore.
 
-iKerbs usa solo strumenti tecnici necessari a far funzionare il sito: nessun cookie di profilazione, nessuna pubblicità, nessuno script di terze parti. Il pagamento online avviene nella pagina del fornitore dei pagamenti, che applica le proprie regole sui cookie.
+KeiPaddock usa solo strumenti tecnici necessari a far funzionare il sito: nessun cookie di profilazione, nessuna pubblicità, nessuno script di terze parti. Il pagamento online avviene nella pagina del fornitore dei pagamenti, che applica le proprie regole sui cookie.
 
 | Cosa | A cosa serve | Quanto dura |
 |---|---|---|

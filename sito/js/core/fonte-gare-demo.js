@@ -76,7 +76,7 @@ export function annullaIscrizione(id) {
   if (i.stato === 'in_attesa') { i.stato = 'annullata_pilota'; i.pagamento_stato = 'scaduto'; return { ok: true, rimborso: false }; }
   if (i.stato !== 'iscritta') return { ok: false, motivo: 'Iscrizione non più annullabile' };
   const g = G.elenco.find(x => x.id === i.gara);
-  if (!GR.annullabile(g, i, X.adesso(), X.disdettaOre())) return { ok: false, motivo: 'Da KeiPaddock si annulla fino a ' + X.disdettaOre() + ' ore prima della gara: contatta il circuito' };
+  if (!GR.annullabile(g, i, X.adesso(), X.disdettaOre())) return { ok: false, motivo: 'Da KeiPaddock si annulla fino a ' + X.disdettaOre() + ' ore prima della gara: contatta il Paddocker' };
   const pagata = i.pagamento_stato === 'pagato';
   i.stato = 'annullata_pilota'; if (pagata) i.pagamento_stato = 'da_rimborsare';
   return { ok: true, rimborso: pagata };

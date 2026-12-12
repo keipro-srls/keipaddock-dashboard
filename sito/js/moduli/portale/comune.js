@@ -1,5 +1,5 @@
 // Portale pubblico dimostrativo · guscio comune (macrofase 8 e 11). Mobile first, italiano e inglese, nessuno script esterno.
-// Identità KeiPaddock (GRA-IKB-01 e concept approvato da Salvo, 30/11/2026): css/ikerbs.css. L'Admin KeiPaddock resta con KEI-GRA-09.1.
+// Identità KeiPaddock (GRA-IKB-01 e concept approvato da Salvo, 30/11/2026): css/portale.css. L'Admin KeiPaddock resta con KEI-GRA-09.1.
 import { h } from '../../core/ui.js';
 import { lingua, cambiaLingua } from '../../core/lingua.js';
 import * as M from '../../core/motore.js';
@@ -27,7 +27,7 @@ function svg(d, size = 18) {
 }
 const SOLE = ['M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z', 'M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4'];
 const LUNA = 'M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z';
-export const logoIkerbs = (alt = 'KeiPaddock') => h('img', { src: 'assets/logo/logo-C-' + (scuro() ? 'scuro' : 'chiaro') + '.svg', alt, width: 180, height: 26 });
+export const logoKeipaddock = (alt = 'KeiPaddock') => h('img', { src: 'assets/logo/logo-C-' + (scuro() ? 'scuro' : 'chiaro') + '.svg', alt, width: 180, height: 26 });
 
 /** Colonne del footer: stesse voci del concept (IKB-00), solo percorsi del portale. */
 const COLONNE = () => [
@@ -35,7 +35,7 @@ const COLONNE = () => [
     [L('Gare', 'Races'), '#/portale/gare'], [L('Gruppi ed eventi', 'Groups and events'), '#/portale/gruppi'], [L('Regala un turno', 'Gift a session'), '#/portale/regala']]],
   [L('Per i piloti', 'For drivers'), [[L('Servizi al pilota', 'Driver services'), '#/portale/servizi'], ['KartLab Pro', '#/portale/app'], ['KartLab Pro Rental', '#/portale/app/rental'],
     [L('I tuoi biglietti', 'Your tickets'), '#/portale/mie']]],
-  [L('Per i circuiti', 'For circuits'), [['KeiPaddock Manager', '#/'], [L('Porta il tuo circuito su KeiPaddock', 'Bring your circuit to KeiPaddock'), '#/portale/piste'],
+  [L('Per i circuiti', 'For circuits'), [['KeiPaddock Manager', '#/'], [L('Diventa Paddocker', 'Become a Paddocker'), '#/portale/piste'],
     [L('Prenota una demo', 'Book a demo'), '#/portale/piste/demo']]],
   [L('Affiliati', 'Affiliates'), [[L('Programma piste', 'Circuit programme'), '#/portale/piste'], [L('Affiliati scout', 'Scout affiliates'), '#/portale/scout']]],
   ['KeiPRO', [[L('Chi siamo', 'About us'), '#/portale/keipro'], [L('Contatti', 'Contacts'), '#/portale/contatti']]],
@@ -47,7 +47,7 @@ export function piede() {
     h('nav', { 'aria-label': L('Note legali', 'Legal') }, [[L('Privacy', 'Privacy'), '#/portale/privacy'], [L('Termini', 'Terms'), '#/portale/termini'], ['Cookie', '#/portale/cookie']].map(([t, u]) => h('a', { href: u }, t))),
     h('span', null, L('Italia', 'Italy')));
   return h('footer', { class: 'ik-foot' }, h('div', { class: 'ik-foot-in' },
-    h('div', { class: 'ik-foot-testa' }, h('a', { class: 'ik-marchio', href: '#/portale', 'aria-label': 'KeiPaddock, home' }, logoIkerbs('')),
+    h('div', { class: 'ik-foot-testa' }, h('a', { class: 'ik-marchio', href: '#/portale', 'aria-label': 'KeiPaddock, home' }, logoKeipaddock('')),
       h('p', null, L('Trovi il circuito, prenoti il turno e lo paghi in pista.', 'Find the circuit, book the session and pay at the track.'))),
     h('div', { class: 'ik-foot-col' }, COLONNE().map(([tit, voci]) => h('section', { class: 'ik-fc' },
       h('h2', null, h('button', { type: 'button', 'aria-expanded': 'false', onClick: (e) => { const b = e.currentTarget; b.setAttribute('aria-expanded', b.getAttribute('aria-expanded') === 'true' ? 'false' : 'true'); } }, tit, svg('M6 9l6 6 6-6', 16))),
@@ -63,7 +63,7 @@ export function guscio(c, contenuto, opz = {}) {
   const voce = (id, t, u) => h('a', { href: u, 'aria-current': opz.attiva === id ? 'page' : null }, t);
   return h('div', { class: 'portale', lang: lingua() },
     h('header', { class: 'p-testata' },
-      h('a', { class: 'ik-marchio', href: '#/portale', 'aria-label': 'KeiPaddock, home' }, logoIkerbs('')),
+      h('a', { class: 'ik-marchio', href: '#/portale', 'aria-label': 'KeiPaddock, home' }, logoKeipaddock('')),
       h('nav', { class: 'p-nav', 'aria-label': L('Principale', 'Main') },
         voce('piste', L('Esplora', 'Explore'), '#/portale'),
         voce('gare', L('Gare', 'Races'), '#/portale/gare'),
@@ -101,7 +101,7 @@ export function passi(n, di, titoli) {
 let plus = null;
 export function cssPlus() {
   if (plus) return plus;
-  plus = new Promise((ok) => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'css/ikerbs-plus.css'; l.onload = l.onerror = () => ok(); document.head.append(l); });
+  plus = new Promise((ok) => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'css/portale-plus.css'; l.onload = l.onerror = () => ok(); document.head.append(l); });
   return plus;
 }
 

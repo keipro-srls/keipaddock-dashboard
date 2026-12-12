@@ -62,7 +62,7 @@ export default function home(c) {
       : L('Mezza giornata o giornata intera con il tuo kart. Per le prove libere non serve la licenza.', 'Half or full day with your own kart. No licence needed for practice.')));
 
   const eroe = h('section', { class: 'ik-eroe' },
-    h('img', { class: 'ik-eroe-foto', src: 'assets/ikerbs/foto/kart-tramonto.jpg', alt: '', width: 1200, height: 800, fetchpriority: 'high' }),
+    h('img', { class: 'ik-eroe-foto', src: 'assets/portale/foto/kart-tramonto.jpg', alt: '', width: 1200, height: 800, fetchpriority: 'high' }),
     h('div', { class: 'ik-eroe-velo', 'aria-hidden': 'true' }),
     h('div', { class: 'ik-eroe-t' },
       h('h1', { class: 'h-pag' }, L('Stasera,', 'Tonight,'), h('br'), h('span', { class: 'ik-tenue-foto' }, L('in pista.', 'on track.'))),
@@ -77,7 +77,7 @@ export default function home(c) {
       : h('div', { class: 'vuoto' }, h('span', null, h('b', null, L('Nessun circuito con questi filtri', 'No circuit with these filters')), h('span', { class: 'piccolo' }, L('Prova un’altra data o un’altra regione.', 'Try another date or region.')))));
 
   const evidenza = h('a', { class: 'ik-evid', href: '#/portale/gare/memorial' },
-    h('img', { src: 'assets/ikerbs/foto/kart-curva.jpg', alt: '', loading: 'lazy', width: 1200, height: 800 }), h('span', { class: 'ik-eroe-velo', 'aria-hidden': 'true' }),
+    h('img', { src: 'assets/portale/foto/kart-curva.jpg', alt: '', loading: 'lazy', width: 1200, height: 800 }), h('span', { class: 'ik-eroe-velo', 'aria-hidden': 'true' }),
     h('span', { class: 'ik-evid-t' }, h('span', { class: 'ik-chip-rosso' }, L('GARA IN EVIDENZA', 'FEATURED RACE')),
       h('b', null, '1° Trofeo KartLab Pro'), h('span', { class: 'ik-evid-sot' }, 'Memorial Enzo Patinella'),
       h('span', { class: 'piccolo' }, L('Circuito Internazionale di Triscina · domenica 19 settembre 2027', 'Circuito Internazionale di Triscina · Sunday 19 September 2027')),

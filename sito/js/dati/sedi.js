@@ -28,7 +28,7 @@ export const PROVENIENZE = [
   { id: 'campagne', nome: 'Campagne KeiPRO', gruppo: 'keipro', tecnica: true },
   { id: 'qr-keipro', nome: 'QR KeiPRO', gruppo: 'keipro', tecnica: true, nota: 'QR di prenotazione KeiPaddock forniti da KeiPRO; il QR in pista di KartLab Pro è un servizio distinto' },
   { id: 'kartlabpro', nome: 'App KartLab Pro', gruppo: 'keipro', tecnica: true },
-  { id: 'ikerbs', nome: 'KeiPaddock', gruppo: 'keipro', tecnica: true, manuale: false, nota: 'Prenotazione con account su ikerbs.com e app: il turno si paga in pista; genera la quota mensile (IKB-01)' },
+  { id: 'ikerbs', nome: 'KeiPaddock', gruppo: 'keipro', tecnica: true, manuale: false, nota: 'Prenotazione con account su keipaddock.com e app: il turno si paga in pista; genera la quota mensile (IKB-01)' },
 ];
 const PESI_PROV = [['cassa', 26], ['telefono', 14], ['whatsapp', 10], ['sito', 9], ['social', 5], ['google', 8], ['qr-circuito', 2], ['portale', 9], ['operatori', 7], ['campagne', 4], ['qr-keipro', 4], ['kartlabpro', 2]];
 

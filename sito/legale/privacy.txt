@@ -1,13 +1,13 @@
-# Informativa privacy di iKerbs
+# Informativa privacy di KeiPaddock
 
 Bozza del 1 dicembre 2026 · da far rivedere a un legale · non in vigore.
 
 ## 1. Chi tratta i dati
 
-- **KeiPRO srls**, Piazza Bellipanni 32, 90015 Cefalù (PA), partita IVA 07464540827, è titolare dei dati del tuo account iKerbs (lo stesso di KartLab Pro), dei pagamenti online (quote di gara e servizi) e dei servizi che vende direttamente, come il video on-board.
+- **KeiPRO srls**, Piazza Bellipanni 32, 90015 Cefalù (PA), partita IVA 07464540827, è titolare dei dati del tuo account KeiPaddock (lo stesso di KartLab Pro), dei pagamenti online (quote di gara e servizi) e dei servizi che vende direttamente, come il video on-board.
 - **Il circuito** dove prenoti o ti iscrivi è titolare dei dati che gli servono per erogare il turno o organizzare la gara e il campionato: nome dei piloti, telefono, presenza, posizione di arrivo, licenza nelle gare agonistiche.
 
-[DA VERIFICARE con il legale: ruoli di titolare, contitolare o responsabile per le prenotazioni e le iscrizioni fatte su iKerbs e per quelle gestite dal circuito in iKerbs Manager; contratto di trattamento con i circuiti.]
+[DA VERIFICARE con il legale: ruoli di titolare, contitolare o responsabile per le prenotazioni e le iscrizioni fatte su KeiPaddock e per quelle gestite dal circuito in KeiPaddock Manager; contratto di trattamento con i circuiti.]
 
 Contatti per la privacy: [DA INDICARE].
 
@@ -16,7 +16,7 @@ Contatti per la privacy: [DA INDICARE].
 - **Account:** nome, email, telefono, lingua, codice pilota.
 - **Prenotazioni:** circuito, data, orario, servizio, numero e nomi dei piloti, esito (presentato, no-show, disdetta), codice della prenotazione.
 - **Gare e campionati:** iscrizione, nomi dei piloti e della squadra, categoria e numero di licenza ACI Sport quando richiesti, presenza, posizione di arrivo, punti in classifica.
-- **Pagamenti online:** importo, stato del pagamento, rimborsi e riferimento dell'operazione. I dati della carta li gestisce il fornitore dei pagamenti: iKerbs non li vede e non li conserva.
+- **Pagamenti online:** importo, stato del pagamento, rimborsi e riferimento dell'operazione. I dati della carta li gestisce il fornitore dei pagamenti: KeiPaddock non li vede e non li conserva.
 - **Avvisi:** gli avvisi che ti inviamo e se li hai letti.
 - **Recensioni:** testo, voto e nome che scegli di mostrare.
 - **Tecnici:** dati minimi per far funzionare il sito e tenerlo sicuro.
@@ -38,7 +38,7 @@ Contatti per la privacy: [DA INDICARE].
 ## 4. A chi arrivano i dati
 
 - Al circuito dove prenoti o ti iscrivi, limitatamente a ciò che serve per il turno, la gara o il campionato.
-- A chiunque visiti iKerbs, solo per le classifiche dei campionati: nome, iniziale del cognome e punti. Mai i contatti.
+- A chiunque visiti KeiPaddock, solo per le classifiche dei campionati: nome, iniziale del cognome e punti. Mai i contatti.
 - Ai fornitori tecnici di KeiPRO (ospitalità dei dati, pagamenti, invio di messaggi) e alla banca per i bonifici ai circuiti, vincolati da contratto o dalla legge.
 - Alle autorità, se la legge lo impone.
 

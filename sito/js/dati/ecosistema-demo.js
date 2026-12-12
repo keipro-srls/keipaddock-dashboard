@@ -11,7 +11,7 @@ export const PRODOTTI = [
     nota: '7 prove scadono entro mercoledì', st: 'warn' },
   { id: 'rental', nome: 'KartLab Pro Rental', dove: 'rental.kartlabpro.com', numeri: [['Circuiti con il QR', 3], ['Sessioni oggi', 118], ['Abbonamenti dal QR nel mese', 9]],
     nota: 'Collaudo reale a Triscina in preparazione', st: 'dec' },
-  { id: 'ikerbs', nome: 'KeiPaddock', dove: 'ikerbs.com · «In arrivo»', numeri: [['Prenotazioni oggi', 37], ['Gare in calendario', 6], ['Iscritti alle gare', 88]],
+  { id: 'ikerbs', nome: 'KeiPaddock', dove: 'keipaddock.com', numeri: [['Prenotazioni oggi', 37], ['Gare in calendario', 6], ['Iscritti alle gare', 88]],
     nota: 'Sito pubblico in «In arrivo»: numeri dal sito di collaudo', st: 'neu' },
   { id: 'keibox', nome: 'KeiBox e KeiBox Rental', dove: 'logger', numeri: [['Logger attivi', null], ['Sessioni registrate', null]],
     nota: 'In sviluppo: nessun dato ancora', st: 'neu' },

@@ -51,7 +51,7 @@ export function prezzoTurni(codice, turni) {
  * (10% per 12 mesi ai primi 10 circuiti, poi 15%) · IVA 22% sulla quota · video solo online, incasso tutto a KeiPRO.
  * Dimostrativi: l'aliquota IVA dei turni dei circuiti demo e le date di attivazione delle percentuali.
  */
-export const IKERBS = {
+export const REGOLE_PORTALE = {
   disdettaOre: 2, finestraEsitoOre: 12, ivaQuotaPct: 22, confermaImmediata: true, quotaGarePct: 10,   // gare: 10% (Salvo, 30/11/2026)
   aliquotaTurniDemo: 22,
   extra: [

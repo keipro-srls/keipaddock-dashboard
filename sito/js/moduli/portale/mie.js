@@ -1,7 +1,7 @@
 // KeiPaddock · Le mie prenotazioni (IKB-01). Con l'account: esito, disdetta gratuita fino a 2 ore prima, video on-board pagato online.
 // Il turno si paga sempre in pista al circuito. Nella demo il pagamento del video è simulato in modalità test: nessun addebito.
 import { h, conferma } from '../../core/ui.js';
-import * as IK from '../../core/ikerbs.js';
+import * as IK from '../../core/regole-portale.js';
 import { L, T, guscio, euro, prezzoP, dataEstesa, accessoPilota } from './comune.js';
 
 let messaggio = '';
@@ -15,7 +15,7 @@ export default function miePrenotazioni(c) {
   if (!a) return guscio(c, h('div', { class: 'colonna' }, h('h1', { class: 'h-pag' }, titolo),
     h('p', { class: 'testo2' }, L('Su KeiPaddock si prenota con il tuo account, lo stesso di KartLab Pro.', 'On KeiPaddock you book with your account, the same as KartLab Pro.')),
     accessoPilota(c, { id: 'mie-acc', etichettaDemo: L('Entra con l’account (simulato)', 'Sign in (simulated)') })), { attiva: 'account' });
-  const R = conTurni ? c.F.regoleIkerbs() : null;
+  const R = conTurni ? c.F.regolePortale() : null;
   const lista = conTurni ? c.F.ikbMie() : null;
   if (c.F.gareCaricate && !c.F.gareCaricate()) c.F.preparaGare().then(() => c.ridisegna());
   const gare = c.F.mieIscrizioni ? c.F.mieIscrizioni() : [];
@@ -68,7 +68,7 @@ export default function miePrenotazioni(c) {
         h('div', { class: 'kv' }, h('span', null, L('Turno · paghi in pista al circuito', 'Session · pay at the track')), h('b', null, prezzoP(p.prezzo) + L(' a pilota', ' per driver'))),
         p.esito === 'prenotata' ? h('p', { class: 'piccolo' }, p.disdicibile
           ? L('Disdetta gratuita fino a ' + dataEstesa(p.disdettaFino.data) + ' alle ' + p.disdettaFino.ora + '.', 'Free cancellation until ' + dataEstesa(p.disdettaFino.data) + ' at ' + p.disdettaFino.ora + '.')
-          : L('Mancano meno di ' + R.disdettaOre + ' ore: per disdire contatta il circuito.', 'Less than ' + R.disdettaOre + ' hours left: contact the circuit to cancel.')) : null,
+          : L('Mancano meno di ' + R.disdettaOre + ' ore: per disdire contatta il Paddocker.', 'Less than ' + R.disdettaOre + ' hours left: contact the circuit to cancel.')) : null,
         p.extra.filter(x => x.stato !== 'annullato').map(x => h('div', { class: 'kv', 'data-video': x.extra }, h('span', null, T(x.nome) + ' · ' + (x.stato === 'pagato' ? L('pagato online', 'paid online') : L('da pagare online', 'to pay online'))),
           x.stato === 'pagato' ? h('b', null, eur(x.prezzoCent)) : h('button', { class: 'btn pieno', 'data-paga': x.extra, onClick: () => paga(x) }, L('Paga ', 'Pay ') + eur(x.prezzoCent) + L(' (prova)', ' (test)')))),
         attiva ? h('div', { class: 'p-azioni', stile: 'display:flex;gap:8px;flex-wrap:wrap' },

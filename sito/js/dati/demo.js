@@ -128,7 +128,7 @@ export const PROFILI = [
   { id: 'tit01', nome: 'Titolare · Circuito Demo 01', descr: 'Gestionale del proprio circuito: vede solo Circuito Demo 01.', interno: null, membri: [{ partnerId: 'p01', ruolo: 'titolare', permessi: [] }] },
   { id: 'op01', nome: 'Operatore · Circuito Demo 01', descr: 'Lavoro quotidiano con il permesso aggiuntivo «riapertura».', interno: null, membri: [{ partnerId: 'p01', ruolo: 'operatore', permessi: ['riapertura'] }] },
   { id: 'tit02', nome: 'Titolare · Circuito Demo 02', descr: 'Un altro partner: non vede nulla di Circuito Demo 01.', interno: null, membri: [{ partnerId: 'p02', ruolo: 'titolare', permessi: [] }] },
-  { id: 'tittri', nome: 'Titolare · Triscina (demo)', descr: 'Gestore del circuito di Triscina nella demo: conferme, attrezzature, chiusura della giornata.', interno: null, membri: [{ partnerId: 'p13', ruolo: 'titolare', permessi: [] }] },
+  { id: 'tittri', nome: 'Titolare · Triscina (demo)', descr: 'Paddocker di Triscina nella demo: conferme, attrezzature, chiusura della giornata.', interno: null, membri: [{ partnerId: 'p13', ruolo: 'titolare', permessi: [] }] },
   { id: 'titper', nome: 'Titolare · Pergusa (demo)', descr: 'Manager completo di Pergusa, dati dimostrativi.', interno: null, membri: [{ partnerId: 'p14', ruolo: 'titolare', permessi: [] }] },
   { id: 'xyz', nome: 'Ruolo non riconosciuto', descr: 'Prova del rifiuto predefinito: nessuna sezione, nessun dato.', interno: 'xyz', membri: [] },
 ];

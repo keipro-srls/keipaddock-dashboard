@@ -4,7 +4,7 @@
 import { h, ICONE, conferma, riga, sezione } from '../../core/ui.js';
 import { puoPartner } from '../../core/permessi.js';
 import * as M from '../../core/motore.js';
-import * as IK from '../../core/ikerbs.js';
+import * as IK from '../../core/regole-portale.js';
 import { testata, setEsito } from './_voce.js';
 
 const presenti = {};

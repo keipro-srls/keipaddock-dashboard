@@ -387,11 +387,11 @@ export const eventiMisura = (sessione) => { admin(sessione, 'economia'); return 
 
 // ═════════ KeiPaddock (IKB-01): prenotazione con account, esito entro 12 ore, extra online, controllo Rental, quota mensile ═════════
 // Stesse regole delle funzioni keipaddock.ikerbs_* della migrazione 20261201090000: qui in memoria, con l'orologio della demo.
-import * as IK from './ikerbs.js';
-import { IKERBS } from '../dati/config-demo.js';
+import * as IK from './regole-portale.js';
+import { REGOLE_PORTALE } from '../dati/config-demo.js';
 import { puoPartner } from './permessi.js';
 
-const R = IKERBS;
+const R = REGOLE_PORTALE;
 const adesso = () => IK.minuti(D.OGGI, D.ORA);
 const internoDirezione = (sessione) => ['dir', 'adm'].includes(sessione && sessione.interno);
 const sedeDi = (id) => tutteSedi().find(s => s.id === id);
@@ -413,7 +413,7 @@ function ikb() {
     const statoOp = { prenotata: 'Confermata', presentato: 'Completata', no_show: 'Mancata presentazione', annullata_pilota: 'Cancellata' }[esito];
     const b = { id: s.id + '-ik' + n, data, ora, servizio: sv.id, tipologia: sv.tipologia, risorsa: sv.risorsa, piloti, turni: 1, durata: sv.durata, intervallo: sv.intervallo, stato: statoOp, cliente: cid,
       provenienza: { tecnica: 'ikerbs', dichiarata: null }, prezzo: { ...sv.varianti[0].prezzo }, aliquotaIva: R.aliquotaTurniDemo, creata: MM.piuGiorni(data, -3), note: '', tag: [], occasione: null,
-      comunicazione: { esito: 'consegnato', lingua: 'it' }, extra: [], extraIkerbs: [], esito, presenti: esito === 'presentato' ? (presenti || piloti) : null, pilota: pil,
+      comunicazione: { esito: 'consegnato', lingua: 'it' }, extra: [], extraPortale: [], esito, presenti: esito === 'presentato' ? (presenti || piloti) : null, pilota: pil,
       motivo: esito === 'no_show' ? 'No-show segnato dal circuito' : esito === 'annullata_pilota' ? 'Disdetta del pilota' : undefined, servita: esito === 'presentato', presentata: esito === 'presentato' };
     s.prenotazioni.push(b);
     storiaEsito(b, 'prenotata', 'ikerbs', 'pilota');
@@ -444,7 +444,7 @@ function controllaRental() {
     if (t.length) stato.ikb.segnalazioni.push({ id: 'seg-' + b.id, prenotazione: b.id, sede: s.id, turni: t.map(x => ({ ...IK.daMinuti(x.inizio), giri: x.giri })), stato: 'aperta', aperta: D.OGGI + ' ' + D.ORA });
   }
 }
-export const regoleIkerbs = () => copia(R);
+export const regolePortale = () => copia(R);
 
 // ---------- KeiPaddock · pilota
 export function ikbPrenota(slug, r) {
@@ -455,9 +455,9 @@ export function ikbPrenota(slug, r) {
   if (!es.ok) return es;
   const s = sedePubblica(slug), b = s.prenotazioni.find(x => x.id === es.prenotazione);
   if (b.esito) return { ...es, esito: IK.esitoEffettivo(b, adesso(), R), giaInviata: true };
-  b.provenienza = { tecnica: 'ikerbs', dichiarata: null }; b.pilota = stato.account.id; b.aliquotaIva = R.aliquotaTurniDemo; b.extraIkerbs = [];
+  b.provenienza = { tecnica: 'ikerbs', dichiarata: null }; b.pilota = stato.account.id; b.aliquotaIva = R.aliquotaTurniDemo; b.extraPortale = [];
   for (const x of [b, es.collegata ? s.prenotazioni.find(y => y.id === es.collegata) : null].filter(Boolean)) {
-    if (x !== b) { x.provenienza = { tecnica: 'ikerbs', dichiarata: null }; x.pilota = stato.account.id; x.aliquotaIva = R.aliquotaTurniDemo; x.extraIkerbs = []; }
+    if (x !== b) { x.provenienza = { tecnica: 'ikerbs', dichiarata: null }; x.pilota = stato.account.id; x.aliquotaIva = R.aliquotaTurniDemo; x.extraPortale = []; }
     if (R.confermaImmediata) { x.stato = 'Confermata'; x.blocco = false; x.esito = 'prenotata'; storiaEsito(x, 'prenotata', 'ikerbs', 'pilota'); evento('confermato', s, x, { unita: x.piloti }); }
   }
   invalida(s);
@@ -469,20 +469,20 @@ export function ikbMie() {
   return mie().map(({ s, b }) => {
     const token = Object.keys(stato.link).find(k => stato.link[k].prenotazione === b.id && !k.endsWith(':fatto'));
     return copia({ id: b.id, token, circuito: s.nome, slug: s.portale.slug, servizio: MM.servizio(s, b.servizio).nome, data: b.data, ora: b.ora, piloti: b.piloti, prezzo: b.prezzo,
-      esito: IK.esitoEffettivo(b, adesso(), R), disdicibile: IK.disdicibile(b, adesso(), R), disdettaFino: IK.daMinuti(IK.limiteDisdetta(b, R)), extra: b.extraIkerbs || [] });
+      esito: IK.esitoEffettivo(b, adesso(), R), disdicibile: IK.disdicibile(b, adesso(), R), disdettaFino: IK.daMinuti(IK.limiteDisdetta(b, R)), extra: b.extraPortale || [] });
   }).sort((x, y) => (y.data + y.ora).localeCompare(x.data + x.ora));
 }
 export function ikbDisdici(id) {
   const x = mie().find(m => m.b.id === id); if (!x) return { ok: false, motivo: 'Prenotazione non trovata' };
   const { s, b } = x;
   if (IK.esitoEffettivo(b, adesso(), R) !== 'prenotata') return { ok: false, motivo: 'Prenotazione non più disdicibile' };
-  if (!IK.disdicibile(b, adesso(), R)) return { ok: false, motivo: 'La disdetta da KeiPaddock è possibile fino a ' + R.disdettaOre + ' ore prima del turno: contatta il circuito' };
+  if (!IK.disdicibile(b, adesso(), R)) return { ok: false, motivo: 'La disdetta da KeiPaddock è possibile fino a ' + R.disdettaOre + ' ore prima del turno: contatta il Paddocker' };
   // giornata intera: si disdice tutta, mai mezza; vale il limite della prima metà
   if (b.giornata && s.prenotazioni.some(y => y.giornata === b.giornata && IK.esitoEffettivo(y, adesso(), R) === 'prenotata' && !IK.disdicibile(y, adesso(), R)))
-    return { ok: false, motivo: 'La disdetta da KeiPaddock è possibile fino a ' + R.disdettaOre + ' ore prima del turno: contatta il circuito' };
+    return { ok: false, motivo: 'La disdetta da KeiPaddock è possibile fino a ' + R.disdettaOre + ' ore prima del turno: contatta il Paddocker' };
   for (const x of b.giornata ? s.prenotazioni.filter(y => y.giornata === b.giornata && IK.esitoEffettivo(y, adesso(), R) === 'prenotata') : [b]) {
     x.stato = 'Cancellata'; x.esito = 'annullata_pilota'; x.blocco = false; x.motivo = 'Disdetta del pilota';
-    (x.extraIkerbs || []).forEach(e => { if (e.stato === 'in_attesa_pagamento') e.stato = 'annullato'; });
+    (x.extraPortale || []).forEach(e => { if (e.stato === 'in_attesa_pagamento') e.stato = 'annullato'; });
     storiaEsito(x, 'annullata_pilota', 'ikerbs', 'pilota'); evento('annullato', s, x, { unita: x.piloti });
   }
   invalida(s);
@@ -492,15 +492,15 @@ export function ikbScegliExtra(id, extra) {
   const x = mie().find(m => m.b.id === id); if (!x) return { ok: false, motivo: 'Prenotazione non trovata' };
   if (['annullata_pilota', 'annullata_circuito', 'no_show'].includes(IK.esitoEffettivo(x.b, adesso(), R))) return { ok: false, motivo: 'Prenotazione annullata' };
   const e = R.extra.find(y => y.id === extra); if (!e) return { ok: false, motivo: 'Extra non disponibile' };
-  x.b.extraIkerbs = x.b.extraIkerbs || [];
-  let v = x.b.extraIkerbs.find(y => y.extra === extra);
+  x.b.extraPortale = x.b.extraPortale || [];
+  let v = x.b.extraPortale.find(y => y.extra === extra);
   if (v && v.stato !== 'annullato') return { ok: true, extraId: v.id, prezzoCent: v.prezzoCent, giaScelto: true };
-  if (!v) { v = { id: x.b.id + '-' + extra, extra, nome: e.nome, prezzoCent: e.prezzoCent, ivaPct: e.ivaPct, stato: 'in_attesa_pagamento', modalita: 'test' }; x.b.extraIkerbs.push(v); } else v.stato = 'in_attesa_pagamento';
+  if (!v) { v = { id: x.b.id + '-' + extra, extra, nome: e.nome, prezzoCent: e.prezzoCent, ivaPct: e.ivaPct, stato: 'in_attesa_pagamento', modalita: 'test' }; x.b.extraPortale.push(v); } else v.stato = 'in_attesa_pagamento';
   return { ok: true, extraId: v.id, prezzoCent: v.prezzoCent, pagaOnline: true };
 }
 /** Solo demo: simula la conferma del pagamento in modalità test. Nel prodotto la conferma arriva solo dal server (webhook). */
 export function ikbPagaTestSimulato(idExtra) {
-  for (const { b } of mie()) { const v = (b.extraIkerbs || []).find(y => y.id === idExtra && y.stato === 'in_attesa_pagamento'); if (v) { v.stato = 'pagato'; v.riferimento = 'demo-test-' + nuovoToken().slice(0, 8); v.pagatoIl = D.OGGI + ' ' + D.ORA; return { ok: true }; } }
+  for (const { b } of mie()) { const v = (b.extraPortale || []).find(y => y.id === idExtra && y.stato === 'in_attesa_pagamento'); if (v) { v.stato = 'pagato'; v.riferimento = 'demo-test-' + nuovoToken().slice(0, 8); v.pagatoIl = D.OGGI + ' ' + D.ORA; return { ok: true }; } }
   return { ok: false };
 }
 

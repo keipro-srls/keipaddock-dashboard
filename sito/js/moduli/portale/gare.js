@@ -156,7 +156,7 @@ function iscrizione(c, g, S, acc) {
   if (g.stato === 'in_arrivo') return scheda(h('p', { class: 'ik-occ' }, L('Iscrizioni', 'Entries')), h('h2', null, L('In arrivo.', 'Coming soon.')),
     h('p', { class: 'ik-tenue' }, L('Programma, categorie e quote arrivano con l’apertura delle iscrizioni.', 'Schedule, classes and fees arrive when entries open.')));
   if (g.stato !== 'aperta') return scheda(h('p', { class: 'ik-occ' }, L('Iscrizioni', 'Entries')), h('h2', null, L('Chiuse.', 'Closed.')),
-    h('p', { class: 'ik-tenue' }, L('Per informazioni contatta il circuito.', 'For information contact the circuit.')));
+    h('p', { class: 'ik-tenue' }, L('Per informazioni contatta il Paddocker.', 'For information contact the circuit.')));
   if (g.posti != null && g.occupati >= g.posti) return scheda(h('p', { class: 'ik-occ' }, L('Iscrizioni', 'Entries')), h('h2', null, L('Gara completa.', 'Race full.')),
     h('p', { class: 'ik-tenue' }, L('I posti sono finiti. Se qualcuno si ritira, il posto torna disponibile qui.', 'All places are taken. If someone withdraws, the place becomes available here.')));
   if (!acc) return scheda(h('p', { class: 'ik-occ' }, L('Iscrizione', 'Entry')), h('h2', null, L('Accedi per iscriverti.', 'Sign in to enter.')),
