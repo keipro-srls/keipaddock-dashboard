@@ -87,6 +87,11 @@ export function arricchisci(sede, seme) {
   sede.chiusure = [];
   sede.portale = pub ? { ...pub, pubblicato: true, foto: FOTO[pub.slug] || null, classifiche: classifica(r), recensioniVerificate: recensioni(sede, r) } : { pubblicato: false };
   if (pub) { sede.cfg.circuito.lat = pub.lat; sede.cfg.circuito.lon = pub.lon; }
+  // SERVIZI-PISTA-01: servizi della pista di esempio sul primo circuito dimostrativo
+  if (pub && pub.slug === 'circuito-demo-01') sede.portale.strutture = [
+    { id: 'st-ris', tipo: 'ristorante', nome: 'Ristorante del Paddock', descrizione: 'Cucina siciliana a bordo pista (esempio)', orari: '12:00–15:00 · 19:30–23:00', prenotabile: true },
+    { id: 'st-bar', tipo: 'bar', nome: 'Bar della pista', orari: 'Negli orari della pista', prenotabile: false },
+    { id: 'st-hot', tipo: 'hotel', nome: 'Hotel convenzionato (esempio)', descrizione: 'A 5 minuti dalla pista', prenotabile: true }];
   return sede;
 }
 

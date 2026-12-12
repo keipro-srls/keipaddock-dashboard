@@ -146,6 +146,25 @@ export function catalogoModelli() {
   if (cacheModelli === undefined) { cacheModelli = null; rpc('catalogo_modelli', {}).then(d => { cacheModelli = d || { kart: [], servizi: [] }; notifica('modelli'); }, () => { cacheModelli = { kart: [], servizi: [] }; }); }
   return cacheModelli;
 }
+// SERVIZI-PISTA-01: servizi della pista (ristorante, hotel…) chiesti dal pilota con l'account, confermati dalla pista nel Manager
+export async function richiediStruttura(slug, id, r) { return await rpc('richiedi_struttura', { p_slug: slug, p_struttura: id, r }) || { ok: false, motivo: 'Risposta vuota' }; }
+let cacheMieStr;
+export function mieRichiesteStrutture() {
+  if (!account()) return [];
+  if (cacheMieStr === undefined) { cacheMieStr = null; rpc('mie_richieste_strutture').then(d => { cacheMieStr = d || []; notifica('strutture'); }, () => { cacheMieStr = []; }); }
+  return cacheMieStr || [];
+}
+export async function annullaRichiestaStruttura(id) { const r = await rpc('annulla_richiesta_struttura', { p_id: id }); cacheMieStr = undefined; notifica('strutture'); return r; }
+export function ricaricaMieRichiesteStrutture() { cacheMieStr = undefined; }
+const cacheRichStr = {};
+export function richiesteStrutture(circuito) {
+  if (!(circuito in cacheRichStr)) { cacheRichStr[circuito] = undefined; rpc('richieste_strutture_pista', { p_circuito: circuito }).then(d => { cacheRichStr[circuito] = d || []; notifica('strutture'); }, () => { cacheRichStr[circuito] = null; notifica('strutture'); }); }
+  return cacheRichStr[circuito];
+}
+export async function decidiRichiestaStruttura(circuito, id, stato, risposta) {
+  const r = await rpc('decidi_richiesta_struttura', { p_id: id, p_stato: stato, p_risposta: risposta || null });
+  delete cacheRichStr[circuito]; notifica('strutture'); return r;
+}
 // POS-01: posizione e lunghezza della pista dal catalogo (keipaddock.pista_circuito); undefined = in caricamento, null = non letta
 const cachePista = {};
 export function pistaCircuito(circuito) {

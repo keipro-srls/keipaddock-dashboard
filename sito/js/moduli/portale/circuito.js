@@ -3,6 +3,7 @@
 import { h } from '../../core/ui.js';
 import * as M from '../../core/motore.js';
 import { L, T, guscio, disegnoTracciato, tempo, prezzoP, nomeMese, dataEstesa, passaggio, euro } from './comune.js';
+import { moduloDi, STRUTTURE_BASE } from '../../core/strutture.js';
 
 const st = {};
 const SIMB = { aperto: '✓', 'quasi pieno': '◐', pieno: '✕', chiuso: '–', evento: '★', passato: '·' };
@@ -96,10 +97,71 @@ export default function circuito(c, slug) {
       rec.map(r => h('div', { class: 'riga p-rec', 'data-recensione': r.id }, h('div', { class: 'c' }, h('span', { class: 'tipo' }, '★'.repeat(r.voto) + '☆'.repeat(5 - r.voto) + ' · ' + L('Servizio verificato', 'Verified service') + ' · ' + r.mese.split('-').reverse().join('/')),
         h('span', { class: 'tt' }, r.autore), h('span', { class: 'st' }, r.testo), r.risposta ? h('span', { class: 'nota' }, L('Risposta del circuito: ', 'Circuit reply: ') + r.risposta) : null),
         r.segnalata ? h('span', { class: 'piccolo' }, L('Segnalata', 'Reported')) : h('button', { class: 'btn-testo', onClick: () => { c.F.segnalaRecensione(slug, r.id); c.ridisegna(); } }, L('Segnala', 'Report'))))),
+    serviziPista(c, slug, x),
     h('section', { class: 'p-sez', id: 'contatti-circuito', 'aria-labelledby': 'tit-cont' }, h('p', { class: 'ik-occ' }, L('Contatti', 'Contacts')), h('h2', { class: 'h-sez', id: 'tit-cont' }, L('Come arrivare.', 'Getting there.')),
       h('div', { class: 'kvs' }, h('div', { class: 'kv' }, h('span', null, L('Posizione', 'Location')), h('b', null, p.lat != null ? p.lat.toFixed(4) + ', ' + p.lon.toFixed(4) : (p.indirizzo || '—'))),
         h('div', { class: 'kv' }, h('span', null, L('Telefono', 'Phone')), h('b', null, (x.cfg.generali.telefono || '—') + (c.F.demo ? ' ' + L('(fittizio)', '(fictitious)') : ''))),
         h('div', { class: 'kv' }, h('span', null, 'Email'), h('b', null, x.cfg.generali.email))),
       h('p', { class: 'piccolo' }, L('Turni e servizi del circuito li eroga e li incassa il circuito. KeiPaddock, servizio di KeiPRO srls, incassa online solo i propri servizi, come il video on-board.', 'Circuit sessions and services are provided and collected by the circuit. KeiPaddock, a KeiPRO srls service, only collects its own services online, such as the on-board video.'))),
   ], { attiva: 'piste' });
+}
+
+// ───────── SERVIZI-PISTA-01 (Salvo, 12/12/2026: ristoranti e servizi delle piste, «vederli e prenotarli») ─────────
+// Il pilota vede ristorante, bar, hotel, eventi…; quelli prenotabili si chiedono con l'account KeiPRO e la pista conferma o rifiuta.
+// Nessun pagamento qui: il servizio si paga alla pista.
+const rich = {};
+function serviziPista(c, slug, x) {
+  const lista = (x.portale && x.portale.strutture) || [];
+  if (!lista.length) return null;
+  const cat = ((c.F.catalogoModelli && c.F.catalogoModelli()) || {}).strutture || STRUTTURE_BASE;
+  const oggi = c.F.oggi();
+  const scheda = (sv) => {
+    const mod = moduloDi(cat, sv.tipo), si = sv.prenotabile && mod !== 'nessuno';
+    const r = rich[slug + sv.id];
+    const campo = (et, input) => h('label', { class: 'campo', stile: 'display:flex;flex-direction:column;gap:4px' }, h('span', null, et), input);
+    const inp = (k, at = {}) => h('input', { value: r[k] || '', onChange: e => { r[k] = e.target.value; }, ...at });
+    const invia = async () => {
+      r.errore = !r.giorno || r.giorno < oggi ? L('Scegli il giorno', 'Choose the day')
+        : mod === 'tavolo' && !/^\d{2}:\d{2}$/.test(r.ora || '') ? L('Indica l’ora', 'Choose the time')
+        : mod === 'camera' && !(+r.notti >= 1) ? L('Indica quante notti', 'How many nights?')
+        : ['tavolo', 'camera', 'evento'].includes(mod) && !(+r.persone >= 1) ? L('Indica quante persone', 'How many people?') : '';
+      if (r.errore) { c.ridisegna(); return; }
+      r.invio = true; c.ridisegna();
+      try {
+        const e = await c.F.richiediStruttura(slug, sv.id, { modulo: mod, giorno: r.giorno, ora: r.ora, notti: r.notti, persone: r.persone, note: r.note, nome: r.nome, telefono: r.telefono });
+        if (e && e.ok) { rich[slug + sv.id] = { inviata: true }; if (c.F.ricaricaMieRichiesteStrutture) c.F.ricaricaMieRichiesteStrutture(); }
+        else { r.errore = (e && e.motivo) || L('Richiesta non inviata', 'Request not sent'); }
+      } catch (err) { r.errore = err.message; }
+      if (rich[slug + sv.id]) rich[slug + sv.id].invio = false; c.ridisegna();
+    };
+    return h('article', { class: 'scheda', 'data-struttura-pubblica': sv.id, stile: 'gap:8px' },
+      sv.foto ? h('img', { src: sv.foto, alt: '', loading: 'lazy', decoding: 'async', stile: 'width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:12px' }) : null,
+      h('b', null, sv.nome),
+      sv.descrizione ? h('span', null, sv.descrizione) : null,
+      sv.orari ? h('span', { class: 'piccolo' }, L('Orari: ', 'Hours: ') + sv.orari) : null,
+      sv.telefono ? h('a', { class: 'piccolo', href: 'tel:' + sv.telefono.replace(/\s/g, '') }, sv.telefono) : null,
+      !si ? null
+      : r && r.inviata ? h('p', { class: 'ok', role: 'status', 'data-richiesta-inviata': '' }, L('Richiesta inviata: la pista ti risponde in «Le mie prenotazioni». Si paga alla pista.', 'Request sent: the track replies in «My bookings». You pay the track.'))
+      : !r ? h('button', { class: 'btn pieno', type: 'button', 'data-chiedi': sv.id, stile: 'align-self:flex-start', onClick: () => { rich[slug + sv.id] = { giorno: oggi, persone: '2', notti: '1' }; c.ridisegna(); } },
+          mod === 'tavolo' ? L('Prenota un tavolo', 'Book a table') : mod === 'camera' ? L('Chiedi una camera', 'Request a room') : L('Chiedi', 'Request'))
+      : !c.F.account() ? h('div', { class: 'scheda', 'data-serve-account': '', stile: 'gap:8px' },
+          h('b', null, L('Per chiedere serve il tuo account KeiPRO', 'You need your KeiPRO account to request')),
+          c.F.accediAccountDemo ? h('button', { class: 'btn pieno', type: 'button', stile: 'align-self:flex-start', onClick: () => { c.F.accediAccountDemo(); c.ridisegna(); } }, L('Accedi e continua (simulato)', 'Sign in and continue (simulated)'))
+            : h('a', { class: 'btn pieno', href: '#/portale/account', stile: 'align-self:flex-start' }, L('Accedi o registrati', 'Sign in or register')))
+      : h('div', { class: 'colonna', 'data-modulo-richiesta': sv.id, stile: 'gap:8px' },
+          h('div', { class: 'griglia2' },
+            campo(mod === 'camera' ? L('Arrivo', 'Arrival') : L('Giorno', 'Day'), inp('giorno', { type: 'date', min: oggi })),
+            mod === 'tavolo' ? campo(L('Ora', 'Time'), inp('ora', { type: 'time' })) : null,
+            mod === 'camera' ? campo(L('Notti', 'Nights'), inp('notti', { type: 'number', min: '1', max: '60', inputmode: 'numeric' })) : null,
+            ['tavolo', 'camera', 'evento'].includes(mod) ? campo(L('Persone', 'People'), inp('persone', { type: 'number', min: '1', max: '500', inputmode: 'numeric' })) : null,
+            campo(L('Nome', 'Name'), inp('nome', { maxlength: '80', autocomplete: 'name' })), campo(L('Telefono', 'Phone'), inp('telefono', { maxlength: '30', type: 'tel', autocomplete: 'tel' }))),
+          campo(L('Note per la pista', 'Notes for the track'), inp('note', { maxlength: '500' })),
+          r.errore ? h('p', { class: 'avviso', role: 'alert' }, r.errore) : null,
+          h('p', { class: 'piccolo' }, L('È una richiesta: la pista conferma o rifiuta. Niente da pagare ora, si paga alla pista.', 'This is a request: the track confirms or declines. Nothing to pay now, you pay the track.')),
+          h('div', { stile: 'display:flex;gap:8px' }, h('button', { class: 'btn pieno', type: 'button', 'data-invia-richiesta': sv.id, disabled: r.invio ? true : null, onClick: invia }, r.invio ? L('Invio…', 'Sending…') : L('Invia la richiesta', 'Send request')),
+            h('button', { class: 'btn', type: 'button', onClick: () => { delete rich[slug + sv.id]; c.ridisegna(); } }, L('Annulla', 'Cancel')))));
+  };
+  return h('section', { class: 'p-sez', 'aria-labelledby': 'tit-strutture', 'data-servizi-pista-pubblici': '' },
+    h('p', { class: 'ik-occ' }, L('Alla pista', 'At the track')), h('h2', { class: 'h-sez', id: 'tit-strutture' }, L('Servizi della pista', 'Track services')),
+    h('div', { class: 'ik-griglia-servizi', stile: 'display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(260px,1fr))' }, lista.map(scheda)));
 }

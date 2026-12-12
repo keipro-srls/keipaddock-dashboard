@@ -76,7 +76,30 @@ export default function miePrenotazioni(c) {
           p.disdicibile ? h('button', { class: 'btn', 'data-disdici': p.id, onClick: () => disdici(p) }, L('Disdici', 'Cancel')) : null,
           p.token ? h('a', { class: 'btn-testo', href: '#/portale/p/' + p.token }, L('Dettagli', 'Details')) : null) : null);
     }) : h('p', { class: 'testo2' }, L('Nessuna prenotazione KeiPaddock.', 'No KeiPaddock bookings.')),
+    sezServizi(c),
     sezGare || (conTurni ? null : h('p', { class: 'testo2', 'data-nessuna-gara': '' }, L('Nessuna iscrizione a gare.', 'No race entries.'))),
     conTurni ? h('p', { class: 'piccolo' }, L('Il video on-board è un servizio di KeiPRO: si paga solo online. Demo: pagamenti simulati in modalità test, nessun addebito.', 'The on-board video is a KeiPRO service: online payment only. Demo: simulated test payments, no charge.'))
       : h('button', { class: 'btn', id: 'mie-esci', stile: 'align-self:flex-start', onClick: async () => { await c.F.esciPilota(); c.ridisegna(); } }, L('Esci', 'Sign out'))), { attiva: 'account' });
+}
+
+// SERVIZI-PISTA-01: richieste di ristorante, hotel, eventi… con la risposta della pista; si annullano finché non sono passate.
+const ST_RICH = { Nuova: ['In attesa della pista', 'Waiting for the track'], Confermata: ['Confermata dalla pista', 'Confirmed by the track'], Rifiutata: ['Non disponibile', 'Not available'], Annullata: ['Annullata', 'Cancelled'] };
+function sezServizi(c) {
+  const lista = c.F.mieRichiesteStrutture ? c.F.mieRichiesteStrutture() : [];
+  if (!lista.length) return null;
+  const annulla = async (q) => {
+    const ok = await conferma({ titolo: L('Annullare la richiesta?', 'Cancel the request?'), etichetta: L('Annulla la richiesta', 'Cancel request'), azione: L('annullare la richiesta alla pista', 'cancel the request to the track'),
+      perimetro: q.circuito + ' · ' + q.struttura + ' · ' + dataEstesa(String(q.giorno).slice(0, 10)), conseguenze: [L('la pista vede che hai annullato', 'the track sees you cancelled')], responsabilita: L('pilota', 'driver') });
+    if (!ok) return;
+    const r = await c.F.annullaRichiestaStruttura(q.id); messaggio = r && r.ok ? L('Richiesta annullata.', 'Request cancelled.') : (r && r.motivo) || ''; c.ridisegna();
+  };
+  return h('section', { class: 'p-sez', 'data-mie-strutture': '' }, h('h2', { class: 'h-blk' }, L('Servizi delle piste', 'Track services')),
+    lista.map(q => h('section', { class: 'pannello', 'data-mia-richiesta': q.id, stile: 'padding:16px;display:flex;flex-direction:column;gap:6px' },
+      h('span', { class: 'piccolo' }, q.circuito), h('b', null, q.struttura),
+      h('span', null, [dataEstesa(String(q.giorno).slice(0, 10)), q.ora, q.notti ? q.notti + ' ' + (q.notti === 1 ? L('notte', 'night') : L('notti', 'nights')) : null,
+        q.persone ? q.persone + ' ' + (q.persone === 1 ? L('persona', 'person') : L('persone', 'people')) : null].filter(Boolean).join(' · ')),
+      h('div', { class: 'kv' }, h('span', null, L('Stato', 'Status')), h('b', { 'data-stato-richiesta': '' }, L(...(ST_RICH[q.stato] || [q.stato, q.stato])))),
+      q.risposta ? h('span', { class: 'piccolo' }, L('Risposta della pista: ', 'Track reply: ') + q.risposta) : null,
+      h('span', { class: 'piccolo' }, L('Si paga alla pista.', 'You pay the track.')),
+      ['Nuova', 'Confermata'].includes(q.stato) ? h('button', { class: 'btn', 'data-annulla-richiesta': q.id, stile: 'align-self:flex-start', onClick: () => annulla(q) }, L('Annulla la richiesta', 'Cancel request')) : null)));
 }

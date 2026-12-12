@@ -5,20 +5,31 @@
 // Per pubblicare: orari, almeno un turno pubblicato e prenotabile online con il prezzo di 1 turno, descrizione.
 import { h, conferma, esito, stato } from '../../../core/ui.js';
 import { puoPartner } from '../../../core/permessi.js';
+import { MODULI, STRUTTURE_BASE, moduloDi } from '../../../core/strutture.js';
 
 const REGIONI = ['Abruzzo', 'Basilicata', 'Calabria', 'Campania', 'Emilia-Romagna', 'Friuli-Venezia Giulia', 'Lazio', 'Liguria', 'Lombardia', 'Marche', 'Molise',
   'Piemonte', 'Puglia', 'Sardegna', 'Sicilia', 'Toscana', 'Trentino-Alto Adige', 'Umbria', "Valle d'Aosta", 'Veneto'];
 const st = { bozza: null, sede: null, esito: '', errore: '' };
 
 function inBozza(p) {
-  return { descrizione: typeof p.descrizione === 'string' ? p.descrizione : (p.descrizione && p.descrizione.it) || '', regione: p.regione || '', provincia: p.provincia || '', foto: typeof p.foto === 'string' ? p.foto : '' };
+  return { descrizione: typeof p.descrizione === 'string' ? p.descrizione : (p.descrizione && p.descrizione.it) || '', regione: p.regione || '', provincia: p.provincia || '', foto: typeof p.foto === 'string' ? p.foto : '',
+    strutture: (p.strutture || []).map(x => ({ id: x.id, tipo: x.tipo, nome: x.nome || '', descrizione: x.descrizione || '', orari: x.orari || '', telefono: x.telefono || '', foto: x.foto || '', prenotabile: !!x.prenotabile })) };
 }
 function inPortale(b, pubblicato) {
   const foto = b.foto.trim() || null;   // il portale usa una sola foto di copertina (portale.foto, indirizzo)
-  if (foto && !/^https:\/\//.test(foto)) return { errore: 'Foto: solo un indirizzo che inizia con https://' };
+  if (foto && !/^(https:\/\/|assets\/)/.test(foto)) return { errore: 'Foto: solo un indirizzo che inizia con https://' };   // assets/: foto già nel sito KeiPaddock
   const it = b.descrizione.trim();
   // POS-01: posizione e lunghezza non si scrivono qui, vengono dal catalogo piste (keipaddock.pubblico_sede le aggiunge da sé)
-  const p = { pubblicato, descrizione: it ? { it } : null, regione: b.regione || null, provincia: b.provincia.trim().toUpperCase() || null, foto };
+  // SERVIZI-PISTA-01: ristorante, hotel… (nome obbligatorio, foto solo https, «prenotabile» solo se il tipo si prenota)
+  const strutture = [];
+  for (const x of b.strutture) {
+    if (!x.nome.trim()) return { errore: 'Servizi della pista: ogni servizio ha un nome' };
+    if (x.foto.trim() && !/^https:\/\//.test(x.foto.trim())) return { errore: 'Servizi della pista: foto solo con indirizzo https://' };
+    const o = { id: x.id, tipo: x.tipo, nome: x.nome.trim(), descrizione: x.descrizione.trim() || null, orari: x.orari.trim() || null, telefono: x.telefono.trim() || null, foto: x.foto.trim() || null, prenotabile: !!x.prenotabile };
+    for (const k of Object.keys(o)) if (o[k] === null) delete o[k];
+    strutture.push(o);
+  }
+  const p = { pubblicato, descrizione: it ? { it } : null, regione: b.regione || null, provincia: b.provincia.trim().toUpperCase() || null, foto, strutture };
   for (const k of Object.keys(p)) if (p[k] === null) delete p[k];
   return { portale: p };
 }
@@ -45,6 +56,35 @@ function posizione(c, sede) {
     h('p', { class: 'piccolo' }, 'Arrivano in automatico dal catalogo piste di KeiPRO' + (d && d.nome ? ' (' + d.nome + ')' : '') + ', lo stesso di KartLab Pro. Se sono sbagliate o mancano, si correggono nel catalogo.'));
 }
 
+/** SERVIZI-PISTA-01: i servizi della pista (ristorante, hotel, eventi…) scelti dal catalogo KeiPRO; si salvano con «Salva». */
+function servizi(c, b, dis) {
+  const cat = ((c.F.catalogoModelli && c.F.catalogoModelli()) || {}).strutture || STRUTTURE_BASE;
+  const attivi = cat.filter(x => x.attivo !== false);
+  const ins = (x, k, et, at = {}) => h('label', { class: 'campo', stile: 'display:flex;flex-direction:column;gap:4px' }, h('span', null, et),
+    h('input', { value: x[k], disabled: dis, autocomplete: 'off', onChange: e => { x[k] = e.target.value; }, ...at }));
+  return h('fieldset', { class: 'pannello', 'data-servizi-pista': '', stile: 'display:flex;flex-direction:column;gap:10px;border:1px solid var(--line);padding:12px' },
+    h('legend', null, h('b', null, 'Servizi della pista')),
+    h('p', { class: 'piccolo', stile: 'margin:0' }, 'Ristorante, bar, hotel, eventi aziendali…: compaiono sulla pagina. Se sono prenotabili, il pilota con l’account manda una richiesta che trovi in «Richieste dei servizi». Si pagano alla pista.'),
+    b.strutture.map((x, i) => {
+      const mod = moduloDi(cat, x.tipo), si = mod !== 'nessuno';
+      return h('div', { 'data-struttura': x.id, stile: 'display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line);padding-top:10px' },
+        h('span', { class: 'piccolo' }, ((cat.find(k => k.id === x.tipo) || {}).nome || x.tipo) + ' · ' + (MODULI[mod] || MODULI.generica).it),
+        h('div', { class: 'griglia2' }, ins(x, 'nome', 'Nome', { maxlength: '60', 'data-campo': 'nome' }), ins(x, 'orari', 'Orari', { maxlength: '80', placeholder: 'Es. 12:00–15:00 · 19:30–23:00' }),
+          ins(x, 'telefono', 'Telefono', { maxlength: '30', inputmode: 'tel' }), ins(x, 'foto', 'Foto (indirizzo https)', { type: 'url', placeholder: 'https://…' })),
+        ins(x, 'descrizione', 'Descrizione breve', { maxlength: '300' }),
+        h('div', { stile: 'display:flex;gap:12px;align-items:center;flex-wrap:wrap' },
+          si ? h('label', { stile: 'display:flex;gap:6px;align-items:center' }, h('input', { type: 'checkbox', disabled: dis, checked: x.prenotabile ? true : null, 'data-campo': 'prenotabile', onChange: e => { x.prenotabile = e.target.checked; } }), 'Prenotabile su KeiPaddock')
+            : h('span', { class: 'piccolo' }, 'Solo da vedere: non si prenota'),
+          dis ? null : h('button', { class: 'btn', type: 'button', onClick: () => { b.strutture.splice(i, 1); c.ridisegna(); } }, 'Togli')));
+    }),
+    dis ? null : h('label', { class: 'campo', stile: 'display:flex;flex-direction:column;gap:4px;max-width:360px' }, h('span', null, 'Aggiungi un servizio'),
+      h('select', { 'data-aggiungi-struttura': '', onChange: e => {
+        const t = attivi.find(k => k.id === e.target.value); if (!t) return;
+        b.strutture.push({ id: 'st-' + Math.random().toString(36).slice(2, 8), tipo: t.id, nome: t.nome, descrizione: '', orari: '', telefono: '', foto: '', prenotabile: t.modulo !== 'nessuno' });
+        c.ridisegna(); } },
+        h('option', { value: '' }, 'Scegli dal catalogo KeiPRO…'), attivi.map(t => h('option', { value: t.id }, t.nome)))));
+}
+
 export default function vistaPagina(c) {
   const sede = c.dati.sede;
   const puo = puoPartner(c.ctx, 'sede.configura');
@@ -67,7 +107,7 @@ export default function vistaPagina(c) {
       if (!ok) return;
     }
     st.errore = '';
-    const fatto = c.F.scriviSede(c.pid, s => { s.portale = { ...(s.portale || {}), ...r.portale }; for (const k of ['lat', 'lon', 'lunghezza']) delete s.portale[k]; if (!r.portale.foto) delete s.portale.foto; });
+    const fatto = c.F.scriviSede(c.pid, s => { s.portale = { ...(s.portale || {}), ...r.portale }; for (const k of ['lat', 'lon', 'lunghezza']) delete s.portale[k]; if (!r.portale.foto) delete s.portale.foto; if (!r.portale.strutture.length) delete s.portale.strutture; });
     st.esito = testo ? testo.fatto : 'Pagina salvata';
     if (fatto && fatto.then) fatto.then(() => { st.bozza = null; c.ridisegna(); });
     c.ridisegna();
@@ -85,6 +125,7 @@ export default function vistaPagina(c) {
       campo('Provincia (sigla)', inp('provincia', { maxlength: '2' }))),
     posizione(c, sede),
     campo('Foto di copertina, vera, della pista (indirizzo https)', inp('foto', { type: 'url', placeholder: 'https://…' }), true),
+    servizi(c, b, dis),
     st.errore ? h('p', { class: 'avviso', role: 'alert' }, st.errore) : null,
     puo ? h('div', { stile: 'display:flex;gap:8px;flex-wrap:wrap' },
       h('button', { class: 'btn', type: 'button', 'data-salva-pagina': '', onClick: () => salva(pubbl) }, 'Salva'),

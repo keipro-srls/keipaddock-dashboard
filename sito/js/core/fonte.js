@@ -880,3 +880,23 @@ export async function decidiProfessionista(sessione, id, st, motivo) {
   if (['Rifiutato', 'Sospeso'].includes(st) && !String(motivo || '').trim()) return { ok: false, motivo: 'Scrivi il motivo' };
   Object.assign(p, { stato: st, motivo: motivo || null, deciso_il: new Date().toISOString() }); return { ok: true };
 }
+
+// ───────── SERVIZI-PISTA-01 e CAT-MODELLI-01 nei dati dimostrativi (in memoria, nulla si salva) ─────────
+import { STRUTTURE_BASE } from './strutture.js';
+const catDemo = { kart: [{ id: 'sodi-rt10-390', marca: 'Sodi', modello: 'RT10 390', motore: '4 tempi', cilindrata: 390, classe: 'noleggio', eta_min: 14, altezza_min: 150, attivo: true }],
+  servizi: [], strutture: STRUTTURE_BASE };
+export const catalogoModelli = () => catDemo;
+const richDemo = [];
+export function richiediStruttura(slug, id, r) {
+  const x = circuitoPubblico(slug); const st = x && (x.portale.strutture || []).find(s => s.id === id && s.prenotabile);
+  if (!account()) return { ok: false, motivo: 'Per chiedere serve il tuo account KeiPRO' };
+  if (!st) return { ok: false, motivo: 'Questo servizio non si prenota online' };
+  richDemo.unshift({ id: 'RS-' + (richDemo.length + 1), pid: x.id, slug, circuito: x.nome, struttura: st.nome, struttura_nome: st.nome, modulo: r.modulo, giorno: r.giorno, ora: r.ora || null,
+    notti: r.notti ? +r.notti : null, persone: r.persone ? +r.persone : null, note: r.note || null, stato: 'Nuova', risposta: null, contatto: { nome: r.nome, telefono: r.telefono }, creata: new Date().toISOString() });
+  return { ok: true };
+}
+export const mieRichiesteStrutture = () => account() ? richDemo : [];
+export function annullaRichiestaStruttura(id) { const q = richDemo.find(x => x.id === id); if (q) q.stato = 'Annullata'; return { ok: true }; }
+export const ricaricaMieRichiesteStrutture = () => {};
+export const richiesteStrutture = (pid) => richDemo.filter(x => x.pid === pid);
+export function decidiRichiestaStruttura(pid, id, stato, risposta) { const q = richDemo.find(x => x.id === id); if (q) { q.stato = stato; q.risposta = risposta || null; } return { ok: true }; }
