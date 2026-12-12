@@ -393,7 +393,7 @@ export function profiloPanel(c, sede, puo, U) {
     ...Object.fromEntries(Object.keys(SCELTE).map(k => [k, Array.isArray(pr[k]) ? pr[k].slice() : []])) }, aperto: null };
   const b = st.prof.b;
   const area = (k, et, ph) => h('label', { class: 'tf-campo tf-riga-campo' }, h('span', null, et),
-    h('textarea', { class: 'tf-input tf-area', rows: 1, value: b[k], placeholder: ph, 'data-tf': 'pr-' + k, maxlength: 300, disabled: puo ? null : true, onInput: e => { b[k] = e.target.value; } }));
+    h('textarea', { class: 'tf-input tf-area', rows: 1, placeholder: ph, 'data-tf': 'pr-' + k, maxlength: 300, disabled: puo ? null : true, onInput: e => { b[k] = e.target.value; } }, b[k] || ''));
   const scelte = (k) => { const ap = st.prof.aperto === k;
     return h('div', { class: 'tf-riga-campo', 'data-scelte': k }, h('span', { class: 'tf-et' }, ETICHETTE[k]),
       h('div', { class: 'tf-scelte' }, ...b[k].map(x => h('span', { class: 'tf-chip' }, x, puo ? h('button', { type: 'button', 'aria-label': 'Togli ' + x, onClick: () => { b[k] = b[k].filter(y => y !== x); c.ridisegna(); } }, '×') : null)),
@@ -479,7 +479,7 @@ function formEsperienza(c, sede, U) {
     b.errore ? h('p', { class: 'avviso', role: 'alert' }, b.errore) : null,
     h('div', { class: 'tf-chips', role: 'radiogroup', 'aria-label': 'Tipo' }, ...TIPI_ESP.map(([k, t]) => h('button', { type: 'button', role: 'radio', class: 'tf-filtro', 'aria-checked': String(b.tipo === k), 'aria-pressed': String(b.tipo === k), onClick: () => { b.tipo = k; c.ridisegna(); } }, t))),
     campo('Nome', inp(b, 'nome', { id: 'esp-nome', ph: 'es. Compleanno in pista' })),
-    h('label', { class: 'tf-campo' }, h('span', null, 'Cosa comprende'), h('textarea', { class: 'tf-input tf-area', rows: 3, maxlength: 600, 'data-tf': 'esp-descr', placeholder: 'es. 2 turni da 10 minuti, qualifica e gara, podio con premiazione, sala per la torta', value: b.descr || '', onInput: e => { b.descr = e.target.value; } })),
+    h('label', { class: 'tf-campo' }, h('span', null, 'Cosa comprende'), h('textarea', { class: 'tf-input tf-area', rows: 3, maxlength: 600, 'data-tf': 'esp-descr', placeholder: 'es. 2 turni da 10 minuti, qualifica e gara, podio con premiazione, sala per la torta', onInput: e => { b.descr = e.target.value; } }, b.descr || '')),
     h('div', { class: 'tf-righe' }, campo('Prezzo (€)', inp(b, 'prezzo', { im: 'decimal', id: 'esp-prezzo', w: 140, ph: 'vuoto = su richiesta' })),
       h('div', { class: 'tf-campo' }, h('span', null, 'Il prezzo vale'), h('div', { class: 'tf-chips' }, ...[['a persona', 'a persona'], ['a gruppo', 'a gruppo']].map(([k, t]) => h('button', { type: 'button', class: 'tf-filtro', 'aria-pressed': String(b.unita === k), onClick: () => { b.unita = k; c.ridisegna(); } }, t))))),
     h('div', { class: 'tf-righe' }, campo('Persone da', inp(b, 'min', { im: 'numeric', id: 'esp-min', w: 110 })), campo('a', inp(b, 'max', { im: 'numeric', id: 'esp-max', w: 110 })), campo('Durata', inp(b, 'durata', { id: 'esp-durata', w: 180, ph: 'es. 2 ore' }))),
