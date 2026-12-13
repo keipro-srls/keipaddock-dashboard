@@ -51,7 +51,7 @@ async function azione(c, cosa, fn) {
 // inserire nella scheda dedicata alla pista»). Percentuale sui pass 24 ore dal contratto (keipaddock.imposta_pct_pass, solo
 // Direzione, con data di decorrenza e motivo, nel registro); 5 € per ogni abbonamento Rental e Privato nuovo arrivato dal QR
 // della pista: regola KeiPRO uguale per tutte, si legge da keipaddock.resa_regole().
-const stC = { chiesto: '', err: '', apri: null, esito: '' };
+const stC = { chiesto: '', err: '', apri: null, esito: '', apriQr: null };
 function datiResa(c) {
   const mese = c.F.oggi().slice(0, 7);
   let d = null; try { d = c.F.resaPiste ? c.F.resaPiste(c.sessione, mese) : null; } catch (e) { return { negato: true }; }
@@ -68,6 +68,26 @@ function condizioni(c, x, demo) {
   const puo = !demo && !guasto && c.sessione.interno === 'dir';
   const pct = riga ? riga.pct_pass : null;
   const aperto = stC.apri === x.id;
+  // QUOTE-QR-01 (Salvo 13/12 21:57): importi del QR modificabili per pista; senza importi della pista vale la regola KeiPRO
+  const qrR = riga && riga.qr_rental_cent != null ? riga.qr_rental_cent : R.quota_rental_cent;
+  const qrP = riga && riga.qr_privato_cent != null ? riga.qr_privato_cent : R.quota_privato_cent;
+  const apertoQr = stC.apriQr === x.id;
+  const salvaQr = async (e) => {
+    e.preventDefault(); const f = new FormData(e.target);
+    const cent = (k) => { const t = String(f.get(k) || '').trim().replace(',', '.'); const v = Number(t); return t === '' || !(v >= 0 && v <= 1000) || Math.round(v * 100) !== v * 100 ? null : Math.round(v * 100); };
+    const rc = cent('rental'), pc = cent('privato'), dal = String(f.get('dal') || '');
+    if (rc == null || pc == null) { stC.err = 'Importi non validi: da 0 a 1.000 €, al massimo due decimali'; c.ridisegna(); return; }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dal)) { stC.err = 'Scegli da quando vale'; c.ridisegna(); return; }
+    const ok = await conferma({ titolo: 'Importi del QR per ' + x.nome + '?', etichetta: 'Imposta', azione: 'registrare gli importi alla pista per ogni abbonamento nuovo dal suo QR',
+      perimetro: x.nome + ' · Rental ' + eurC(rc) + ' · Privato ' + eurC(pc) + ' · dal ' + dal.split('-').reverse().join('/'),
+      conseguenze: ['vale per gli abbonamenti nati da quel giorno in poi; quelli già nati restano con l\'importo di allora', 'la pista lo vede nel suo Manager, in Resa della pista'],
+      responsabilita: 'Direzione KeiPRO', campoMotivo: 'Contratto o motivo' });
+    if (!ok) return;
+    const r = await c.F.impostaQuoteQr(c.sessione, x.id, rc, pc, dal, ok.motivo);
+    if (r && r.ok) { stC.apriQr = null; stC.err = ''; stC.esito = 'Condizioni salvate · ' + x.nome + ' · registrate nel registro delle azioni'; if (c.F.caricaResaPiste) await c.F.caricaResaPiste(mese).catch(() => {}); }
+    else stC.err = 'Non salvate: ' + ((r && r.motivo) || 'errore');
+    c.ridisegna();
+  };
   const salva = async (e) => {
     e.preventDefault(); const f = new FormData(e.target);
     const v = Number(String(f.get('pct') || '').replace(',', '.')), dal = String(f.get('dal') || '');
@@ -87,16 +107,23 @@ function condizioni(c, x, demo) {
     stC.esito && stC.esito.endsWith(x.nome + ' · registrate nel registro delle azioni') ? esito(stC.esito) : null,
     h('dl', { class: 'kp-campi' },
       h('dt', null, 'Percentuale sui pass 24 ore'), h('dd', { 'data-pct-pista': x.slug }, demo ? h('span', { class: 'na' }, 'Con i dati veri') : guasto ? h('span', { class: 'na' }, 'Non disponibile') : !d ? 'Carico…' : pct == null ? h('span', { class: 'na' }, 'Da impostare') : String(pct).replace('.', ',') + '%'),
-      h('dt', null, 'Per ogni abbonamento Rental nuovo dal QR'), h('dd', null, eurC(R.quota_rental_cent) + ' alla pista'),
-      h('dt', null, 'Per ogni abbonamento Privato nuovo dal QR'), h('dd', null, eurC(R.quota_privato_cent) + ' alla pista')),
+      h('dt', null, 'Per ogni abbonamento Rental nuovo dal QR'), h('dd', { 'data-qr-rental': x.slug }, eurC(qrR) + ' alla pista'),
+      h('dt', null, 'Per ogni abbonamento Privato nuovo dal QR'), h('dd', { 'data-qr-privato': x.slug }, eurC(qrP) + ' alla pista')),
     aperto ? h('form', { class: 'kp-azioni', onSubmit: salva, 'aria-label': 'Percentuale sui pass per ' + x.nome },
       h('label', { class: 'kp-campo' }, h('span', null, '% sui pass'), h('input', { name: 'pct', type: 'number', min: '0', max: '100', step: '0.5', inputmode: 'decimal', value: pct == null ? '' : String(pct), required: true, stile: 'width:90px' })),
       h('label', { class: 'kp-campo' }, h('span', null, 'Vale dal'), h('input', { name: 'dal', type: 'date', value: mese + '-01', required: true })),
       h('button', { class: 'btn pieno', type: 'submit' }, 'Salva'),
       h('button', { class: 'btn', type: 'button', onClick: () => { stC.apri = null; stC.err = ''; c.ridisegna(); } }, 'Annulla'))
-      : puo ? h('div', { class: 'kp-azioni' }, h('button', { class: 'btn', type: 'button', 'data-imposta-pct': x.slug, onClick: () => { stC.apri = x.id; stC.err = ''; stC.esito = ''; c.ridisegna(); } }, pct == null ? 'Imposta la percentuale' : 'Cambia la percentuale')) : null,
-    aperto && stC.err ? h('p', { class: 'avviso', role: 'alert' }, stC.err) : (!aperto && stC.err && !d ? h('p', { class: 'piccolo' }, 'Condizioni non caricate: ' + stC.err) : null),
-    h('p', { class: 'piccolo' }, 'La percentuale la imposta la Direzione dal contratto. I 5 € per abbonamento sono la regola KeiPRO, uguale per tutte le piste. Quanto ha prodotto la pista: Soldi › Resa delle piste.'),
+      : apertoQr ? h('form', { class: 'kp-azioni', onSubmit: salvaQr, 'aria-label': 'Importi del QR per ' + x.nome, 'data-form-qr': x.slug },
+        h('label', { class: 'kp-campo' }, h('span', null, 'Rental €'), h('input', { name: 'rental', type: 'number', min: '0', max: '1000', step: '0.01', inputmode: 'decimal', value: String(qrR / 100), required: true, stile: 'width:90px' })),
+        h('label', { class: 'kp-campo' }, h('span', null, 'Privato €'), h('input', { name: 'privato', type: 'number', min: '0', max: '1000', step: '0.01', inputmode: 'decimal', value: String(qrP / 100), required: true, stile: 'width:90px' })),
+        h('label', { class: 'kp-campo' }, h('span', null, 'Vale dal'), h('input', { name: 'dal', type: 'date', value: c.F.oggi(), required: true })),
+        h('button', { class: 'btn pieno', type: 'submit' }, 'Salva'),
+        h('button', { class: 'btn', type: 'button', onClick: () => { stC.apriQr = null; stC.err = ''; c.ridisegna(); } }, 'Annulla'))
+      : puo ? h('div', { class: 'kp-azioni' }, h('button', { class: 'btn', type: 'button', 'data-imposta-pct': x.slug, onClick: () => { stC.apri = x.id; stC.apriQr = null; stC.err = ''; stC.esito = ''; c.ridisegna(); } }, pct == null ? 'Imposta la percentuale' : 'Cambia la percentuale'),
+        c.F.impostaQuoteQr ? h('button', { class: 'btn', type: 'button', 'data-imposta-qr': x.slug, onClick: () => { stC.apriQr = x.id; stC.apri = null; stC.err = ''; stC.esito = ''; c.ridisegna(); } }, 'Cambia gli importi del QR') : null) : null,
+    (aperto || apertoQr) && stC.err ? h('p', { class: 'avviso', role: 'alert' }, stC.err) : (!aperto && stC.err && !d ? h('p', { class: 'piccolo' }, 'Condizioni non caricate: ' + stC.err) : null),
+    h('p', { class: 'piccolo' }, 'Percentuale e importi del QR li imposta la Direzione dal contratto, con la data da cui valgono; senza importi della pista vale la regola KeiPRO (' + eurC(R.quota_rental_cent) + '). Quanto ha prodotto la pista: Soldi › Resa delle piste.'),
     quotaPrenotazioni(c, x, demo));
 }
 

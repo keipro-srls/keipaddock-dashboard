@@ -446,6 +446,9 @@ export async function caricaResa(pid) { cacheResa.pista[pid] = await rpc('resa_p
 export const resaPista = (sessione, pid) => cacheResa.pista[pid] || null;
 export async function caricaResaPiste(mese) { cacheResa.piste[mese] = await rpc('resa_piste', { p_mese: mese + '-01' }); return cacheResa.piste[mese]; }
 export const resaPiste = (sessione, mese) => cacheResa.piste[mese] || null;
+// QUOTE-QR-01: importi alla pista per ogni abbonamento nuovo dal QR (keipaddock.imposta_quote_qr, solo Direzione)
+export const impostaQuoteQr = (sessione, pid, rentalCent, privatoCent, dal, motivo) => rpc('imposta_quote_qr', { p_circuito: pid, p_rental_cent: rentalCent, p_privato_cent: privatoCent, p_dal: dal, p_motivo: motivo })
+  .then(() => caricaResaPiste(dal.slice(0, 7)).catch(() => {})).then(() => ({ ok: true }), e => ({ ok: false, motivo: e.message }));
 export const impostaPctPass = (sessione, pid, pct, dal, motivo) => rpc('imposta_pct_pass', { p_circuito: pid, p_pct: pct, p_dal: dal, p_motivo: motivo })
   .then(() => caricaResaPiste(dal.slice(0, 7)).catch(() => {})).then(() => ({ ok: true }), e => ({ ok: false, motivo: e.message }));
 

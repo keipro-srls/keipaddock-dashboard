@@ -7,8 +7,13 @@ export const TIPI = { pass: 'Pass 24 ore', rental: 'Abbonamento Rental', privato
 
 /** Percentuale in vigore in un giorno: condizioni [{dal, pct}] → numero o null */
 export function pctDel(condizioni, giorno) {
-  const c = (condizioni || []).filter(x => x.dal <= giorno).sort((a, b) => (a.dal < b.dal ? 1 : -1))[0];
+  const c = (condizioni || []).filter(x => x.pct != null && x.dal <= giorno).sort((a, b) => (a.dal < b.dal ? 1 : -1))[0];
   return c ? c.pct : null;
+}
+/** QUOTE-QR-01: importi del QR in vigore in un giorno: condizioni [{dal, qr: {rental, privato}}] → { rental, privato } in centesimi. */
+export function qrDel(condizioni, giorno) {
+  const c = (condizioni || []).filter(x => x.qr && x.dal <= giorno).sort((a, b) => (a.dal < b.dal ? 1 : -1))[0];
+  return c ? { rental: c.qr.rental, privato: c.qr.privato } : { rental: REGOLE.quota_rental_cent, privato: REGOLE.quota_privato_cent };
 }
 
 /** Un periodo [da, a) su movimenti { tipo, istante 'YYYY-MM-DDTHH:MM', importo_cent, mensile_cent, fine }. */
@@ -24,8 +29,11 @@ export function periodo(mov, condizioni, da, a, senzaPista) {
     rental_nuovi: n('rental', dentro), rental_attivi: n('rental', attivo), privati_nuovi: n('privato', dentro), privati_attivi: n('privato', attivo) };
   const abbMese = Math.round(mov.filter(m => m.tipo !== 'pass' && attivo(m)).reduce((s, m) => s + (m.mensile_cent || 0), 0));
   r.quota_pass_cent = senzaPista ? 0 : quotaPass;
-  r.quota_rental_cent = senzaPista ? 0 : r.rental_nuovi * REGOLE.quota_rental_cent;
-  r.quota_privati_cent = senzaPista ? 0 : r.privati_nuovi * REGOLE.quota_privato_cent;
+  const qSum = (tipo, k) => mov.filter(m => m.tipo === tipo && dentro(m)).reduce((s, m) => s + qrDel(condizioni, m.istante.slice(0, 10))[k], 0);
+  r.quota_rental_cent = senzaPista ? 0 : qSum('rental', 'rental');
+  r.quota_privati_cent = senzaPista ? 0 : qSum('privato', 'privato');
+  const qa = qrDel(condizioni, piuGiorno(a.slice(0, 10), -1));
+  r.qr_rental_cent = senzaPista ? null : qa.rental; r.qr_privato_cent = senzaPista ? null : qa.privato;
   r.quota_cent = senzaPista ? 0 : quotaPass == null ? null : quotaPass + r.quota_rental_cent + r.quota_privati_cent;
   r.incasso_cent = passCent == null ? null : passCent + abbMese;
   return r;
@@ -38,7 +46,8 @@ const meseDopo = (m) => { const d = new Date(Date.UTC(+m.slice(0, 4), +m.slice(5
 export function resaPista(mov, condizioni, oggi, ora) {
   const adesso = oggi + 'T' + ora, fatti = mov.filter(m => m.istante <= adesso);
   const m0 = oggi.slice(0, 7), s0 = oggi.slice(0, 4);
-  return { aggiornato: adesso, regole: REGOLE, pct_pass: pctDel(condizioni, oggi),
+  const qo = qrDel(condizioni, oggi);
+  return { aggiornato: adesso, regole: { ...REGOLE, quota_rental_cent: qo.rental, quota_privato_cent: qo.privato }, pct_pass: pctDel(condizioni, oggi),
     oggi: periodo(fatti, condizioni, oggi, piuGiorno(oggi, 1)),
     mese: periodo(fatti, condizioni, m0 + '-01', meseDopo(m0) + '-01'),
     stagione: periodo(fatti, condizioni, s0 + '-01-01', (+s0 + 1) + '-01-01'),

@@ -108,7 +108,7 @@ export function resaPiste(c) {
 }
 function dettaglioResa(c, p, d, sceltaMese) {
   const R = d.regole || RS.REGOLE;
-  const rq = (R.quota_rental_cent ?? 500), pq = (R.quota_privato_cent ?? 500);
+  const rq = (p.qr_rental_cent ?? R.quota_rental_cent ?? 500), pq = (p.qr_privato_cent ?? R.quota_privato_cent ?? 500);   // QUOTE-QR-01: importi della pista
   return h('div', { stile: 'display:flex;flex-direction:column;gap:12px', 'data-resa-dettaglio': p.circuito_id },
     h('div', null, h('button', { class: 'btn', type: 'button', 'data-indietro': '', onClick: () => { statoR.aperta = null; c.ridisegna(); } }, '← Tutte le piste')),
     h('h2', { class: 'h-sez' }, p.nome + ' · ' + nomeMese(statoR.mese)),
@@ -122,7 +122,7 @@ function dettaglioResa(c, p, d, sceltaMese) {
         ['Abbonamenti Rental nuovi', p.rental_nuovi + ' × ' + IK.euroCent(rq) + ' €', eurR(p.quota_rental_cent)],
         ['Abbonamenti Privati nuovi', p.privati_nuovi + ' × ' + IK.euroCent(pq) + ' €', eurR(p.quota_privati_cent)],
         [h('b', null, 'Totale del mese'), '', h('b', null, eurR(p.quota_cent))]])),
-    p.senza ? null : h('p', { class: 'piccolo' }, 'Le condizioni commerciali della pista (percentuale sui pass) si impostano nella sua scheda: ',
+    p.senza ? null : h('p', { class: 'piccolo' }, 'Le condizioni commerciali della pista (percentuale sui pass e importi del QR) si impostano nella sua scheda: ',
       h('a', { href: '#/admin/ikb-circuiti', 'data-vai-scheda': '', onClick: () => { window.__kpScheda = p.circuito_id; } }, 'Oggi › KeiPaddock › ' + p.nome), '.'));
 }
 

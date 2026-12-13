@@ -719,8 +719,19 @@ export function impostaPctPass(sessione, partnerId, pct, dal, motivo) {
   if (!sessione || sessione.interno !== 'dir') throw new Error('negato');
   if (!(pct >= 0 && pct <= 100) || !(motivo || '').trim()) return { ok: false, motivo: 'Percentuale tra 0 e 100 e motivo obbligatorio' };
   const R = resaDati(); const p = R.piste[partnerId] || (R.piste[partnerId] = { mov: [], condizioni: [] });
-  p.condizioni = p.condizioni.filter(c => c.dal !== dal).concat({ dal, pct });
+  p.condizioni = p.condizioni.filter(c => !(c.pct != null && c.dal === dal)).concat({ dal, pct });
   registra(sessione, 'resa.pct_pass', partnerId, pct + '% sui pass dal ' + dal + ' · ' + motivo);
+  return { ok: true };
+}
+
+/** QUOTE-QR-01: importi alla pista per abbonamento nuovo dal QR (nel prodotto keipaddock.imposta_quote_qr). Solo Direzione. */
+export function impostaQuoteQr(sessione, partnerId, rentalCent, privatoCent, dal, motivo) {
+  if (!sessione || sessione.interno !== 'dir') throw new Error('negato');
+  const ok = (v) => Number.isInteger(v) && v >= 0 && v <= 100000;
+  if (!ok(rentalCent) || !ok(privatoCent) || !(motivo || '').trim()) return { ok: false, motivo: 'Importi da 0 a 1.000 € e motivo obbligatorio' };
+  const R = resaDati(); const p = R.piste[partnerId] || (R.piste[partnerId] = { mov: [], condizioni: [] });
+  p.condizioni = p.condizioni.filter(c => !(c.qr && c.dal === dal)).concat({ dal, qr: { rental: rentalCent, privato: privatoCent } });
+  registra(sessione, 'resa.quote_qr', partnerId, 'QR: Rental ' + rentalCent / 100 + ' €, Privato ' + privatoCent / 100 + ' € dal ' + dal + ' · ' + motivo);
   return { ok: true };
 }
 
