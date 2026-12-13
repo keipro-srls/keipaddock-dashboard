@@ -50,12 +50,12 @@ export const SCELTE = {
   qr_iva: ['Art. 6.6', 'IVA sui 5 € dal QR', ['+ IVA', 'IVA inclusa', 'fuori campo IVA'], '[+ IVA]'],
 };
 
-/** Punti «DA VERIFICARE» e punti aperti del modello. Finché uno è aperto si generano solo bozze. */
+/** Punti «Da verificare» e punti aperti del modello. Finché uno è aperto si generano solo bozze. */
 export const PUNTI = [
-  [1, 'Fatturazione della quota sul prezzo pagato dal pilota e modalità con cui il Paddocker dichiara gli incassi in pista (art. 6)', 'DA VERIFICARE CON LEGALE / COMMERCIALISTA'],
-  [2, 'Data di decorrenza del canone e primo mese parziale (art. 7.2)', 'DA VERIFICARE CON LEGALE / COMMERCIALISTA'],
-  [3, 'Turni prenotati su KeiPaddock e poi modificati in pista (art. 5)', 'DA VERIFICARE CON LEGALE / COMMERCIALISTA'],
-  [4, 'Trattamento fiscale degli extra KeiPRO incassati in pista per conto di KeiPRO (art. 6.5) (art. 6.5): fatturazione e IVA. Per i 5 € dal QR (art. 6.6) la pista fattura a KeiPRO (decisione 13/12/2026): verificare IVA e termine di pagamento [X] · DA VERIFICARE CON COMMERCIALISTA', 'Salvo'],
+  [1, 'Fatturazione della quota sul prezzo pagato dal pilota e modalità con cui il Paddocker dichiara gli incassi in pista (art. 6)', 'Da verificare con legale / commercialista'],
+  [2, 'Data di decorrenza del canone e primo mese parziale (art. 7.2)', 'Da verificare con legale / commercialista'],
+  [3, 'Turni prenotati su KeiPaddock e poi modificati in pista (art. 5)', 'Da verificare con legale / commercialista'],
+  [4, 'Trattamento fiscale degli extra KeiPRO incassati in pista per conto di KeiPRO (art. 6.5) (art. 6.5): fatturazione e IVA. Per i 5 € dal QR (art. 6.6) la pista fattura a KeiPRO (decisione 13/12/2026): verificare IVA e termine di pagamento [X] · Da verificare con commercialista', 'Salvo'],
   [5, 'Pacchetto con Broadcast: 99 € + IVA con base Pro; funzioni dei Piani definite (13/12/2026). Confermare in Direzione e allineare il Documento ponte (la nota del 07/12 indicava 149 €) · Direzione', 'Salvo · Sviluppo'],
   [6, 'Termini [X]: contestazioni, preavviso di recesso, addebito, sollecito, sospensione, esportazione dati, riservatezza', 'Salvo'],
   [7, 'Foro competente (art. 20)', 'Salvo · legale'],
@@ -209,8 +209,10 @@ export const nomePiano = (id) => (PIANI.find(p => p.id === id) || {}).nome || id
 export const STATI = { Bozza: 'Bozza', Approvato: 'Approvato da Salvo', 'Per la firma': 'Per la firma' };
 
 // ───────── Composizione: dati del questionario + condizioni → blocchi del documento
-// Tipi di blocco: occhiello, titolo (24), titoloAll (20), sotto (11), sez (10 semibold), art (13 semibold), p (11),
-// evid (11, righe evidenziate: indice e note DA VERIFICARE), tab (tabella 10), corsivo (9), pagina (salto).
+// Tipi di blocco (CONTRATTI-PDF-A4-01, impaginato del modello Google rifatto): occhiello e sez («— Testo»), titolo (28),
+// sotto (16), fascia (Codice · Revisione · Stato · Pagine · Allegati), parti (due riquadri), indice (riquadro grigio),
+// art (13), p (11; liv 0 = lettera al margine), nota (riquadro «Da verificare…»), tab (col = larghezze in pt; testa,
+// primaCol, destra, centro), titoloAll (20), linee (righe di firma), firmatari (due riquadri), corsivo, chiusa, pagina.
 // I simboli ◆ ☐ ☒ sono disegnati dal renderer (Barlow non li ha).
 /**
  * @param {object} x { dati (questionario normalizzato o null per il modello vuoto), cond, codice, revisione, data (ISO),
@@ -246,16 +248,17 @@ export function componi(x) {
   const codice = x.codice || 'KP-ACC-' + String(x.data || '').slice(0, 4) + '-[da assegnare]';
   const aperti = PUNTI.filter(([n]) => aperto(n));
   const conPunti = x.stato === 'Bozza' && aperti.length > 0;
-  const nota = (t) => ({ k: 'evid', t });
+  const nota = (t) => ({ k: 'nota', t });
   const P = (t) => ({ k: 'p', t });
+  const Q = (t) => ({ k: 'p', t, liv: 0 });   // elenchi delle premesse: lettera al margine
   const R = ' ◆';
   const B = [];
   B.push({ k: 'occhiello', t: '— Contratto di adesione · Modello unico per le piste' },
     { k: 'titolo', t: 'Contratto Paddocker – Adesione a KeiPaddock' },
     { k: 'sotto', t: 'tra KeiPRO S.r.l.s. e ' + rs },
-    { k: 'tab', meta: true, col: [1, 1, 1, 1], righe: [[['Codice', codice], ['Revisione', x.revisione + ' · ' + dataIt(x.data)], ['Stato', statoRiga], ['Allegati', 'A · Piani e canoni\nB · Mandato SEPA Core']]] },
+    { k: 'fascia', celle: [['Codice', codice], ['Revisione', x.revisione + ' · ' + dataIt(x.data)], ['Stato', statoRiga], ['Pagine', '{PAGINE}'], ['Allegati', 'A · Piani e canoni\nB · Mandato SEPA Core']] },
     { k: 'sez', t: '— Tabella delle variabili (da compilare per ogni pista)' },
-    { k: 'tab', col: [1, 1, 1], testa: true, righe: [
+    { k: 'tab', col: [160, 170, 151.9], testa: true, righe: [
       ['Campo', 'Valore', 'Note'],
       ['Ragione sociale della pista', V(d.ragione_sociale, '[_____]'), ''],
       ['Nome commerciale del circuito', V(d.nome_circuito, '[_____]'), 'Come apparirà su keipaddock.com'],
@@ -276,17 +279,17 @@ export function componi(x) {
       ['Data di attivazione', d.attivazione ? dataIt(d.attivazione) : '[GG/MM/AAAA]', 'Art. 4'],
     ] },
     { k: 'sez', t: '— Le parti' },
-    { k: 'tab', col: [1, 1], righe: [[
-      'KeiPRO S.r.l.s.\nSede legale in Piazza Bellipanni 32, 90015 Cefalù (PA)\nC.F. e P.IVA 07464540827 · REA ' + V(c.keipro.rea, 'PA-[_____]') + '\nPEC ' + V(c.keipro.pec, '[_____]') + '\nin persona del socio unico e amministratore unico Salvatore Patinella\n\ndi seguito «KeiPRO»',
-      rsT + '\nSede legale in ' + V(d.sede_legale, '[indirizzo]') + '\n' + V(cfPiva, 'C.F. e P.IVA [_____]') + '\nPEC ' + V(d.pec, '[_____]') + '\nin persona del legale rappresentante ' + V(d.rappresentante, '[nome e cognome]') + '\n\ndi seguito il «Paddocker»']] },
+    { k: 'parti', box: [
+      { nome: 'KeiPRO S.r.l.s.', righe: ['Sede legale in Piazza Bellipanni 32, 90015 Cefalù (PA)', 'C.F. e P.IVA 07464540827 · REA ' + V(c.keipro.rea, 'PA-[_____]'), 'PEC ' + V(c.keipro.pec, '[_____]'), 'in persona del socio unico e amministratore unico Salvatore Patinella'], seguito: 'di seguito «KeiPRO»' },
+      { nome: rsT, righe: ['Sede legale in ' + V(d.sede_legale, '[indirizzo]'), V(cfPiva, 'C.F. e P.IVA [_____]'), 'PEC ' + V(d.pec, '[_____]'), 'in persona del legale rappresentante ' + V(d.rappresentante, '[nome e cognome]')], seguito: 'di seguito il «Paddocker»' }] },
     P('KeiPRO e il Paddocker sono di seguito indicati singolarmente come «Parte» e congiuntamente come «Parti».'),
     { k: 'sez', t: '— Premesse' },
-    P('a) KeiPRO sviluppa e gestisce KeiPaddock, composto dal portale keipaddock.com, dove i piloti cercano i circuiti e prenotano i turni, e dal gestionale KeiPaddock Manager, disponibile su manager.keipaddock.com.'),
-    P('b) Il Paddocker gestisce il circuito ' + V(d.nome_circuito, '[nome commerciale del circuito]') + ', sito in ' + V(d.indirizzo_circuito, '[indirizzo del circuito]') + ', dove organizza e svolge turni di guida, noleggio di kart, campionati e gare.'),
-    P('c) Il Paddocker intende rendere prenotabili i propri turni su KeiPaddock e utilizzare KeiPaddock Manager per la loro gestione, alle condizioni che seguono.'),
-    P('d) KeiPaddock è una piattaforma con un unico standard: condizioni, quote, canoni e regole sono uguali per tutti i Paddocker e non si negoziano singolarmente, salvo quanto espressamente previsto nel Contratto.'),
-    P('e) Le premesse e gli allegati sono parte integrante del Contratto.'),
-    nota('Indice · Art. 1 Definizioni · Art. 2 Oggetto · Art. 3 Incassi e ruolo di KeiPRO · Art. 4 Attivazione e configurazione · Art. 5 Obblighi del Paddocker ◆ · Art. 6 Quota KeiPRO · Art. 7 Canone mensile · Art. 8 Fatturazione, resoconto e contestazioni ◆ · Art. 9 Addebito SEPA e mancato pagamento ◆ · Art. 10 Cambio di piano · Art. 11 Marchi e materiali promozionali · Art. 12 Riservatezza · Art. 13 Protezione dei dati personali · Art. 14 Piloti minorenni · Art. 15 Responsabilità e manleva ◆ · Art. 16 Durata, rinnovo e recesso ◆ · Art. 17 Clausola risolutiva espressa ◆ · Art. 18 Comunicazioni e modifiche ◆ · Art. 19 Disposizioni generali · Art. 20 Legge applicabile e foro ◆ · Firme · Approvazione specifica · Allegato A · Allegato B' + (conPunti ? ' · Punti aperti' : '')));
+    Q('a) KeiPRO sviluppa e gestisce KeiPaddock, composto dal portale keipaddock.com, dove i piloti cercano i circuiti e prenotano i turni, e dal gestionale KeiPaddock Manager, disponibile su manager.keipaddock.com.'),
+    Q('b) Il Paddocker gestisce il circuito ' + V(d.nome_circuito, '[nome commerciale del circuito]') + ', sito in ' + V(d.indirizzo_circuito, '[indirizzo del circuito]') + ', dove organizza e svolge turni di guida, noleggio di kart, campionati e gare.'),
+    Q('c) Il Paddocker intende rendere prenotabili i propri turni su KeiPaddock e utilizzare KeiPaddock Manager per la loro gestione, alle condizioni che seguono.'),
+    Q('d) KeiPaddock è una piattaforma con un unico standard: condizioni, quote, canoni e regole sono uguali per tutti i Paddocker e non si negoziano singolarmente, salvo quanto espressamente previsto nel Contratto.'),
+    Q('e) Le premesse e gli allegati sono parte integrante del Contratto.'),
+    { k: 'indice', t: 'Art. 1 Definizioni · Art. 2 Oggetto · Art. 3 Incassi e ruolo di KeiPRO · Art. 4 Attivazione e configurazione · Art. 5 Obblighi del Paddocker ◆ · Art. 6 Quota KeiPRO · Art. 7 Canone mensile · Art. 8 Fatturazione, resoconto e contestazioni ◆ · Art. 9 Addebito SEPA e mancato pagamento ◆ · Art. 10 Cambio di piano · Art. 11 Marchi e materiali promozionali · Art. 12 Riservatezza · Art. 13 Protezione dei dati personali · Art. 14 Piloti minorenni · Art. 15 Responsabilità e manleva ◆ · Art. 16 Durata, rinnovo e recesso ◆ · Art. 17 Clausola risolutiva espressa ◆ · Art. 18 Comunicazioni e modifiche ◆ · Art. 19 Disposizioni generali · Art. 20 Legge applicabile e foro ◆ · Firme · Approvazione specifica · Allegato A · Allegato B' + (conPunti ? ' · Punti aperti' : '') });
 
   B.push({ k: 'art', t: 'Art. 1 · Definizioni' },
     P('1.1 KeiPaddock: la piattaforma di KeiPRO composta dal Portale e dal Manager.'),
@@ -331,7 +334,7 @@ export function componi(x) {
     P('5.3 Per le sole Prenotazioni KeiPaddock, KeiPRO può chiedere per iscritto, non più di ' + T('verifiche_volte') + ' volte l\'anno, copia dei documenti fiscali emessi ai piloti o altra prova del Prezzo pagato dal pilota e delle assenze registrate; il Paddocker la fornisce entro ' + T('verifiche_giorni') + ' giorni. Se emerge una differenza a sfavore di KeiPRO, il Paddocker paga la quota mancante con la fattura successiva; se la differenza supera il ' + T('verifiche_soglia') + '% delle quote del periodo verificato, rimborsa anche i costi ragionevoli della verifica.'),
     P('5.4 Il Paddocker rispetta le Linee guida KeiPaddock, pubblicate da KeiPRO nel Manager, su qualità di foto e testi, completezza delle informazioni, chiarezza dei prezzi, tempi di risposta ai piloti ed esperienza in pista. KeiPRO può aggiornare le Linee guida con preavviso di ' + lg + ' giorni e, se un contenuto non è conforme, può correggerne la presentazione o nasconderlo dal Portale dopo averlo segnalato al Paddocker, o subito in caso di contenuti illeciti o di rischio per i piloti.'),
     P('5.5 Le recensioni dei piloti sono raccolte e gestite da KeiPRO sul Portale secondo regole uguali per tutti. Il Paddocker può rispondere pubblicamente e chiedere la rimozione solo delle recensioni illecite o non riferite a un servizio effettivamente prenotato.'));
-  if (aperto(3)) B.push(nota('DA VERIFICARE CON LEGALE / COMMERCIALISTA · Trattamento dei turni prenotati su KeiPaddock e poi modificati in pista (cambio di orario, durata, numero di turni, kart o prezzo): su quale importo si calcola la quota e chi registra la modifica nel Manager.'));
+  if (aperto(3)) B.push(nota('Da verificare con legale / commercialista · Trattamento dei turni prenotati su KeiPaddock e poi modificati in pista (cambio di orario, durata, numero di turni, kart o prezzo): su quale importo si calcola la quota e chi registra la modifica nel Manager.'));
 
   B.push({ k: 'art', t: 'Art. 6 · Quota KeiPRO' },
     P('6.1 Per ogni Prenotazione svolta il Paddocker riconosce a KeiPRO una quota pari al ' + V(quota, quotaSeg) + ' del Prezzo pagato dal pilota, oltre all\'IVA di legge sulla quota.'),
@@ -344,7 +347,7 @@ export function componi(x) {
       + '. A fine mese KeiPRO mette a disposizione nel Manager il riepilogo degli abbonamenti maturati; il Paddocker emette fattura a KeiPRO sulla base del riepilogo e KeiPRO la paga entro ' + T('qr_pagamento') + ' giorni dal ricevimento, con bonifico.'),
     // CONTRATTI-QR-01 (Salvo 13/12 22:27): percentuale alla pista sui pass 24 ore venduti dal suo QR
     P('6.7 Per ogni pass 24 ore di KartLab Rental acquistato tramite il QR del circuito, KeiPRO riconosce al Paddocker il ' + pctPass + ' del prezzo pagato dal pilota, con il riepilogo e le modalità di fatturazione e pagamento dell\'art. 6.6. Un abbonamento o un pass è attribuito al circuito del primo QR usato dal pilota prima dell\'acquisto, una sola volta; gli acquisti fatti senza QR non danno diritto agli importi degli artt. 6.6 e 6.7.'));
-  if (aperto(1)) B.push(nota('DA VERIFICARE CON LEGALE / COMMERCIALISTA · Fatturazione della quota calcolata sul prezzo pagato dal pilota: come il Paddocker dichiara a KeiPRO gli importi incassati in pista (registrazione nel Manager, documenti a supporto, controlli) e come si coordina con i documenti fiscali che il Paddocker emette verso il pilota.'));
+  if (aperto(1)) B.push(nota('Da verificare con legale / commercialista · Fatturazione della quota calcolata sul prezzo pagato dal pilota: come il Paddocker dichiara a KeiPRO gli importi incassati in pista (registrazione nel Manager, documenti a supporto, controlli) e come si coordina con i documenti fiscali che il Paddocker emette verso il pilota.'));
 
   B.push({ k: 'art', t: 'Art. 7 · Canone mensile' },
     P('7.1 In aggiunta alla quota dell\'art. 6, il Paddocker paga a KeiPRO un canone mensile per il Piano scelto, oltre all\'IVA di legge, secondo gli importi dell\'Allegato A.'),
@@ -352,7 +355,7 @@ export function componi(x) {
     P(sc ? '7.3 Al Paddocker è riconosciuto uno sconto del ' + pct(sc) + ' sul canone mensile del Piano scelto, ' + (d.sconto_mesi ? 'per i primi ' + d.sconto_mesi + (d.sconto_mesi === 1 ? ' mese' : ' mesi') + ' dalla decorrenza del canone' : 'per tutta la durata del Contratto, rinnovi compresi') + ': il canone scontato è di ' + euro(scontato(c.listino[d.piano], sc)) + ' al mese, oltre all\'IVA di legge, come indicato nell\'Allegato A'
       + (d.sconto_mesi ? '; finito il periodo si applica il canone di listino' : '') + '. Lo sconto non si estende alle quote dell\'art. 6, che non prevedono periodi gratuiti né sconti. Se il Paddocker passa a un altro Piano (art. 10), lo sconto si applica al nuovo canone per il periodo residuo.'
       : '7.3 I canoni e le quote non prevedono periodi gratuiti né sconti sul listino. L\'eventuale sconto riconosciuto a una pista tester vale solo per KeiTiming ed è regolato da accordo separato.'));
-  if (aperto(2)) B.push(nota('DA VERIFICARE CON LEGALE / COMMERCIALISTA · Data di decorrenza del canone: dalla firma, dall\'attivazione del Manager (art. 4.1) o dalla pubblicazione sul Portale (art. 4.3); trattamento del primo mese parziale.'));
+  if (aperto(2)) B.push(nota('Da verificare con legale / commercialista · Data di decorrenza del canone: dalla firma, dall\'attivazione del Manager (art. 4.1) o dalla pubblicazione sul Portale (art. 4.3); trattamento del primo mese parziale.'));
 
   B.push({ k: 'art', t: 'Art. 8 · Fatturazione, resoconto e contestazioni' + R },
     P('8.1 Entro i primi ' + T('fattura') + ' giorni di ogni mese KeiPRO emette fattura elettronica per il mese precedente, comprendente il canone e le quote maturate.'),
@@ -384,7 +387,7 @@ export function componi(x) {
     P('13.3 Per i dati dell\'account del pilota sul Portale e per i servizi propri di KeiPRO (registrazione, profilo, servizi KeiPRO collegati) KeiPRO agisce come titolare autonomo, secondo la propria informativa.'),
     P('13.4 Ciascuna Parte fornisce ai piloti l\'informativa per i trattamenti di cui è titolare. I dati dei piloti non possono essere usati dal Paddocker per finalità di marketing senza un\'idonea base giuridica.'),
     P('13.5 I dati di contatto dei referenti delle Parti sono trattati da ciascuna Parte come titolare autonomo, solo per l\'esecuzione del Contratto.'));
-  if (aperto(8)) B.push(nota('DA VERIFICARE CON LEGALE · Ripartizione dei ruoli (titolare, responsabile, titolarità autonoma o contitolarità) per ciascun trattamento e testo dell\'accordo di nomina ex art. 28 GDPR.'));
+  if (aperto(8)) B.push(nota('Da verificare con legale · Ripartizione dei ruoli (titolare, responsabile, titolarità autonoma o contitolarità) per ciascun trattamento e testo dell\'accordo di nomina ex art. 28 GDPR.'));
 
   B.push({ k: 'art', t: 'Art. 14 · Piloti minorenni' },
     P('14.1 Le prenotazioni per piloti minorenni sono effettuate sul Portale da chi esercita la responsabilità genitoriale o da un adulto da questi autorizzato, che fornisce i dati e presta i consensi necessari.'),
@@ -420,15 +423,14 @@ export function componi(x) {
     P('20.1 Il Contratto è regolato dalla legge italiana.'),
     P('20.2 Per ogni controversia relativa al Contratto è competente in via esclusiva il Foro di ' + foro + '.'));
 
-  const linea = '______________________';
   B.push({ k: 'pagina' }, { k: 'titoloAll', t: 'Firme', primo: true },
     P('Letto, confermato e sottoscritto. La data è quella in cui le Parti firmano davvero.'),
-    { k: 'tab', col: [1, 1], righe: [['Luogo\n\n\n__________________', 'Data\n\n\n__________________']] },
-    { k: 'tab', col: [1, 1], righe: [['Per KeiPRO S.r.l.s.\nSalvatore Patinella\nAmministratore unico\n\n\nFirma ' + linea,
-      'Il Paddocker · ' + V(d.ragione_sociale, '[ragione sociale]') + '\n' + V(d.rappresentante, '[nome e cognome]') + '\nLegale rappresentante\n\n\nFirma ' + linea]] },
+    { k: 'linee', sopra: ['Luogo', 'Data'], h: 39.3 },
+    { k: 'firmatari', box: [{ ruolo: 'Per KeiPRO S.r.l.s.', nome: 'Salvatore Patinella', qualifica: 'Amministratore unico' },
+      { ruolo: 'Il Paddocker · ' + V(d.ragione_sociale, '[ragione sociale]'), nome: V(d.rappresentante, '[nome e cognome]'), qualifica: 'Legale rappresentante' }] },
     { k: 'titoloAll', t: 'Approvazione specifica · artt. 1341 e 1342 c.c.' },
     P('Il Paddocker dichiara di aver letto e di approvare in modo specifico le clausole seguenti, segnate con ◆ nel testo.'),
-    { k: 'tab', col: [1, 1], testa: true, righe: [['Art.', 'Clausola'],
+    { k: 'tab', col: [100, 381.9], testa: true, righe: [['Art.', 'Clausola'],
       ['5.1 e · 8.3', 'Art. 5.1 lett. e (divieto di indirizzare i piloti fuori da KeiPaddock), art. 5.4 (Linee guida e potere di KeiPRO di correggere o nascondere i contenuti) e art. 8.3 (termine per le contestazioni e accettazione tacita del resoconto)'],
       ['9', 'Addebito SEPA, interessi moratori, sospensione del servizio con canone dovuto'],
       ['15.2 · 15.3 · 15.4', 'Manleva, esclusioni e limitazione della responsabilità di KeiPRO'],
@@ -437,47 +439,50 @@ export function componi(x) {
       ['18.2', 'Forma scritta delle modifiche'],
       ['19.1', 'Divieto di cessione del Contratto'],
       ['20.2', 'Foro competente esclusivo']] },
-    { k: 'tab', col: [1, 1], righe: [['Per KeiPRO S.r.l.s. · Salvatore Patinella\n\n\nFirma ' + linea, 'Il Paddocker · ' + V(d.rappresentante, '[nome e cognome]') + '\n\n\nFirma ' + linea]] });
+    { k: 'linee', sopra: ['Per KeiPRO S.r.l.s. · Salvatore Patinella', 'Il Paddocker · ' + V(d.rappresentante, '[nome e cognome]')], h: 49.1, didascalia: 'Firma' });
 
   B.push({ k: 'pagina' }, { k: 'occhiello', t: '— Allegato A · Parte integrante del Contratto' },
     { k: 'titoloAll', t: 'Piani e canoni del Manager', primo: true },
     P('Importi mensili, IVA esclusa, dovuti in aggiunta alla quota dell\'art. 6.'),
-    { k: 'tab', col: [95, 78, 258, 38], testa: true, righe: [['Piano', 'Canone mensile + IVA', 'Funzioni comprese', 'Scelta'],
+    { k: 'tab', col: [110, 80, 241.9, 50], testa: true, destra: [1], centro: [3], righe: [['Piano', 'Canone mensile\n+ IVA', 'Funzioni comprese', 'Scelta'],
       ...PIANI.map(p => [p.nome, euro(c.listino[p.id]) + (sc && d.piano === p.id ? '\nscontato ' + pct(sc) + ': ' + euro(scontato(c.listino[p.id], sc)) + (d.sconto_mesi ? '\nper ' + d.sconto_mesi + (d.sconto_mesi === 1 ? ' mese' : ' mesi') : '') : ''), p.funzioni, d.piano === p.id ? '☒' : '☐'])] },
-    { k: 'tab', col: [1, 1], primaCol: true, righe: [
+    { k: 'tab', col: [130, 351.9], primaCol: true, righe: [
       ['Quota KeiPRO (art. 6)', V(quota, quotaSeg) + ' del Prezzo pagato dal pilota (IVA compresa) per ogni Prenotazione svolta, più IVA sulla quota. Nessuna quota sulle prenotazioni fuori dal Portale, su QR e KeiBox Rental, sui No-show segnati entro ' + c.no_show_ore + ' ore e sulle prenotazioni annullate'],
       ['No-show (art. 6.3)', 'Nessuna quota se l\'assenza è registrata nel Manager entro ' + c.no_show_ore + ' ore dall\'orario del turno; oltre, quota dovuta. Extra KeiPRO (video on-board grezzo ' + euro(c.extra.grezzo) + ', montato ' + euro(c.extra.montato) + ', IVA inclusa): incasso interamente di KeiPRO (art. 6.5). Dal QR del circuito, al Paddocker su sua fattura a KeiPRO: Rental ' + euro(qrR) + ' e Privato ' + euro(qrP) + qrIva + ' per ogni abbonamento (art. 6.6), ' + pctPass + ' su ogni pass 24 ore (art. 6.7). ' + (sc ? 'Canone: ' + scTesto + ' (art. 7.3); nessuno sconto sulle quote' : 'Nessun periodo gratuito né sconto sul listino (art. 7.3)')]] },
-    { k: 'tab', col: [1, 1], righe: [['Firma KeiPRO ' + linea, 'Firma del Paddocker ' + linea]] });
+    { k: 'linee', sotto: ['Firma KeiPRO', 'Firma del Paddocker'] });
 
   B.push({ k: 'pagina' }, { k: 'occhiello', t: '— Allegato B · Parte integrante del Contratto' },
     { k: 'titoloAll', t: 'Mandato per addebito diretto SEPA Core', primo: true },
-    { k: 'tab', col: [1, 1], sepa: true, righe: [
+    { k: 'tab', col: [200, 281.9], righe: [
       [{ t: 'Creditore', gruppo: true }],
       ['Ragione sociale', 'KeiPRO S.r.l.s.'],
       ['Indirizzo', 'Piazza Bellipanni 32, 90015 Cefalù (PA), Italia'],
       ['Codice identificativo del creditore (CID)', V(c.keipro.cid, '[da richiedere alla banca di KeiPRO]')],
       ['Riferimento del mandato', V(x.mandato, '[assegnato da KeiPRO]')],
       [{ t: 'Debitore · a cura del Paddocker', gruppo: true }],
-      ['Ragione sociale', ''], ['Indirizzo', ''], ['C.F. / P.IVA', ''], ['IBAN del conto di addebito', ''], ['BIC / SWIFT (facoltativo)', ''],
-      ['Sottoscrittore (se diverso dal titolare del conto)', ''],
+      ['Ragione sociale', '[_____]'], ['Indirizzo', '[_____]'], ['C.F. / P.IVA', '[_____]'], ['IBAN del conto di addebito', '[_____]'], ['BIC / SWIFT (facoltativo)', '[_____]'],
+      ['Sottoscrittore (se diverso dal titolare del conto)', '[nome, cognome, C.F.]'],
       ['Tipo di pagamento', '☒ Ricorrente ☐ Singolo']] },
     P('Con la sottoscrizione del presente mandato, il debitore autorizza KeiPRO S.r.l.s. a richiedere alla banca del debitore l\'addebito del suo conto e la banca del debitore a procedere con l\'addebito conformemente alle disposizioni impartite da KeiPRO S.r.l.s.'),
     P('Il debitore ha diritto di essere rimborsato dalla propria banca secondo gli accordi e alle condizioni che regolano il rapporto con quest\'ultima. Se del caso, il rimborso deve essere richiesto nel termine di 8 settimane a decorrere dalla data di addebito in conto.'),
     P('I diritti del sottoscrittore sono indicati nella documentazione ottenibile dalla propria banca.'),
-    { k: 'tab', col: [1, 1], righe: [['Luogo e data\n\n\n__________________', 'Firma del debitore o del sottoscrittore\n\n\n__________________']] });
-  if (aperto(9)) B.push(P('DA VERIFICARE CON LA BANCA · Schema SEPA Core o B2B: per un debitore impresa la banca di KeiPRO può proporre lo schema B2B (senza diritto di rimborso a 8 settimane). Testo standard del mandato da allineare a quello fornito dalla banca.'));
+    { k: 'linee', sopra: ['Luogo e data', 'Firma del debitore o del sottoscrittore'], h: 46.8 });
+  if (aperto(9)) B.push(nota('Da verificare con la banca · Schema SEPA Core o B2B: per un debitore impresa la banca di KeiPRO può proporre lo schema B2B (senza diritto di rimborso a 8 settimane). Testo standard del mandato da allineare a quello fornito dalla banca.'));
 
   if (conPunti) {
     B.push({ k: 'pagina' }, { k: 'titoloAll', t: 'Punti aperti', primo: true },
-      { k: 'tab', col: [1, 1, 1], testa: true, righe: [['#', 'Punto', 'Chi decide'], ...aperti.map(([n, t, chi]) => [String(n), t, chi])] },
+      { k: 'tab', col: [30, 321.9, 130], testa: true, destra: [0], righe: [['#', 'Punto', 'Chi decide'], ...aperti.map(([n, t, chi]) => [String(n), t, chi])] },
       { k: 'corsivo', t: 'Il presente documento costituisce una bozza generica a scopo illustrativo. Si raccomanda la verifica da parte di un legale abilitato prima della firma.' });
   }
   B.push({ k: 'chiusa', t: 'KeiPRO S.r.l.s. · Cefalù (PA) · C.F. e P.IVA 07464540827 · Documento riservato' + (x.stato === 'Bozza' ? ' · Bozza non inviare' : '') });
   return {
     blocchi: B,
-    testata: 'Contratto Paddocker · ' + rs + ' · Riservato · ' + (x.stato === 'Bozza' ? 'Bozza' : x.stato === 'Approvato' ? 'Approvato' : 'Per la firma'),
-    piede1: 'KeiPRO S.r.l.s. · Sede legale Piazza Bellipanni 32, 90015 Cefalù (PA) · Capitale sociale € 1.000,00 i.v.',
-    piede2: 'C.F. e P.IVA 07464540827 · ' + codice + ' · Rev. ' + x.revisione + ' · Sigle ______ ______',
+    pista: rs,
+    stato: x.stato === 'Bozza' ? 'Bozza' : x.stato === 'Approvato' ? 'Approvato' : 'Per la firma',
+    rif: codice + ' · Rev. ' + x.revisione,
+    piede: ['KeiPRO S.r.l.s. · Sede legale Piazza Bellipanni 32, 90015 Cefalù (PA) · Capitale sociale € 1.000,00 i.v.',
+      'C.F. e P.IVA 07464540827 · REA ' + V(c.keipro.rea, 'PA-[_____]') + ' · PEC ' + V(c.keipro.pec, '[_____]'),
+      'Riservato · ' + codice + ' · Rev. ' + x.revisione + ' · Sigle ______ ______'],
     filigrana: x.stato === 'Bozza' ? 'BOZZA' : null,
     titoloPdf: codice + ' · Contratto Paddocker – Adesione a KeiPaddock · ' + (x.dati ? V(d.nome_circuito, rs) : 'Modello per le piste') + ' · Rev. ' + x.revisione + (x.stato === 'Bozza' ? ' (bozza)' : ''),
   };
