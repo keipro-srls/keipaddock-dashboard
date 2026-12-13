@@ -1,0 +1,2 @@
+Copia dei moduli del Box di KartLab Pro (keipro-srls/karting-lab-sicilia, commit 0928446, 10/12/2026).
+Non modificarli qui: si cambiano in karting-lab-sicilia e si ricopiano con strumenti/porta-box-piste.sh.
