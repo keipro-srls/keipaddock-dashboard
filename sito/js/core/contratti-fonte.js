@@ -83,6 +83,17 @@ const vero = {
   piste: () => L.leggiTabella('comune.circuiti', 'id,slug,nome,stato', 'nome.asc').then(l => (l || []).filter(x => x.stato !== 'eliminato')),
 };
 
+/** CONTRATTI-QR-01: condizioni del QR della pista dalla sua scheda (keipaddock.resa_piste, solo Direzione). null = non lette. */
+export async function condizioniQrPista(circuito) {
+  if (!circuito) return null;
+  if (!reale()) return { pct_pass: null, qr_rental_cent: 500, qr_privato_cent: 500 };
+  try {
+    const oggi = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Rome' });
+    const r = await RM.rpc('resa_piste', { p_mese: oggi.slice(0, 7) + '-01' });
+    const p = r && (r.piste || []).find(x => x.circuito_id === circuito), R = (r && r.regole) || {};
+    return p ? { pct_pass: p.pct_pass ?? null, qr_rental_cent: p.qr_rental_cent ?? R.quota_rental_cent ?? null, qr_privato_cent: p.qr_privato_cent ?? R.quota_privato_cent ?? null } : null;
+  } catch (e) { return null; }
+}
 const F = () => (reale() ? vero : demo);
 const rifiuto = (e) => ({ ok: false, motivo: e && e.message ? e.message : 'Errore' });
 export const condizioni = (s) => F().condizioni(s);

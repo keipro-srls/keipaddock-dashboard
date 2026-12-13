@@ -12,7 +12,8 @@ import { testa } from './_kp.js';
 
 const ICONA = 'M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6M10 9h2';
 const VUOTO = () => ({ circuito: '', ragione_sociale: '', nome_circuito: '', piva: '', cf: '', sede_legale: '', indirizzo_circuito: '', rappresentante: '', carica: '',
-  pec: '', email: '', telefono: '', sdi: '', piano: '', quota: null, sconto: '', sconto_mesi: '', attivazione: '', accordi_nessuno: false, accordi: '', termini: null });
+  pec: '', email: '', telefono: '', sdi: '', piano: '', quota: null, sconto: '', sconto_mesi: '', attivazione: '', accordi_nessuno: false, accordi: '', termini: null,
+  pct_pass: '', qr_rental: '', qr_privato: '', qrDa: null });
 const st = { scheda: 'nuovo', q: VUOTO(), errori: {}, modifica: null, esito: '', errore: '', cond: undefined, elenco: undefined, piste: undefined, invio: false,
   bozzaCond: null, filtro: '' };
 const STATO_K = { Bozza: ['dec', 'Bozza'], Approvato: ['ok', 'Approvato da Salvo'], 'Per la firma': ['ok', 'Per la firma'] };
@@ -63,7 +64,11 @@ function testoScontato() {
   if (!(sc > 0 && sc <= 100) || !can) return '';
   return 'Canone scontato: ' + K.euro(K.scontato(can, sc)) + ' + IVA al mese invece di ' + K.euro(can) + (String(st.q.sconto_mesi || '').trim() ? ', per ' + st.q.sconto_mesi + ' mesi' : ', per tutta la durata');
 }
-function aggiornaScontato() { const el = document.querySelector('[data-scontato]'); if (el) el.textContent = testoScontato(); }
+const NOTA_QR = ' Senza percentuale sui pass il contratto resta «[X]%» e non si approva.';
+function aggiornaScontato() {
+  const el = document.querySelector('[data-scontato]'); if (el) el.textContent = testoScontato();
+  const nq = document.querySelector('[data-qr-nota]'); if (nq) nq.textContent = notaQr() + NOTA_QR;
+}
 /** Campo numerico del questionario (quota, sconto). */
 function numCampo(k, et, unita, o = {}) {
   const err = st.errori[k];
@@ -75,6 +80,33 @@ function numCampo(k, et, unita, o = {}) {
       h('span', { class: 'piccolo' }, unita)),
     o.dopo ? h('span', { class: 'piccolo' }, o.dopo) : null,
     err ? h('span', { id: 'err-' + k, class: 'nota-ruolo', role: 'alert' }, err) : null);
+}
+/** CONTRATTI-QR-01: propone nel questionario la percentuale sui pass e gli importi del QR della scheda della pista. */
+function caricaQr(c, forza) {
+  const id = st.q.circuito; if (!id || (!forza && st.q.qrDa === id)) return;
+  st.q.qrDa = id; st.qrScheda = undefined;
+  FC.condizioniQrPista(id).then(r => {
+    if (st.q.circuito !== id) return;
+    st.qrScheda = r;
+    // contratto nuovo: valori della scheda; nuova revisione: la scheda riempie solo i campi ancora vuoti
+    if (r) {
+      if (!st.modifica || st.q.pct_pass === '') st.q.pct_pass = r.pct_pass == null ? '' : String(r.pct_pass);
+      if (!st.modifica || st.q.qr_rental === '') st.q.qr_rental = r.qr_rental_cent == null ? '' : String(r.qr_rental_cent / 100);
+      if (!st.modifica || st.q.qr_privato === '') st.q.qr_privato = r.qr_privato_cent == null ? '' : String(r.qr_privato_cent / 100);
+    }
+    c.ridisegna();
+  });
+}
+function notaQr() {
+  const r = st.qrScheda;
+  if (r === undefined) return st.q.circuito ? 'Leggo le condizioni della scheda della pista…' : 'Scegli la pista: i valori arrivano dalla sua scheda.';
+  if (r === null) return 'Scheda della pista non letta: scrivi i valori del contratto.';
+  const n = (v) => (v === '' || v === null || v === undefined ? null : Number(String(v).replace(',', '.')));
+  const diversi = [];
+  if (n(st.q.pct_pass) !== (r.pct_pass == null ? null : Number(r.pct_pass))) diversi.push('pass ' + (r.pct_pass == null ? 'da impostare' : K.pct(r.pct_pass)));
+  if (n(st.q.qr_rental) !== (r.qr_rental_cent == null ? null : r.qr_rental_cent / 100)) diversi.push('Rental ' + K.euro(r.qr_rental_cent / 100));
+  if (n(st.q.qr_privato) !== (r.qr_privato_cent == null ? null : r.qr_privato_cent / 100)) diversi.push('Privato ' + K.euro(r.qr_privato_cent / 100));
+  return diversi.length ? 'Diverso dalla scheda della pista (' + diversi.join(', ') + '): dopo la firma aggiorna la scheda, che è quella che calcola gli importi.' : 'Uguale alla scheda della pista.';
 }
 const pistaScelta = () => (st.piste || []).find(p => p.id === st.q.circuito);
 
@@ -113,7 +145,7 @@ function questionario(c) {
     sez('1 · Pista',
       h('label', { class: 'campo', stile: 'display:flex;flex-direction:column;gap:4px' }, h('span', null, 'Pista (scheda nel Manager)'),
         h('select', { 'data-campo': 'circuito', disabled: st.modifica ? true : null, 'aria-invalid': st.errori.circuito ? 'true' : null, 'data-err-circuito': st.errori.circuito ? '1' : null,
-          onChange: (e) => { st.q.circuito = e.target.value; delete st.errori.circuito; const x = pistaScelta(); if (x && !st.q.nome_circuito) st.q.nome_circuito = x.nome; c.ridisegna(); } },
+          onChange: (e) => { st.q.circuito = e.target.value; delete st.errori.circuito; const x = pistaScelta(); if (x && !st.q.nome_circuito) st.q.nome_circuito = x.nome; caricaQr(c); c.ridisegna(); } },
           h('option', { value: '' }, 'Scegli…'), st.piste.map(x => h('option', { value: x.id, selected: st.q.circuito === x.id ? true : null }, x.nome))),
         st.errori.circuito ? h('span', { class: 'nota-ruolo', role: 'alert' }, st.errori.circuito) : null),
       griglia(campo(c, 'ragione_sociale', 'Ragione sociale', { maxlength: 160 }), campo(c, 'nome_circuito', 'Nome commerciale del circuito', { maxlength: 160 })),
@@ -131,7 +163,12 @@ function questionario(c) {
       h('p', { 'data-scontato': '1', 'aria-live': 'polite', stile: 'margin:0;font-weight:600' }, testoScontato())),
     sez('3 · Quota KeiPRO',
       numCampo('quota', 'Quota sul prezzo pagato dal pilota', '%', { min: 0, max: 50, step: 0.5, dopo: 'Proposta: ' + K.pct(cond.valori.quote.standard) + ' (Condizioni e listino)' })),
-    sez('4 · Attivazione e accordi esistenti (art. 19.3)',
+    sez('4 · Alla pista dal suo QR (artt. 6.6 e 6.7)',
+      griglia(numCampo('pct_pass', 'Percentuale sui pass 24 ore', '%', { min: 0, max: 100, step: 0.5, placeholder: 'da impostare' }),
+        numCampo('qr_rental', 'Per ogni abbonamento Rental nuovo', '€', { min: 0, max: 1000, step: 0.01 }),
+        numCampo('qr_privato', 'Per ogni abbonamento Privato nuovo', '€', { min: 0, max: 1000, step: 0.01 })),
+      h('p', { class: 'piccolo', stile: 'margin:0', 'data-qr-nota': '1' }, notaQr() + NOTA_QR)),
+    sez('5 · Attivazione e accordi esistenti (art. 19.3)',
       h('label', { class: 'campo', stile: 'display:flex;flex-direction:column;gap:4px;max-width:240px' }, h('span', null, 'Data di attivazione'),
         h('input', { type: 'date', value: st.q.attivazione, 'data-campo': 'attivazione', 'aria-invalid': st.errori.attivazione ? 'true' : null, onInput: (e) => { st.q.attivazione = e.target.value; delete st.errori.attivazione; } }),
         st.errori.attivazione ? h('span', { class: 'nota-ruolo', role: 'alert' }, st.errori.attivazione) : null),
@@ -142,7 +179,7 @@ function questionario(c) {
       st.errori.accordi ? h('span', { class: 'nota-ruolo', role: 'alert' }, st.errori.accordi) : null),
     (() => { const std = K.terminiProposti(cond.valori), diversi = K.TERMINI.filter(([k]) => String(st.q.termini[k] ?? '') !== String(std[k] ?? '')).length,
         vuoti = K.TERMINI.filter(([k]) => st.q.termini[k] === null || st.q.termini[k] === undefined || st.q.termini[k] === '').length;
-      return sez('5 · Termini del contratto',
+      return sez('6 · Termini del contratto',
       h('p', { class: 'piccolo', stile: 'margin:0', 'data-termini-stato': '1' }, (diversi ? diversi + ' cambiati per questa pista' : 'Termini standard di «Condizioni e listino»')
         + (vuoti ? ' · ' + vuoti + ' ancora da decidere (restano «[X]» e il contratto non si approva)' : '')),
       h('details', { open: st.terminiAperti || vuoti ? true : null, onToggle: (e) => { st.terminiAperti = e.target.open; } },
@@ -173,9 +210,12 @@ function azioniContratto(c, k) {
   if (k.stato === 'Bozza' && puoAdmin(s, 'contratti.genera')) out.push(h('button', { class: 'btn', type: 'button', 'data-modifica': k.codice, onClick: () => {
     st.scheda = 'nuovo'; st.modifica = k.id; st.errori = {}; st.esito = '';
     st.q = { ...VUOTO(), ...Object.fromEntries(Object.entries(k.dati).map(([a, b]) => [a, typeof b === 'number' ? String(b) : b])), circuito: k.circuito_id,
-      termini: k.dati.termini ? { ...k.dati.termini } : K.terminiProposti(k.condizioni) }; c.ridisegna(); } }, 'Nuova revisione'));
+      termini: k.dati.termini ? { ...k.dati.termini } : K.terminiProposti(k.condizioni),
+      pct_pass: k.dati.pct_pass == null ? '' : String(k.dati.pct_pass), qr_rental: k.dati.qr_rental_cent == null ? '' : String(k.dati.qr_rental_cent / 100),
+      qr_privato: k.dati.qr_privato_cent == null ? '' : String(k.dati.qr_privato_cent / 100), qrDa: null };
+    caricaQr(c); c.ridisegna(); } }, 'Nuova revisione'));
   if (k.stato === 'Bozza' && puoAdmin(s, 'contratti.approva')) out.push(h('button', { class: K.approvabile(k) ? 'btn pieno' : 'btn', type: 'button', 'data-approva': k.codice,
-    disabled: K.approvabile(k) ? null : true, title: K.approvabile(k) ? null : 'Mancano condizioni o termini: solo bozza',
+    disabled: K.approvabile(k) ? null : true, title: K.approvabile(k) ? null : 'Mancano condizioni, termini o percentuale sui pass: solo bozza',
     onClick: () => cambia('Approvato', { titolo: 'Approvare ' + k.codice + '?', etichetta: 'Approva', azione: 'approvare il contratto Rev. ' + k.revisione, perimetro: (k.circuito || {}).nome || '',
       conseguenze: ['Il PDF perde la filigrana BOZZA e il contratto non si modifica più.'], responsabilita: 'Salvo · Direzione' }) }, 'Approva'));
   if (k.stato === 'Approvato' && puoAdmin(s, 'contratti.genera')) out.push(h('button', { class: 'btn pieno', type: 'button', 'data-firma': k.codice,
@@ -196,6 +236,7 @@ export function schedaContratto(c, k) {
       + ' · quota ' + K.pct(Number(k.quota)) + ' · attivazione ' + K.dataIt(k.dati.attivazione)),
     h('span', { class: 'piccolo' }, 'Revisione del ' + K.dataIt(k.data_revisione) + ' · condizioni v' + k.condizioni_versione + (k.condizioni_complete ? '' : ' (incomplete: solo bozza)')
       + ' · termini [X] da scrivere: ' + K.terminiMancanti((k.dati || {}).termini).length
+      + (K.qrCompleti(k.dati) ? ' · pass ' + K.pct(k.dati.pct_pass) + ', QR Rental ' + K.euro(k.dati.qr_rental_cent / 100) + ', Privato ' + K.euro(k.dati.qr_privato_cent / 100) : ' · percentuale sui pass da scrivere')
       + (k.stato === 'Bozza' && !K.approvabile(k) ? ' · si approva con una nuova revisione completa' : '')),
     h('div', { stile: 'display:flex;gap:8px;flex-wrap:wrap' }, azioniContratto(c, k)));
 }

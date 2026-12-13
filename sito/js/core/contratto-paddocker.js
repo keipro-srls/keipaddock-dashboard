@@ -102,7 +102,9 @@ export function mancanti(c) {
 }
 export const condizioniComplete = (c) => mancanti(c).length === 0;
 /** Un contratto si approva con le condizioni comuni complete e tutti i suoi termini scritti. */
-export const approvabile = (k) => condizioniComplete(k.condizioni) && terminiMancanti((k.dati || {}).termini).length === 0;
+export const approvabile = (k) => condizioniComplete(k.condizioni) && terminiMancanti((k.dati || {}).termini).length === 0 && qrCompleti(k.dati);
+/** CONTRATTI-QR-01: percentuale sui pass e importi del QR scritti nel contratto (dalla scheda della pista). */
+export const qrCompleti = (d) => !!d && !no(d.pct_pass) && !no(d.qr_rental_cent) && !no(d.qr_privato_cent);
 
 // ───────── Controlli di formato del questionario
 const solo = (s) => String(s || '').replace(/\s+/g, '').toUpperCase();
@@ -170,6 +172,15 @@ export function controlla(q, { triscina = false } = {}) {
   d.sconto = numero(q && q.sconto); if (d.sconto === null) d.sconto = 0;
   if (d.sconto < 0 || d.sconto > 100 || Math.round(d.sconto * 10) !== d.sconto * 10) e.sconto = 'Sconto tra 0 e 100%, al massimo un decimale';
   d.sconto_mesi = d.sconto > 0 ? numero(q && q.sconto_mesi) : null;
+  // CONTRATTI-QR-01 (Salvo 13/12 22:27): condizioni del QR della pista nel contratto (art. 6.6 e 6.7), proposte dalla scheda della pista
+  d.pct_pass = numero(q && q.pct_pass);
+  if (d.pct_pass !== null && (!(d.pct_pass >= 0 && d.pct_pass <= 100) || Math.round(d.pct_pass * 10) !== d.pct_pass * 10)) e.pct_pass = 'Percentuale tra 0 e 100, al massimo un decimale';
+  ['qr_rental', 'qr_privato'].forEach(k => {
+    // euro dal questionario o centesimi da dati già controllati (nuova revisione, copia dimostrativa)
+    const v = q && q[k] !== undefined && q[k] !== '' ? numero(q[k]) : (q && q[k + '_cent'] != null ? Number(q[k + '_cent']) / 100 : null);
+    if (v === null || !(v >= 0 && v <= 1000) || Math.abs(v * 100 - Math.round(v * 100)) > 1e-6) { e[k] = 'Importo da 0 a 1.000 €, al massimo due decimali'; d[k + '_cent'] = null; }
+    else d[k + '_cent'] = Math.round(v * 100);
+  });
   if (d.sconto_mesi !== null && (!Number.isInteger(d.sconto_mesi) || d.sconto_mesi < 1 || d.sconto_mesi > 120)) e.sconto_mesi = 'Mesi da 1 a 120, o vuoto per tutta la durata';
   d.attivazione = String((q && q.attivazione) || '');
   if (!dataValida(d.attivazione)) e.attivazione = 'Scegli la data di attivazione';
@@ -223,6 +234,9 @@ export function componi(x) {
   const cfPiva = !d.piva ? null : (d.cf && d.cf !== d.piva ? 'C.F. ' + d.cf + ' e P.IVA ' + d.piva : 'C.F. e P.IVA ' + d.piva);
   const pivaCf = !d.piva ? null : (d.cf && d.cf !== d.piva ? d.piva + ' · C.F. ' + d.cf : d.piva);
   const qrIva = c.scelte.qr_iva ? ' ' + c.scelte.qr_iva : ' [+ IVA]';
+  // CONTRATTI-QR-01: importi del QR del contratto (dalla scheda della pista); un contratto senza resta all'importo delle condizioni
+  const qrR = d.qr_rental_cent != null ? d.qr_rental_cent / 100 : c.qr_abbonamento, qrP = d.qr_privato_cent != null ? d.qr_privato_cent / 100 : c.qr_abbonamento;
+  const pctPass = d.pct_pass !== null && d.pct_pass !== undefined ? pct(d.pct_pass) : '[X]%';
   const durata = V(c.durata_mesi, '[12]'), rinnovo = V(c.rinnovo_mesi, '[12]');
   const lg = no(TT.linee_guida) ? '[30]' : String(TT.linee_guida);
   const foro = V(c.foro, '[da confermare]');
@@ -253,6 +267,8 @@ export function componi(x) {
       ['Codice SDI', V(d.sdi, '[_____]'), 'Per la fattura elettronica'],
       ['Piano scelto', piano ? piano + (sc ? ' · ' + scTesto : '') : '[Vetrina / Hub / Pro / solo Broadcast / Pacchetto con Broadcast (base Pro)]', sc ? 'Allegato A · art. 7.3' : 'Allegato A'],
       ['Percentuale della quota KeiPRO', V(quota, quotaSeg), 'Art. 6.1'],
+      ['Abbonamenti dal QR del circuito', x.dati ? 'Rental ' + euro(qrR) + ' · Privato ' + euro(qrP) + qrIva : '[_____]', 'Art. 6.6 · al Paddocker'],
+      ['Pass 24 ore dal QR del circuito', x.dati ? pctPass + ' del prezzo pagato dal pilota' : '[X]%', 'Art. 6.7 · al Paddocker'],
       ['IBAN per il mandato SEPA', '[a cura della pista, nell\'Allegato B]', 'KeiPRO non compila questo campo'],
       ['Termine per le contestazioni del resoconto', T('contestazioni') + ' giorni', 'Art. 8.3'],
       ['Preavviso di recesso', T('recesso') + ' giorni', 'Art. 16'],
@@ -323,7 +339,11 @@ export function componi(x) {
     P('6.3 Per il No-show non è dovuta alcuna quota se il Paddocker registra l\'assenza nel Manager entro ' + c.no_show_ore + ' ore dall\'orario di inizio del turno o della gara. Se l\'assenza è registrata oltre tale termine, o non è registrata, la quota è dovuta come per una Prenotazione svolta. Le Prenotazioni KeiPaddock annullate sul Portale o nel Manager prima dell\'orario del turno, nel rispetto delle condizioni di annullamento pubblicate, non generano quota.'),
     P('6.4 Le prenotazioni ricevute dal Paddocker fuori da KeiPaddock, anche se poi inserite nel Manager per la sola gestione, non generano quota. Non generano quota neppure gli accessi tramite il QR del circuito e KeiBox Rental.'),
     P('6.5 I servizi extra di KeiPRO acquistati dal pilota (video on-board: grezzo ' + euro(c.extra.grezzo) + ', montato ' + euro(c.extra.montato) + ', IVA inclusa) sono forniti da KeiPRO, che ne fissa i prezzi, e il loro incasso spetta interamente a KeiPRO. Il Paddocker non può modificarne i prezzi né applicare sconti. Se il pilota li paga in pista, il Paddocker riceve l\'importo per conto di KeiPRO e lo stesso è regolato nella fattura del mese.'),
-    P('6.6 Per ogni abbonamento KartLab Rental o KartLab Pro (privato) sottoscritto tramite il QR del circuito, KeiPRO riconosce al Paddocker ' + euro(c.qr_abbonamento) + qrIva + '. A fine mese KeiPRO mette a disposizione nel Manager il riepilogo degli abbonamenti maturati; il Paddocker emette fattura a KeiPRO sulla base del riepilogo e KeiPRO la paga entro ' + T('qr_pagamento') + ' giorni dal ricevimento, con bonifico.'));
+    P('6.6 ' + (qrR === qrP ? 'Per ogni abbonamento KartLab Rental o KartLab Pro (privato) sottoscritto tramite il QR del circuito, KeiPRO riconosce al Paddocker ' + euro(qrR) + qrIva
+        : 'Per ogni abbonamento KartLab Rental sottoscritto tramite il QR del circuito, KeiPRO riconosce al Paddocker ' + euro(qrR) + qrIva + '; per ogni abbonamento KartLab Pro (privato) sottoscritto tramite il QR del circuito, ' + euro(qrP) + qrIva)
+      + '. A fine mese KeiPRO mette a disposizione nel Manager il riepilogo degli abbonamenti maturati; il Paddocker emette fattura a KeiPRO sulla base del riepilogo e KeiPRO la paga entro ' + T('qr_pagamento') + ' giorni dal ricevimento, con bonifico.'),
+    // CONTRATTI-QR-01 (Salvo 13/12 22:27): percentuale alla pista sui pass 24 ore venduti dal suo QR
+    P('6.7 Per ogni pass 24 ore di KartLab Rental acquistato tramite il QR del circuito, KeiPRO riconosce al Paddocker il ' + pctPass + ' del prezzo pagato dal pilota, con il riepilogo e le modalità di fatturazione e pagamento dell\'art. 6.6. Un abbonamento o un pass è attribuito al circuito del primo QR usato dal pilota prima dell\'acquisto, una sola volta; gli acquisti fatti senza QR non danno diritto agli importi degli artt. 6.6 e 6.7.'));
   if (aperto(1)) B.push(nota('DA VERIFICARE CON LEGALE / COMMERCIALISTA · Fatturazione della quota calcolata sul prezzo pagato dal pilota: come il Paddocker dichiara a KeiPRO gli importi incassati in pista (registrazione nel Manager, documenti a supporto, controlli) e come si coordina con i documenti fiscali che il Paddocker emette verso il pilota.'));
 
   B.push({ k: 'art', t: 'Art. 7 · Canone mensile' },
@@ -426,7 +446,7 @@ export function componi(x) {
       ...PIANI.map(p => [p.nome, euro(c.listino[p.id]) + (sc && d.piano === p.id ? '\nscontato ' + pct(sc) + ': ' + euro(scontato(c.listino[p.id], sc)) + (d.sconto_mesi ? '\nper ' + d.sconto_mesi + (d.sconto_mesi === 1 ? ' mese' : ' mesi') : '') : ''), p.funzioni, d.piano === p.id ? '☒' : '☐'])] },
     { k: 'tab', col: [1, 1], primaCol: true, righe: [
       ['Quota KeiPRO (art. 6)', V(quota, quotaSeg) + ' del Prezzo pagato dal pilota (IVA compresa) per ogni Prenotazione svolta, più IVA sulla quota. Nessuna quota sulle prenotazioni fuori dal Portale, su QR e KeiBox Rental, sui No-show segnati entro ' + c.no_show_ore + ' ore e sulle prenotazioni annullate'],
-      ['No-show (art. 6.3)', 'Nessuna quota se l\'assenza è registrata nel Manager entro ' + c.no_show_ore + ' ore dall\'orario del turno; oltre, quota dovuta. Extra KeiPRO (video on-board grezzo ' + euro(c.extra.grezzo) + ', montato ' + euro(c.extra.montato) + ', IVA inclusa): incasso interamente di KeiPRO (art. 6.5). Rental: ' + euro(c.qr_abbonamento) + qrIva + ' al Paddocker per ogni abbonamento dal suo QR, su fattura del Paddocker a KeiPRO (art. 6.6). ' + (sc ? 'Canone: ' + scTesto + ' (art. 7.3); nessuno sconto sulle quote' : 'Nessun periodo gratuito né sconto sul listino (art. 7.3)')]] },
+      ['No-show (art. 6.3)', 'Nessuna quota se l\'assenza è registrata nel Manager entro ' + c.no_show_ore + ' ore dall\'orario del turno; oltre, quota dovuta. Extra KeiPRO (video on-board grezzo ' + euro(c.extra.grezzo) + ', montato ' + euro(c.extra.montato) + ', IVA inclusa): incasso interamente di KeiPRO (art. 6.5). Dal QR del circuito, al Paddocker su sua fattura a KeiPRO: Rental ' + euro(qrR) + ' e Privato ' + euro(qrP) + qrIva + ' per ogni abbonamento (art. 6.6), ' + pctPass + ' su ogni pass 24 ore (art. 6.7). ' + (sc ? 'Canone: ' + scTesto + ' (art. 7.3); nessuno sconto sulle quote' : 'Nessun periodo gratuito né sconto sul listino (art. 7.3)')]] },
     { k: 'tab', col: [1, 1], righe: [['Firma KeiPRO ' + linea, 'Firma del Paddocker ' + linea]] });
 
   B.push({ k: 'pagina' }, { k: 'occhiello', t: '— Allegato B · Parte integrante del Contratto' },
