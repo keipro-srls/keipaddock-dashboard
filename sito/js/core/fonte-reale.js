@@ -602,6 +602,10 @@ export function richiestePiste() {
   return cacheRP.l || undefined;
 }
 export const statoRichiestaPista = (id, stato) => rpc('richiesta_pista_stato', { p_id: id, p_stato: stato }).then(() => caricaRichiestePiste()).then(() => notifica('richieste-piste'), () => {});
+// PRO-DIR-01 (Salvo 13/12 11:05): la Direzione crea e rimuove i professionisti
+const dopoPro = (r) => (r && r.ok ? caricaProfessionistiDirezione().then(() => { notifica('professionisti'); return r; }) : r);
+export const creaProfessionista = (sessione, d) => rpc('professionista_crea', { d }).then(dopoPro, e => ({ ok: false, motivo: e.message }));
+export const rimuoviProfessionista = (sessione, id, motivo) => rpc('professionista_rimuovi', { p_id: id, p_motivo: motivo }).then(dopoPro, e => ({ ok: false, motivo: e.message }));
 export const decidiProfessionista = (sessione, id, stato, motivo) => rpc('professionista_decidi', { p_id: id, p_stato: stato, p_motivo: motivo || null })
   .then(r => (r && r.ok ? caricaProfessionistiDirezione().then(() => { notifica('professionisti'); return r; }) : r), e => ({ ok: false, motivo: e.message }));
 

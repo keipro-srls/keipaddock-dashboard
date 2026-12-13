@@ -882,6 +882,21 @@ export async function statoRichiestaEsperienza(pid, id, stato) { const r = (RE_D
 const RP_D = [{ id: 1, creato: new Date().toISOString(), pista: 'Kartodromo d’esempio', citta: 'Ragusa', nome: 'Mario', contatto: '333 0000000', kart: 12, attivita: ['Noleggio'], nota: null, stato: 'Nuova' }];
 export const richiestePiste = () => RP_D;
 export async function statoRichiestaPista(id, stato) { const r = RP_D.find(x => x.id === id); if (r) r.stato = stato; }
+export async function creaProfessionista(sessione, d) {   // PRO-DIR-01 (demo, in memoria)
+  if (!['meccanico', 'team', 'coach', 'foto'].includes(d.tipo)) return { ok: false, motivo: 'Scegli il tipo' };
+  if (String(d.nome || '').trim().length < 2) return { ok: false, motivo: 'Scrivi il nome (2-80 caratteri)' };
+  if (!String(d.telefono || '').trim() && !String(d.email || '').trim()) return { ok: false, motivo: 'Serve almeno il telefono o la mail' };
+  const id = 'pro-demo-' + (PRO_D.length + 1);
+  PRO_D.push({ id, slug: id, tipo: d.tipo, nome: d.nome.trim(), descrizione: d.descrizione || '', zona: d.zona || '', regione: d.regione || '', telefono: d.telefono || null, email: d.email || null,
+    foto: [], logo: null, palmares: [], servizi: (d.servizi || []).map((x, i) => ({ id: 's' + i, descrizione: '', unita: 'a pilota', per: 'tutti', capacitaGiorno: 5, ...x, prezzo: Number(String(x.prezzo).replace(',', '.')) })),
+    stato: 'Approvato', creato: new Date().toISOString() });
+  return { ok: true, id };
+}
+export async function rimuoviProfessionista(sessione, id, motivo) {
+  if (!String(motivo || '').trim()) return { ok: false, motivo: 'Scrivi il motivo' };
+  const i = PRO_D.findIndex(x => x.id === id); if (i < 0) return { ok: false, motivo: 'Professionista non trovato' };
+  PRO_D.splice(i, 1); return { ok: true };
+}
 export async function decidiProfessionista(sessione, id, st, motivo) {
   const p = PRO_D.find(x => x.id === id); if (!p) return { ok: false, motivo: 'Professionista non trovato' };
   if (['Rifiutato', 'Sospeso'].includes(st) && !String(motivo || '').trim()) return { ok: false, motivo: 'Scrivi il motivo' };
