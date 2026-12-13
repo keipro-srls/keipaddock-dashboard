@@ -14,6 +14,9 @@ export const PIANI = [
   { id: 'pacchetto', nome: 'Pacchetto con Broadcast (base Pro)', funzioni: 'Tutto il Pro, più KLP Broadcast: i tempi in diretta della pista' },
 ];
 
+/** CONTRATTI-MATERIALI-01: materiali promozionali che il Paddocker deve esporre come minimo (art. 5.1 lett. h). */
+export const MATERIALI = { banner: 4, rollup: 1 };
+
 /** Termini «[X]» del modello: chiave → dove sta e come si chiama nell'Admin. Valore null = non deciso. */
 export const TERMINI = [
   ['attivazione', 'Art. 4.1', 'Creazione dell\'account dopo la firma', 'giorni lavorativi'],
@@ -305,7 +308,9 @@ export function componi(x) {
     P('d) confermare nel Manager le Prenotazioni svolte e registrare i No-show nei termini dell\'art. 6.3;'),
     P('e) non indirizzare i piloti arrivati da KeiPaddock a prenotare fuori dal Portale per evitare la quota KeiPRO;'),
     P('f) possedere e mantenere per tutta la durata del Contratto autorizzazioni, omologazioni, assicurazioni e requisiti di sicurezza previsti per l\'attività del circuito;'),
-    P('g) rispondere alle richieste dei piloti relative ai turni e alle gare.'),
+    P('g) rispondere alle richieste dei piloti relative ai turni e alle gare;'),
+    // CONTRATTI-MATERIALI-01 (Salvo 13/12 20:23): obbligo di esporre almeno 4 banner e 1 roll-up
+    P('h) esporre nel circuito, dalla pubblicazione sul Portale (art. 4.3) e per tutta la durata del Contratto, almeno ' + MATERIALI.banner + ' banner e almeno ' + MATERIALI.rollup + ' roll-up KeiPaddock forniti da KeiPRO (art. 11.2), in punti ben visibili ai piloti e al pubblico, mantenendoli integri e leggibili e chiedendone a KeiPRO la sostituzione se danneggiati.'),
     P('5.2 Il Paddocker riconosce che KeiPRO calcola la quota e redige il resoconto sulla base dei dati registrati nel Manager, e che dati errati o mancanti incidono sugli importi dovuti.'),
     P('5.3 Per le sole Prenotazioni KeiPaddock, KeiPRO può chiedere per iscritto, non più di ' + T('verifiche_volte') + ' volte l\'anno, copia dei documenti fiscali emessi ai piloti o altra prova del Prezzo pagato dal pilota e delle assenze registrate; il Paddocker la fornisce entro ' + T('verifiche_giorni') + ' giorni. Se emerge una differenza a sfavore di KeiPRO, il Paddocker paga la quota mancante con la fattura successiva; se la differenza supera il ' + T('verifiche_soglia') + '% delle quote del periodo verificato, rimborsa anche i costi ragionevoli della verifica.'),
     P('5.4 Il Paddocker rispetta le Linee guida KeiPaddock, pubblicate da KeiPRO nel Manager, su qualità di foto e testi, completezza delle informazioni, chiarezza dei prezzi, tempi di risposta ai piloti ed esperienza in pista. KeiPRO può aggiornare le Linee guida con preavviso di ' + lg + ' giorni e, se un contenuto non è conforme, può correggerne la presentazione o nasconderlo dal Portale dopo averlo segnalato al Paddocker, o subito in caso di contenuti illeciti o di rischio per i piloti.'),
