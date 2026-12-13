@@ -80,11 +80,15 @@ export function condizioniBase() {
   };
 }
 
-/** Valori non decisi della versione: [{dove, cosa}]. Vuoto = si può approvare. */
+const no = (v) => v === null || v === undefined || v === '';
+/** CONTRATTI-TERMINI-01 (Salvo 13/12): i termini [X] sono sartoriali, si scrivono in ogni contratto.
+ *  Nelle condizioni restano solo come valori proposti per i nuovi contratti e non bloccano nulla. */
+export const terminiMancanti = (t) => TERMINI.filter(([k]) => no(t && t[k])).map(([, dove, cosa]) => ({ dove, cosa }));
+/** Termini proposti per un contratto nuovo: quelli scritti nelle condizioni (null se non proposti). */
+export const terminiProposti = (c) => Object.fromEntries(TERMINI.map(([k]) => [k, c && c.termini && !no(c.termini[k]) ? c.termini[k] : null]));
+/** Valori comuni non decisi della versione (i termini [X] non contano: sono del contratto). Vuoto = condizioni complete. */
 export function mancanti(c) {
   const out = [];
-  const no = (v) => v === null || v === undefined || v === '';
-  TERMINI.forEach(([k, dove, cosa]) => { if (no(c.termini && c.termini[k])) out.push({ dove, cosa }); });
   if (no(c.durata_mesi)) out.push({ dove: 'Art. 16.1', cosa: 'Durata iniziale' });
   if (no(c.rinnovo_mesi)) out.push({ dove: 'Art. 16.1', cosa: 'Durata del rinnovo' });
   if (no(c.foro)) out.push({ dove: 'Art. 20.2', cosa: 'Foro competente' });
@@ -94,6 +98,8 @@ export function mancanti(c) {
   return out;
 }
 export const condizioniComplete = (c) => mancanti(c).length === 0;
+/** Un contratto si approva con le condizioni comuni complete e tutti i suoi termini scritti. */
+export const approvabile = (k) => condizioniComplete(k.condizioni) && terminiMancanti((k.dati || {}).termini).length === 0;
 
 // ───────── Controlli di formato del questionario
 const solo = (s) => String(s || '').replace(/\s+/g, '').toUpperCase();
@@ -155,6 +161,15 @@ export function controlla(q, { triscina = false } = {}) {
   else if (d.quota === 10 && !triscina) e.quota = 'Il 10% vale solo per Triscina';
   d.attivazione = String((q && q.attivazione) || '');
   if (!dataValida(d.attivazione)) e.attivazione = 'Scegli la data di attivazione';
+  // Termini [X] del contratto: vuoto = ancora da decidere (resta «[X]» nella bozza)
+  d.termini = {};
+  TERMINI.forEach(([k, dove]) => {
+    const v = q && q.termini ? q.termini[k] : null;
+    if (v === null || v === undefined || String(v).trim() === '') { d.termini[k] = null; return; }
+    const n = Number(String(v).replace(',', '.'));
+    if (!Number.isFinite(n) || n <= 0 || n > 3650 || (k !== 'verifiche_soglia' && !Number.isInteger(n))) e['termine-' + k] = dove + ': numero non valido';
+    else d.termini[k] = n;
+  });
   d.accordi = t('accordi');
   d.accordi_nessuno = !!(q && q.accordi_nessuno);
   if (d.accordi_nessuno) d.accordi = '';
@@ -181,7 +196,9 @@ export const STATI = { Bozza: 'Bozza', Approvato: 'Approvato da Salvo', 'Per la 
 export function componi(x) {
   const c = x.cond, d = x.dati || {};
   const V = (v, seg) => (v === null || v === undefined || v === '' ? seg : String(v));
-  const T = (k) => V(c.termini[k], '[X]');
+  // Termini [X]: quelli del contratto; per un modello vuoto, quelli proposti nelle condizioni
+  const TT = x.dati ? (d.termini || {}) : c.termini;
+  const T = (k) => V(TT[k], '[X]');
   const S = (k) => V(c.scelte[k], SCELTE[k][3]);
   const aperto = (n) => !((c.punti || []).find(p => p.n === n) || {}).chiuso;
   const rs = V(d.ragione_sociale, '[ragione sociale della pista]');
@@ -193,7 +210,7 @@ export function componi(x) {
   const pivaCf = !d.piva ? null : (d.cf && d.cf !== d.piva ? d.piva + ' · C.F. ' + d.cf : d.piva);
   const qrIva = c.scelte.qr_iva ? ' ' + c.scelte.qr_iva : ' [+ IVA]';
   const durata = V(c.durata_mesi, '[12]'), rinnovo = V(c.rinnovo_mesi, '[12]');
-  const lg = c.termini.linee_guida === null || c.termini.linee_guida === undefined ? '[30]' : String(c.termini.linee_guida);
+  const lg = no(TT.linee_guida) ? '[30]' : String(TT.linee_guida);
   const foro = V(c.foro, '[da confermare]');
   const statoRiga = x.stato === 'Bozza' ? 'Bozza · non inviare · firma in Direzione dopo l\'ok di Salvo'
     : x.stato === 'Approvato' ? 'Approvato da Salvo' + (x.approvato_il ? ' il ' + dataIt(x.approvato_il) : '') + ' · firma in Direzione'

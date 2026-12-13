@@ -12,7 +12,7 @@ import { testa } from './_kp.js';
 
 const ICONA = 'M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6M10 9h2';
 const VUOTO = () => ({ circuito: '', ragione_sociale: '', nome_circuito: '', piva: '', cf: '', sede_legale: '', indirizzo_circuito: '', rappresentante: '', carica: '',
-  pec: '', email: '', telefono: '', sdi: '', piano: '', quota: '15', attivazione: '', accordi_nessuno: false, accordi: '' });
+  pec: '', email: '', telefono: '', sdi: '', piano: '', quota: '15', attivazione: '', accordi_nessuno: false, accordi: '', termini: null });
 const st = { scheda: 'nuovo', q: VUOTO(), errori: {}, modifica: null, esito: '', errore: '', cond: undefined, elenco: undefined, piste: undefined, invio: false,
   bozzaCond: null, filtro: '' };
 const STATO_K = { Bozza: ['dec', 'Bozza'], Approvato: ['ok', 'Approvato da Salvo'], 'Per la firma': ['ok', 'Per la firma'] };
@@ -65,6 +65,7 @@ function questionario(c) {
   const cond = st.cond;
   if (!cond || !st.piste) return h('p', { class: 'testo2', role: 'status' }, cond === false || st.piste === false ? 'Dati non letti dal database. Ricarica la pagina.' : 'Carico listino e piste…');
   const p = pistaScelta(), triscina = !!(p && p.slug === 'triscina'), L = cond.valori.listino;
+  if (!st.q.termini) st.q.termini = K.terminiProposti(cond.valori);
   if (!triscina && st.q.quota === '10') st.q.quota = '15';
   const radio = (nome, val, testo, dis) => h('label', { stile: 'display:flex;gap:8px;align-items:center' + (dis ? ';opacity:.5' : '') },
     h('input', { type: 'radio', name: nome, value: val, checked: String(st.q[nome]) === String(val) ? true : null, disabled: dis ? true : null, 'data-scelta': nome + '-' + val,
@@ -73,6 +74,7 @@ function questionario(c) {
     const r = K.controlla(st.q, { triscina });
     st.errori = { ...r.errori }; if (!st.q.circuito) st.errori.circuito = 'Scegli la pista';
     if (Object.keys(st.errori).length) { st.esito = ''; c.ridisegna(); setTimeout(() => document.querySelector('[aria-invalid="true"], [data-err-circuito]')?.focus(), 0); return; }
+    // nuova revisione o bozza: i termini viaggiano con i dati del contratto
     st.invio = true; c.ridisegna();
     const dati = { ...r.dati };
     const e = st.modifica ? await FC.modifica(c.sessione, st.modifica, dati) : await FC.crea(c.sessione, st.q.circuito, dati);
@@ -116,7 +118,18 @@ function questionario(c) {
       st.q.accordi_nessuno ? null : h('label', { class: 'campo', stile: 'display:flex;flex-direction:column;gap:4px' }, h('span', null, 'Accordi esistenti che restano in vigore'),
         h('textarea', { 'data-campo': 'accordi', maxlength: 600, rows: 3, 'aria-invalid': st.errori.accordi ? 'true' : null, onInput: (e) => { st.q.accordi = e.target.value; } }, st.q.accordi)),
       st.errori.accordi ? h('span', { class: 'nota-ruolo', role: 'alert' }, st.errori.accordi) : null),
-    cond.completo ? null : h('p', { class: 'avviso', 'data-solo-bozze': '1' }, 'Condizioni v' + cond.versione + ' non complete: il contratto nasce in Bozza con la filigrana e non si può approvare finché la Direzione non chiude i valori [X] e i punti da verificare.'),
+    sez('5 · Termini del contratto [X] (per questa pista)',
+      h('p', { class: 'piccolo', stile: 'margin:0' }, 'Valori di questo contratto. Partono da quelli proposti in «Condizioni e listino»; un campo vuoto resta «[X]» nella bozza e il contratto non si approva finché non è scritto.'),
+      h('div', { 'data-termini': '1', stile: 'display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px' },
+        K.TERMINI.map(([k, dove, cosa, unita]) => { const err = st.errori['termine-' + k];
+          return h('label', { class: 'campo', stile: 'display:flex;flex-direction:column;gap:4px' }, h('span', null, dove + ' · ' + cosa),
+            h('span', { stile: 'display:flex;gap:6px;align-items:center' },
+              h('input', { type: 'number', min: '1', max: '3650', step: k === 'verifiche_soglia' ? '0.5' : '1', inputmode: 'decimal', placeholder: 'da decidere', stile: 'max-width:120px',
+                value: st.q.termini[k] === null || st.q.termini[k] === undefined ? '' : String(st.q.termini[k]), 'data-termine': k, 'aria-invalid': err ? 'true' : null,
+                onInput: (e) => { st.q.termini[k] = e.target.value.trim() === '' ? null : e.target.value; delete st.errori['termine-' + k]; } }),
+              h('span', { class: 'piccolo' }, unita)),
+            err ? h('span', { class: 'nota-ruolo', role: 'alert' }, err) : null); }))),
+    cond.completo ? null : h('p', { class: 'avviso', 'data-solo-bozze': '1' }, 'Condizioni v' + cond.versione + ' non complete: il contratto nasce in Bozza con la filigrana e non si può approvare finché la Direzione non chiude durata, foro, scelte del testo, dati di KeiPRO e punti da verificare.'),
     h('div', { stile: 'display:flex;gap:8px' }, h('button', { class: 'btn pieno', type: 'submit', 'data-genera': '1', disabled: st.invio ? true : null }, st.invio ? 'Genero…' : st.modifica ? 'Salva la nuova revisione' : 'Genera la bozza')));
 }
 
@@ -131,9 +144,10 @@ function azioniContratto(c, k) {
   });
   if (k.stato === 'Bozza' && puoAdmin(s, 'contratti.genera')) out.push(h('button', { class: 'btn', type: 'button', 'data-modifica': k.codice, onClick: () => {
     st.scheda = 'nuovo'; st.modifica = k.id; st.errori = {}; st.esito = '';
-    st.q = { ...VUOTO(), ...Object.fromEntries(Object.entries(k.dati).map(([a, b]) => [a, typeof b === 'number' ? String(b) : b])), circuito: k.circuito_id }; c.ridisegna(); } }, 'Nuova revisione'));
-  if (k.stato === 'Bozza' && puoAdmin(s, 'contratti.approva')) out.push(h('button', { class: k.condizioni_complete ? 'btn pieno' : 'btn', type: 'button', 'data-approva': k.codice,
-    disabled: k.condizioni_complete ? null : true, title: k.condizioni_complete ? null : 'Condizioni non complete: solo bozza',
+    st.q = { ...VUOTO(), ...Object.fromEntries(Object.entries(k.dati).map(([a, b]) => [a, typeof b === 'number' ? String(b) : b])), circuito: k.circuito_id,
+      termini: k.dati.termini ? { ...k.dati.termini } : K.terminiProposti(k.condizioni) }; c.ridisegna(); } }, 'Nuova revisione'));
+  if (k.stato === 'Bozza' && puoAdmin(s, 'contratti.approva')) out.push(h('button', { class: K.approvabile(k) ? 'btn pieno' : 'btn', type: 'button', 'data-approva': k.codice,
+    disabled: K.approvabile(k) ? null : true, title: K.approvabile(k) ? null : 'Mancano condizioni o termini: solo bozza',
     onClick: () => cambia('Approvato', { titolo: 'Approvare ' + k.codice + '?', etichetta: 'Approva', azione: 'approvare il contratto Rev. ' + k.revisione, perimetro: (k.circuito || {}).nome || '',
       conseguenze: ['Il PDF perde la filigrana BOZZA e il contratto non si modifica più.'], responsabilita: 'Salvo · Direzione' }) }, 'Approva'));
   if (k.stato === 'Approvato' && puoAdmin(s, 'contratti.genera')) out.push(h('button', { class: 'btn pieno', type: 'button', 'data-firma': k.codice,
@@ -152,7 +166,8 @@ export function schedaContratto(c, k) {
     h('span', null, ((k.circuito || {}).nome || '') + ' · ' + (k.dati.ragione_sociale || '')),
     h('span', { class: 'testo2' }, K.nomePiano(k.piano) + ' · ' + K.euro(k.condizioni.listino[k.piano]) + ' + IVA · quota ' + k.quota + '% · attivazione ' + K.dataIt(k.dati.attivazione)),
     h('span', { class: 'piccolo' }, 'Revisione del ' + K.dataIt(k.data_revisione) + ' · condizioni v' + k.condizioni_versione + (k.condizioni_complete ? '' : ' (incomplete: solo bozza)')
-      + (k.stato === 'Bozza' && !k.condizioni_complete ? ' · si approva dopo una nuova revisione con le condizioni complete' : '')),
+      + ' · termini [X] da scrivere: ' + K.terminiMancanti((k.dati || {}).termini).length
+      + (k.stato === 'Bozza' && !K.approvabile(k) ? ' · si approva con una nuova revisione completa' : '')),
     h('div', { stile: 'display:flex;gap:8px;flex-wrap:wrap' }, azioniContratto(c, k)));
 }
 function archivio(c) {
@@ -197,7 +212,7 @@ function condizioniVista(c) {
     sez('Quote e extra', num('Quota standard', () => v.quote.standard, x => { v.quote.standard = x; }, '%'), num('Quota Triscina', () => v.quote.triscina, x => { v.quote.triscina = x; }, '%'),
       num('Video on-board grezzo', () => v.extra.grezzo, x => { v.extra.grezzo = x; }, '€ IVA inclusa', { step: '0.01' }), num('Video montato', () => v.extra.montato, x => { v.extra.montato = x; }, '€ IVA inclusa', { step: '0.01' }),
       num('Abbonamento dal QR, al Paddocker', () => v.qr_abbonamento, x => { v.qr_abbonamento = x; }, '€', { step: '0.01' }), num('No-show registrato entro', () => v.no_show_ore, x => { v.no_show_ore = x; }, 'ore')),
-    sez('Termini [X]', ...K.TERMINI.map(([k, dove, cosa, unita]) => num(dove + ' · ' + cosa, () => v.termini[k], x => { v.termini[k] = x; }, unita === '%' ? '%' : unita, { vuoto: true, id: 'termine-' + k }))),
+    sez('Termini [X] proposti per i nuovi contratti (si scrivono in ogni contratto)', ...K.TERMINI.map(([k, dove, cosa, unita]) => num(dove + ' · ' + cosa, () => v.termini[k], x => { v.termini[k] = x; }, unita === '%' ? '%' : unita, { vuoto: true, id: 'termine-' + k }))),
     sez('Durata, rinnovo e foro', num('Durata iniziale', () => v.durata_mesi, x => { v.durata_mesi = x; }, 'mesi', { vuoto: true, id: 'durata' }), num('Rinnovo tacito', () => v.rinnovo_mesi, x => { v.rinnovo_mesi = x; }, 'mesi', { vuoto: true, id: 'rinnovo' }),
       testo('Foro competente (art. 20.2)', () => v.foro, x => { v.foro = x; }, 'foro')),
     sez('Scelte del testo', ...Object.entries(K.SCELTE).map(([k, [dove, et, opz]]) => h('label', { class: 'campo', stile: 'display:flex;flex-direction:column;gap:4px' }, h('span', null, dove + ' · ' + et),

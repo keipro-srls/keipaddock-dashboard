@@ -3,7 +3,7 @@
 import * as L from './kartlab-lettura.js';
 import * as RM from './remoto.js';
 import { CONFIG } from '../config.js';
-import { condizioniBase, condizioniComplete, controlla, codiceContratto } from './contratto-paddocker.js';
+import { condizioniBase, condizioniComplete, controlla, codiceContratto, approvabile } from './contratto-paddocker.js';
 
 // Sul sito vero sempre il database (mai i dati dimostrativi), come main.js con CONFIG.modo
 export const reale = () => CONFIG.modo === 'reale';
@@ -56,7 +56,8 @@ const demo = {
     if (st === 'Approvato') {
       if (s.interno !== 'dir') negato();
       if (k.stato !== 'Bozza') return { ok: false, motivo: 'Si approvano solo le bozze' };
-      if (!conCond(k).condizioni_complete) return { ok: false, motivo: 'Condizioni non complete: restano valori [X] o punti da verificare. Si generano solo bozze.' };
+      if (!conCond(k).condizioni_complete) return { ok: false, motivo: 'Condizioni non complete: restano valori da decidere o punti da verificare. Si generano solo bozze.' };
+      if (!approvabile(conCond(k))) return { ok: false, motivo: 'Termini [X] del contratto non tutti scritti: fai una nuova revisione.' };
       Object.assign(k, { stato: 'Approvato', approvato_il: new Date().toISOString() });
     } else if (st === 'Per la firma') {
       if (k.stato !== 'Approvato') return { ok: false, motivo: 'Prima serve l\'approvazione di Salvo' };
