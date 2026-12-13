@@ -23,6 +23,7 @@ const DEMO = {
     { id: 'demo-2', slug: 'pista-nuova', nome: 'Pista in preparazione', nome_breve: 'Nuova', stato: 'bozza', pista_id: null, organizzazione_id: 'o2', creato: '2026-12-08T10:00:00Z' }],
   org: [{ id: 'o1', nome: 'Circuito di esempio srl', stato: 'attiva' }, { id: 'o2', nome: 'Pista in preparazione', stato: 'bozza' }],
   moduli: [{ organizzazione_id: 'o1', modulo: 'rental', stato: 'attivo' }],
+  rental: [{ circuito_id: 'demo-1', attivo: false, kart_modello: null, note: null }],
 };
 
 function carica(c) {
@@ -33,7 +34,8 @@ function carica(c) {
     L.leggiTabella('comune.circuiti', 'id,slug,nome,nome_breve,stato,pista_id,organizzazione_id,creato,luogo_erogazione', 'creato.asc'),
     L.leggiTabella('comune.organizzazioni', 'id,nome,stato,tipo', 'creato.asc'),
     L.leggiTabella('comune.org_moduli', 'organizzazione_id,modulo,stato,dal'),
-  ]).then(([circuiti, org, moduli]) => fatto({ demo: false, circuiti, org, moduli }), e => { st.errore = e.message; st.inCorso = false; c.ridisegna(); });
+    L.leggiTabella('comune.rental_config', 'circuito_id,attivo,kart_modello,note').catch(() => null),   // RENTAL-PISTA-01
+  ]).then(([circuiti, org, moduli, rental]) => fatto({ demo: false, circuiti, org, moduli, rental }), e => { st.errore = e.message; st.inCorso = false; c.ridisegna(); });
 }
 const ricarica = (c) => { st.dati = null; carica(c); };
 const slugDa = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40).replace(/-+$/, '');
@@ -184,11 +186,32 @@ function schedaCircuito(c, x, d, puo) {
               conseguenze: [on ? 'il servizio smette di funzionare per tutti i circuiti di questa organizzazione' : 'il servizio si attiva per questa organizzazione'],
               responsabilita: 'Direzione KeiPRO', fatto: t + (on ? ' spento' : ' acceso') + ': ' + x.nome },
               (motivo) => RM.rpc('imposta_modulo', { p_org: x.organizzazione_id, p_modulo: m, p_attivo: !on, p_motivo: motivo }, { schema: 'comune' })) },
-            on ? 'Spegni' : 'Accendi')); })),
+            on ? 'Spegni' : 'Accendi')); }),
+      rentalPista(c, x, d, reale, mod('rental') === 'attivo')),
     apriNelManager(c, x, d.demo, puo),
     condizioni(c, x, d.demo),
     grafica(c, x),
     h('p', { class: 'piccolo' }, 'Listino, orari e pagina su KeiPaddock si configurano nel Manager della pista: la Direzione ci entra come amministratore, il gestore con i permessi «catalogo» e «prezzi» (le sue voci nuove le approvi in Catalogo).'));
+}
+
+// RENTAL-PISTA-01 (Salvo, 13/12/2026 9:34, «1»): il Rental della singola pista (comune.rental_config: attivo e modello dei kart)
+// si accende da qui con comune.configura_rental, che controlla i permessi e scrive nel registro. Serve il modulo Rental
+// dell'organizzazione acceso. Finché l'apertura commerciale è spenta il Rental resta in collaudo: solo i piloti di prova.
+function rentalPista(c, x, d, reale, moduloOn) {
+  if (!Array.isArray(d.rental) && !d.demo) return h('div', { class: 'kp-int' }, h('span', null, h('b', null, 'Rental su questa pista'), h('span', { class: 'piccolo' }, 'Impostazione non leggibile da questo account')));
+  const r = (d.rental || []).find(z => z.circuito_id === x.id);
+  const on = !!(r && r.attivo);
+  const dice = !moduloOn ? 'Prima accendi il modulo Rental qui sopra' : !r ? 'Pista senza impostazione Rental: va preparata nel database' : on ? 'Acceso' + (r.kart_modello ? ' · ' + r.kart_modello : '') + ' · QR kartlabpro.com/p/' + x.slug : 'Spento: il QR dice «non è ancora attivo»';
+  return h('div', { class: 'kp-int', 'data-rental-pista': x.slug },
+    h('span', null, h('b', null, 'Rental su questa pista'), h('span', { class: 'piccolo' }, dice)),
+    h('button', { class: 'btn' + (on ? '' : ' pieno'), type: 'button', disabled: reale && r && (moduloOn || on) ? null : true, 'aria-pressed': on ? 'true' : 'false',
+      onClick: () => azione(c, { titolo: (on ? 'Spegni' : 'Accendi') + ' il Rental a ' + x.nome + '?', etichetta: on ? 'Spegni' : 'Accendi',
+        azione: (on ? 'spegnere' : 'accendere') + ' il noleggio con KartLab Rental su questa pista', perimetro: x.nome + ' (' + x.slug + ')',
+        campoMotivo: on ? 'Motivo' : 'Modello dei kart a noleggio (es. Sodi 390 4T)',
+        conseguenze: [on ? 'dal QR della pista il noleggio torna «non ancora attivo»' : 'dal QR della pista si entra nel noleggio; finché l’apertura commerciale è spenta, solo i piloti di prova'],
+        responsabilita: 'Direzione KeiPRO', fatto: 'Rental ' + (on ? 'spento' : 'acceso') + ': ' + x.nome },
+        (testo) => RM.rpc('configura_rental', { p_circuito: x.id, p_attivo: !on, p_kart_modello: on ? (r.kart_modello || null) : (String(testo || '').trim() || null), p_note: on ? String(testo || '') : (r.note || null) }, { schema: 'comune' })) },
+      on ? 'Spegni' : 'Accendi'));
 }
 
 // DIR-MANAGER-01 (Salvo, 10/12/2026 15:14): «qui su dashboard creo solo la pista», poi si entra nel Manager come amministratore.

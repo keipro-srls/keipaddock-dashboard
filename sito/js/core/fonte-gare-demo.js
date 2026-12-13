@@ -310,6 +310,7 @@ export function salvaCampionato(sessione, pid, d) {
     if (d.titolo !== undefined && String(d.titolo).trim().length < 3) return { ok: false, motivo: 'Dati del campionato non validi' };
     const prima = { punti: [...k.punti], scarti: k.scarti };
     if (d.titolo !== undefined) k.titolo = String(d.titolo).trim();
+    if (d.descrizione !== undefined) k.descrizione = d.descrizione;   // CAMP-ANNUNCIA-01
     if (punti !== undefined) k.punti = punti;
     if (d.scarti !== undefined) k.scarti = d.scarti;
     if (d.stato) k.stato = d.stato;
@@ -385,3 +386,25 @@ export function segnaAciGara(sessione, pid, id, aci) {
   if (i.stato !== 'presente') return { ok: false, motivo: 'I risultati si segnano solo per i presenti' };
   i.aci = { ...(i.aci || {}), ...aci }; return { ok: true };
 }
+
+// ISCRITTI-CAMP-01: stesse regole di keipaddock.iscritti_campionato e nuove_iscrizioni (demo: il numero di gara non c'è, resta null)
+export function iscrittiCampionato(sessione, pid, kid) {
+  const nasc = nascondiNomi(contesto(sessione, pid)); const sedi = sediDi(pid), G = gareStato();
+  const k = (G.campionati || []).find(x => x.id === kid && sedi.includes(x.sede)); if (!k) return null;
+  const tappe = G.elenco.filter(g => g.campionato === k.slug), per = new Map();
+  for (const i of G.iscrizioni.filter(i => i.stato !== 'scaduta' && tappe.some(g => g.id === i.gara))) {
+    const t = tappe.find(g => g.id === i.gara), chi = i.pilota || i.codice;
+    if (!per.has(chi)) per.set(chi, { numero: i.numero ?? null, nome: nasc ? null : (i.piloti[0] || '') + (i.squadra ? ' · ' + i.squadra : ''), categoria: i.categoria || null, nel_campionato: false, dal: i.creata, tappe: [] });
+    const r = per.get(chi); r.tappe.push({ prova: t.prova || null, giorno: t.giorno, stato: i.stato }); if (i.creata < r.dal) r.dal = i.creata;
+  }
+  return X.copia([...per.values()].map(r => ({ ...r, tappe: r.tappe.sort((a, b) => (a.prova || 99) - (b.prova || 99) || a.giorno.localeCompare(b.giorno)) }))
+    .sort((a, b) => (a.numero ?? 1e4) - (b.numero ?? 1e4) || (a.nome || '').localeCompare(b.nome || '')));
+}
+let vistoDemo = {};
+export function nuoveIscrizioni(sessione, pid) {
+  const nasc = nascondiNomi(contesto(sessione, pid)); const sedi = sediDi(pid), G = gareStato(), dal = vistoDemo[pid] || '';
+  return X.copia(G.iscrizioni.filter(i => i.stato !== 'scaduta' && (i.creata || '') > dal).map(i => ({ i, g: G.elenco.find(x => x.id === i.gara) })).filter(x => x.g && sedi.includes(x.g.sede))
+    .sort((a, b) => (b.i.creata || '').localeCompare(a.i.creata || '')).slice(0, 50)
+    .map(({ i, g }) => ({ quando: i.creata, gara: g.id, titolo: g.titolo, giorno: g.giorno, nome: nasc ? null : (i.squadra ? i.squadra + ' · ' : '') + (i.piloti[0] || ''), categoria: i.categoria || null, stato: i.stato })));
+}
+export function segnaIscrizioniViste(sessione, pid) { contesto(sessione, pid); vistoDemo[pid] = X.oggi() + ' ' + X.ora(); return { ok: true }; }

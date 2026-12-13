@@ -83,6 +83,12 @@ export function crea(c, { editorPunti, apriGaraLibera, apriCampionatoLibero, tes
 }
 
 // ---------- 4 · bozza precompilata e modificabile ----------
+/** Campo di testo lungo della bozza (KPD-CAMP-02, Salvo 12/12/2026: «manca il campo descrizione dell'evento»). */
+function testoLungo(obj, k, id, et, nota, max) {
+  return h('div', { class: 'campo' }, h('label', { for: id }, et),
+    h('textarea', { id, rows: k === 'regole' ? 6 : 4, maxlength: max, onInput: e => { obj[k] = e.target.value; } }, obj[k] ?? ''),
+    h('span', { class: 'piccolo' }, nota));
+}
 function bozza(c, editorPunti) {
   const b = cr.bozza, cat = cr.categoria, camp = cr.cosa === 'campionato';
   const campo = (obj, k, id, et, opz = {}) => h('div', { class: 'campo' + (opz.compatto ? ' compatto' : '') }, h('label', { for: id }, et),
@@ -97,6 +103,8 @@ function bozza(c, editorPunti) {
     h('div', { class: 'sez-tit' }, h('h2', { class: 'h-blk' }, '4 · Bozza ' + (camp ? 'del campionato' : 'della tappa') + ' · Formato SWS ' + S.SWS[cat].etichetta)),
     h('p', { class: 'testo2' }, 'Tutto è precompilato con le regole SWS 2027 e si può cambiare. Se un valore esce dai limiti SWS la tappa si salva lo stesso, ma non conta per la classifica SWS.'),
     camp ? h('div', { class: 'griglia2' }, campo(b, 'titolo', 'sws-titolo', 'Titolo del campionato'), campo(b, 'stagione', 'sws-stagione', 'Stagione', { im: 'numeric' })) : null,
+    testoLungo(b, 'descrizione', 'sws-descr', 'Descrizione dell’evento', 'La leggono i piloti nella pagina della gara' + (camp ? ' e del campionato' : '') + ' su keipaddock.com. Al massimo 1.200 caratteri.', 1200),
+    testoLungo(b, 'regole', 'sws-regole', 'Regole della pista (una per riga)', 'Si aggiungono alle regole SWS in ogni tappa.', 4000),
     spunte,
     regoleSws(cat),
     cr.regDoc ? editorRegolamento(c) : null,
@@ -179,6 +187,8 @@ function schedaTappa(t, i, cat, campo) {
     formato,
     avvisiBox(S.verificaTappa(cat, tappaPerVerifica(t), cr.bozza.spunte), 'sws-avv-' + i));
 }
+/** Regole scritte dalla pista nella bozza: una per riga, righe vuote tolte. */
+function regolePista() { return String(cr.bozza.regole || '').split('\n').map(x => x.trim()).filter(Boolean).slice(0, 30); }
 function inGara(t, cat, spunte, n, tot) {
   const q = N(t.quota), tipo = S.SWS[cat].tipo;
   const valori = { ...t.sws }; for (const k of Object.keys(valori)) if (valori[k] === '') delete valori[k];
@@ -187,7 +197,9 @@ function inGara(t, cat, spunte, n, tot) {
     giorno: t.giorno, inizio: t.inizio, posti: N(t.posti), quota_cent: q == null || Number.isNaN(q) ? null : Math.round(q * 100), aliquota_iva: 22,
     squadra_min: tipo === 'squadre' ? N(t.squadra_min) : null, squadra_max: tipo === 'squadre' ? N(t.squadra_max) : null,
     formula: t.reg ? cr.regDoc.nome + ' · Formato SWS Sprint' : 'Formato SWS ' + S.SWS[cat].etichetta,
-    programma: t.reg && cr.regDoc.programma.length ? cr.regDoc.programma : S.programma(cat, t.sws, t.inizio), regole: t.reg ? [...cr.regDoc.regole, S.SWS.notaMarchio] : [S.SWS.notaMarchio],
+    descrizione: (cr.bozza.descrizione || '').trim() || null,
+    programma: t.reg && cr.regDoc.programma.length ? cr.regDoc.programma : S.programma(cat, t.sws, t.inizio),
+    regole: [...regolePista(), ...(t.reg ? cr.regDoc.regole : []), S.SWS.notaMarchio],
     ...(t.reg && cr.regDoc.categorie.length ? { categorie: cr.regDoc.categorie.map(([k]) => k) } : {}),
     formato: 'sws', sws: { versione: S.SWS.versione, categoria: cat, ...valori, kart: t.kart, ...spunte, valida: avvisi.length === 0, ...(t.reg ? { regolamento: cr.regDoc.id } : {}) } };
 }
@@ -199,7 +211,7 @@ async function salva(c) {
   cr.salvo = true; cr.errore = ''; c.ridisegna();
   let r;
   try {
-    if (camp) r = await c.F.creaCampionatoSws(c.sessione, c.pid, { campionato: { titolo: b.titolo.trim(), stagione: Number(b.stagione) || Number(c.F.oggi().slice(0, 4)), punti: b.punti.map(Number), scarti: Number(b.scarti) || 0,
+    if (camp) r = await c.F.creaCampionatoSws(c.sessione, c.pid, { campionato: { titolo: b.titolo.trim(), descrizione: (b.descrizione || '').trim() || null, stagione: Number(b.stagione) || Number(c.F.oggi().slice(0, 4)), punti: b.punti.map(Number), scarti: Number(b.scarti) || 0,
       stato: 'bozza', sws: { versione: S.SWS.versione, categoria: cat, ...b.spunte, ...(b.tappe[0] && b.tappe[0].reg ? { regolamento: cr.regDoc.id } : {}) } }, tappe: b.tappe.map((t, i) => inGara(t, cat, b.spunte, i + 1, tot)) });
     else r = await c.F.salvaGara(c.sessione, c.pid, inGara(b.tappe[0], cat, b.spunte, 1, 1));
   } catch (e) { r = { ok: false, motivo: e.message }; }
@@ -208,7 +220,8 @@ async function salva(c) {
   const nonValide = b.tappe.filter(t => S.verificaTappa(cat, tappaPerVerifica(t), b.spunte).length).length;
   setEsito('gare', (camp ? 'Campionato in Formato SWS creato in bozza · ' + tot + (tot === 1 ? ' tappa' : ' tappe') : 'Tappa in Formato SWS creata in bozza') + (nonValide ? ' · ' + nonValide + ' non valide SWS' : ''));
   chiudiCrea();
-  const dove = camp ? '#/p/' + c.pid + '/gare' : '#/p/' + c.pid + '/gare/' + r.id;
+  const nk = camp && r.id ? (c.F.campionatiCircuito(c.sessione, c.pid) || []).find(x => x.id === r.id) : null;   // CAMP-PAGINA-01: si apre la pagina del campionato
+  const dove = camp ? '#/p/' + c.pid + '/gare' + (nk ? '/campionato/' + nk.slug : '') : '#/p/' + c.pid + '/gare/' + r.id;
   if (location.hash === dove) c.ridisegna(); else c.vai(dove);
 }
 

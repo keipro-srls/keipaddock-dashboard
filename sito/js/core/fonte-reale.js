@@ -346,7 +346,7 @@ export async function prepara(parti, connesso) {
   if (parti[0] === 'admin' && parti[1] === 'partner') { await caricaPartner(); if (parti[2]) await caricaTappe(parti[2]).catch(() => { cache.tappe[parti[2]] = []; }); }
   if (parti[0] === 'p' && parti[1] && parti[2] === 'resa') await caricaResa(parti[1]).catch(() => { cacheResa.pista[parti[1]] = null; });
   if (parti[0] === 'p' && parti[1] && parti[2] === 'valore') await caricaValore(parti[1]).catch(() => { cacheGare.valore[parti[1]] = null; });
-  if (parti[0] === 'p' && parti[1] && parti[2] === 'gare') { await caricaGareCircuito(parti[1]).catch(() => { cacheGare.circuito[parti[1]] = []; }); await caricaCampionatiCircuito(parti[1]).catch(() => { cacheCampCirc[parti[1]] = []; }); if (parti[3]) await caricaIscritti(parti[3]).catch(() => { cacheGare.iscritti[parti[3]] = []; }); }
+  if (parti[0] === 'p' && parti[1] && parti[2] === 'gare') { await caricaGareCircuito(parti[1]).catch(() => { cacheGare.circuito[parti[1]] = []; }); await caricaCampionatiCircuito(parti[1]).catch(() => { cacheCampCirc[parti[1]] = []; }); if (!parti[3] || parti[3] === 'campionato') await caricaIscrittiCamp(parti[1]); if (parti[3] && parti[3] !== 'campionato') await caricaIscritti(parti[3]).catch(() => { cacheGare.iscritti[parti[3]] = []; }); }
   if (parti[0] === 'p' && parti[1] && parti[2] === 'gestione' && parti[3] === 'pers') await caricaDelegheCircuito(parti[1]).catch(() => { cache.deleghe[parti[1]] = []; });
 }
 // ---------- KeiPaddock · Gare (keipaddock.ikerbs_gare e ikerbs_gara, lettura anonima; iscrizione solo con l'account)
@@ -604,3 +604,18 @@ export function richiestePiste() {
 export const statoRichiestaPista = (id, stato) => rpc('richiesta_pista_stato', { p_id: id, p_stato: stato }).then(() => caricaRichiestePiste()).then(() => notifica('richieste-piste'), () => {});
 export const decidiProfessionista = (sessione, id, stato, motivo) => rpc('professionista_decidi', { p_id: id, p_stato: stato, p_motivo: motivo || null })
   .then(r => (r && r.ok ? caricaProfessionistiDirezione().then(() => { notifica('professionisti'); return r; }) : r), e => ({ ok: false, motivo: e.message }));
+
+// ISCRITTI-CAMP-01 (Salvo 12/12): iscritti di ogni campionato e nuove iscrizioni dall'ultima visita (keipaddock.iscritti_campionato, nuove_iscrizioni)
+// Se la funzione non risponde il dato resta «non disponibile» (null), mai un elenco vuoto inventato.
+const cacheIscrCamp = {}, cacheNuove = {};
+const chiaveVisto = (pid) => 'kp-iscr-visto-' + pid;
+const leggiVisto = (pid) => { try { return localStorage.getItem(chiaveVisto(pid)); } catch (_) { return null; } };
+export async function caricaIscrittiCamp(pid) {
+  await Promise.all((cacheCampCirc[pid] || []).map(k => rpc('iscritti_campionato', { p_campionato: k.id }).then(r => { cacheIscrCamp[k.id] = r || []; }, () => { cacheIscrCamp[k.id] = null; })));
+  const dal = leggiVisto(pid);
+  if (!dal) { segnaIscrizioniViste(null, pid); cacheNuove[pid] = []; return; }   // prima visita: da ora in poi
+  cacheNuove[pid] = await rpc('nuove_iscrizioni', { p_circuito: pid, p_dal: dal }).then(r => r || [], () => null);
+}
+export const iscrittiCampionato = (sessione, pid, kid) => (kid in cacheIscrCamp ? cacheIscrCamp[kid] : null);
+export const nuoveIscrizioni = (sessione, pid) => (pid in cacheNuove ? cacheNuove[pid] : null);
+export function segnaIscrizioniViste(sessione, pid) { try { localStorage.setItem(chiaveVisto(pid), new Date().toISOString()); } catch (_) {} cacheNuove[pid] = []; return { ok: true }; }

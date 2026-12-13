@@ -165,7 +165,8 @@ async function salva(c) {
   if (!r || !r.ok) { cr.errore = (r && r.motivo) || 'Non salvato'; c.ridisegna(); requestAnimationFrame(() => document.getElementById('aci-errore')?.focus()); return; }
   setEsito('gare', camp ? 'Campionato ACI creato in bozza · ' + tot + (tot === 1 ? ' prova' : ' prove') : 'Gara ACI creata in bozza');
   chiudiCrea();
-  const dove = camp ? '#/p/' + c.pid + '/gare' : '#/p/' + c.pid + '/gare/' + r.id;
+  const nk = camp && r.id ? (c.F.campionatiCircuito(c.sessione, c.pid) || []).find(x => x.id === r.id) : null;   // CAMP-PAGINA-01: si apre la pagina del campionato
+  const dove = camp ? '#/p/' + c.pid + '/gare' + (nk ? '/campionato/' + nk.slug : '') : '#/p/' + c.pid + '/gare/' + r.id;
   if (location.hash === dove) c.ridisegna(); else c.vai(dove);
 }
 

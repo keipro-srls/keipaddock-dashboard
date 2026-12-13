@@ -41,6 +41,7 @@ function erroreSezione(mod, e) {
   return h('div', { class: 'colonna', role: 'alert', 'data-errore-sezione': mod && mod.id },
     h('h1', { class: 'h-pag' }, (mod && mod.titolo) || 'Sezione'),
     h('p', { class: 'avviso' }, 'Qualcosa non va, ricarica la pagina. Se succede ancora, scrivici: l’errore è stato registrato.'),
+    h('p', { class: 'piccolo', 'data-errore-dettaglio': '', stile: 'user-select:all' }, 'Dettaglio per l’assistenza: ' + String(e && e.message || e).slice(0, 200)),
     h('button', { class: 'btn pieno', stile: 'align-self:flex-start', onClick: () => location.reload() }, 'Ricarica'));
 }
 let MODULI_ADMIN = null, MODULI_GESTIONALE = null, accesso = null, RA = null;
@@ -234,7 +235,7 @@ function disegna() {
     else if (!mod || !vedeVoceGestionale(ctxPartner, voce)) contenuto = accessoNegato('Voce non disponibile', 'Questa voce non rientra nelle tue autorizzazioni per questo circuito.', true);
     else { titoloPag = mod.titolo;
       // KPD-PACCHETTO-11/12 blocco 1: un componente in errore non lascia mai la pagina bianca
-      try { contenuto = mod.render({ sessione, F, ctx: ctxPartner, pid, dati: g.dati, id: parti[3], vai: (x) => { location.hash = x; }, ridisegna: disegna }); }
+      try { contenuto = mod.render({ sessione, F, ctx: ctxPartner, pid, dati: g.dati, id: parti[3], sotto: parti[4], sotto2: parti[5], vai: (x) => { location.hash = x; }, ridisegna: disegna }); }
       catch (e) { contenuto = erroreSezione(mod, e); } }
   } else {
     area = 'nessuna'; voci = [];
