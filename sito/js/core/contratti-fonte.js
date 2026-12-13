@@ -2,9 +2,11 @@
 // che ricontrollano tutto e decidono i permessi); senza, una copia dimostrativa in memoria con le stesse regole.
 import * as L from './kartlab-lettura.js';
 import * as RM from './remoto.js';
+import { CONFIG } from '../config.js';
 import { condizioniBase, condizioniComplete, controlla, codiceContratto } from './contratto-paddocker.js';
 
-export const reale = () => L.stato() === 'pronta';
+// Sul sito vero sempre il database (mai i dati dimostrativi), come main.js con CONFIG.modo
+export const reale = () => CONFIG.modo === 'reale';
 
 // ───────── Demo (stesse regole delle funzioni del database)
 const DEMO_PISTE = [{ id: 'demo-1', slug: 'triscina', nome: 'Circuito di esempio', stato: 'attivo' }, { id: 'demo-2', slug: 'pista-nuova', nome: 'Pista in preparazione', stato: 'bozza' }];
