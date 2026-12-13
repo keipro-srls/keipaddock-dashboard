@@ -16,10 +16,10 @@ import { graficaPista } from './sagome.js';
 const ICONA = 'M4 20V8l8-5 8 5v12M9 20v-6h6v6';
 const st = { dati: null, inCorso: false, errore: '', esito: '', nuovo: false, err: '', invio: false, piste: null, q: '', pubblici: {} };
 const MODULI = [['rental', 'Rental'], ['partner', 'Partner'], ['campionati', 'Campionati']];
-const STATO_C = { bozza: ['dec', 'Bozza · non visibile'], attivo: ['ok', 'Visibile su KeiPaddock'], sospeso: ['stop', 'Sospeso'] };
+const STATO_C = { bozza: ['dec', 'Bozza · non visibile'], attivo: ['ok', 'Visibile su KeiPaddock'], sospeso: ['stop', 'Sospeso'], eliminato: ['stop', 'Eliminata'] };
 
 const DEMO = {
-  circuiti: [{ id: 'demo-1', slug: 'triscina', nome: 'Circuito di esempio', nome_breve: 'Esempio', stato: 'attivo', pista_id: 'triscina', organizzazione_id: 'o1', creato: '2026-11-29T10:00:00Z' },
+  circuiti: [{ id: 'demo-3', slug: 'pista-chiusa', nome: 'Pista chiusa', nome_breve: 'Chiusa', stato: 'eliminato', pista_id: null, organizzazione_id: 'o2', creato: '2026-12-01T10:00:00Z' }, { id: 'demo-1', slug: 'triscina', nome: 'Circuito di esempio', nome_breve: 'Esempio', stato: 'attivo', pista_id: 'triscina', organizzazione_id: 'o1', creato: '2026-11-29T10:00:00Z' },
     { id: 'demo-2', slug: 'pista-nuova', nome: 'Pista in preparazione', nome_breve: 'Nuova', stato: 'bozza', pista_id: null, organizzazione_id: 'o2', creato: '2026-12-08T10:00:00Z' }],
   org: [{ id: 'o1', nome: 'Circuito di esempio srl', stato: 'attiva' }, { id: 'o2', nome: 'Pista in preparazione', stato: 'bozza' }],
   moduli: [{ organizzazione_id: 'o1', modulo: 'rental', stato: 'attivo' }],
@@ -191,7 +191,32 @@ function schedaCircuito(c, x, d, puo) {
     apriNelManager(c, x, d.demo, puo),
     condizioni(c, x, d.demo),
     grafica(c, x),
-    h('p', { class: 'piccolo' }, 'Listino, orari e pagina su KeiPaddock si configurano nel Manager della pista: la Direzione ci entra come amministratore, il gestore con i permessi «catalogo» e «prezzi» (le sue voci nuove le approvi in Catalogo).'));
+    h('p', { class: 'piccolo' }, 'Listino, orari e pagina su KeiPaddock si configurano nel Manager della pista: la Direzione ci entra come amministratore, il gestore con i permessi «catalogo» e «prezzi» (le sue voci nuove le approvi in Catalogo).'),
+    eliminaPista(c, x, reale, perimetro));
+}
+
+// ADMIN-ELIMINA-01 (Salvo, 13/12/2026 10:47: «dammi la possibilità in admin di cancellare le piste»): comune.elimina_circuito.
+// La pista sparisce da KeiPaddock, dal QR e dagli elenchi; prenotazioni, pagamenti, turni e registro restano e si ripristina.
+function eliminaPista(c, x, reale, perimetro) {
+  return h('div', { class: 'kp-azioni', 'data-elimina': x.slug },
+    h('button', { class: 'btn', type: 'button', stile: 'color:var(--stop, #B42318)', disabled: reale ? null : true,
+      onClick: () => azione(c, { titolo: 'Eliminare ' + x.nome + '?', etichetta: 'Elimina la pista', azione: 'eliminare la pista', perimetro, campoMotivo: 'Motivo',
+        conseguenze: ['la pista sparisce da KeiPaddock, dal QR, dall’Admin e dalla Dashboard; il Rental della pista si spegne',
+          'prenotazioni, pagamenti, turni e registro restano salvati: si ripristina da «Piste eliminate»'],
+        responsabilita: 'Direzione KeiPRO', fatto: 'Eliminata: ' + x.nome },
+        (motivo) => RM.rpc('elimina_circuito', { p_circuito: x.id, p_motivo: motivo }, { schema: 'comune' })) }, 'Elimina la pista'));
+}
+function pisteEliminate(c, d, puo) {
+  const el = d.circuiti.filter(x => x.stato === 'eliminato');
+  if (!el.length) return null;
+  const reale = !d.demo && puo;
+  return h('details', { class: 'kp-sez', 'data-eliminate': el.length },
+    h('summary', null, 'Piste eliminate (' + el.length + ')'),
+    el.map(x => h('div', { class: 'kp-int' }, h('span', null, h('b', null, x.nome), h('span', { class: 'piccolo' }, x.slug + ' · i dati restano salvati')),
+      h('button', { class: 'btn', type: 'button', disabled: reale ? null : true,
+        onClick: () => azione(c, { titolo: 'Ripristinare ' + x.nome + '?', etichetta: 'Ripristina', azione: 'ripristinare la pista', perimetro: x.nome + ' (' + x.slug + ')', campoMotivo: 'Motivo',
+          conseguenze: ['la pista torna tra i circuiti come «sospesa»: per rimetterla su KeiPaddock usa «Rendi visibile»'], responsabilita: 'Direzione KeiPRO', fatto: 'Ripristinata: ' + x.nome },
+          (motivo) => RM.rpc('ripristina_circuito', { p_circuito: x.id, p_motivo: motivo }, { schema: 'comune' })) }, 'Ripristina'))));
 }
 
 // RENTAL-PISTA-01 (Salvo, 13/12/2026 9:34, «1»): il Rental della singola pista (comune.rental_config: attivo e modello dei kart)
@@ -293,12 +318,14 @@ export default {
   render(c) {
     const puo = puoAdmin(c.sessione, 'ikb.circuiti');
     if (!st.dati && !st.inCorso) carica(c);
-    const d = st.dati;
+    const d0 = st.dati;
+    const d = d0 && { ...d0, circuiti: d0.circuiti.filter(x => x.stato !== 'eliminato') };   // ADMIN-ELIMINA-01
     const corpo = !d ? h('p', { class: 'kp-vuoto', role: 'status' }, st.errore ? '' : 'Carico i circuiti…')
       : [riquadri([['Circuiti', num(d.circuiti.length)], ['Visibili su KeiPaddock', num(d.circuiti.filter(x => x.stato === 'attivo').length)], ['In bozza', num(d.circuiti.filter(x => x.stato === 'bozza').length)], ['Sospesi', num(d.circuiti.filter(x => x.stato === 'sospeso').length)]]),
         st.nuovo ? nuovoCircuito(c, d, puo) : h('div', { class: 'kp-azioni' }, h('button', { class: 'btn pieno', type: 'button', onClick: () => { st.nuovo = true; st.err = ''; st.esito = ''; c.ridisegna(); } }, 'Nuovo circuito')),
         daCompletare(c, d),
-        d.circuiti.length ? d.circuiti.map(x => schedaCircuito(c, x, d, puo)) : h('p', { class: 'kp-vuoto' }, 'Nessun circuito.')];
+        d.circuiti.length ? d.circuiti.map(x => schedaCircuito(c, x, d, puo)) : h('p', { class: 'kp-vuoto' }, 'Nessun circuito.'),
+        pisteEliminate(c, d0, puo)];
     return h('div', { class: 'kp kp-klp', 'data-gruppo': 'ikb-circuiti' },
       testa('KeiPaddock', 'Circuiti', 'Crea i profili delle piste e decidi cosa è acceso su KeiPaddock.'),
       d && d.demo ? h('p', { class: 'piccolo' }, 'Dati dimostrativi: i circuiti veri si gestiscono su keipaddock.com.') : null,

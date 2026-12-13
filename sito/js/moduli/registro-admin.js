@@ -30,6 +30,7 @@ import professionistiDir from './admin/professionisti.js';
 import richiestePiste from './admin/richieste-piste.js';
 import { h, ICONE } from '../core/ui.js';
 import { ICONE_KP } from './admin/_kp.js';
+import { CONFIG } from '../config.js';
 
 // Stile delle sezioni di KeiPaddock: solo nell'area Admin, così le pagine pubbliche di KeiPaddock non pesano di più (T7)
 if (typeof document !== 'undefined' && !document.querySelector('link[data-kp]')) {
@@ -51,7 +52,7 @@ export const MODULI_ADMIN = [
    stessi indirizzi #/admin/<sezione> e stessi permessi; cambia solo come si raggiungono.
    La prova «nessuna pagina persa» (tests/dashboard.spec.js) controlla che ogni sezione di permessi.js stia in un blocco. */
 const IC_CR = 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 12l4-4M12 7v1M7 12h1M16 12h1';
-export const AREE_ADMIN = [
+const AREE_DASHBOARD = [
   { id: 'b0', n: '0', titolo: 'Control Room', breve: 'Control', icona: IC_CR,
     sezioni: [['control-room', 'Control Room'], ['ecosistema', 'Stato dell’ecosistema'], ['home', 'Decisioni e anomalie']] },
   { id: 'b1', n: '1', titolo: 'Direzione ed Economia', breve: 'Economia', icona: ICONE_KP.soldi,
@@ -65,8 +66,25 @@ export const AREE_ADMIN = [
   { id: 'b5', n: '5', titolo: 'Configurazione, Sicurezza, Legale e Privacy', breve: 'Sistema', icona: ICONE_KP.squadra,
     sezioni: [['squadra', 'Squadra e ruoli'], ['configurazione', 'Configurazione'], ['operativita', 'Incidenti e qualità'], ['conformita', 'Privacy e conformità']] },
 ];
-/** Telefono: barra in basso Control Room · Economia · Piste · Messaggi · Altro. */
-export const PRINCIPALI = ['b0', 'b1', 'b3', 'b4'];
+/* ═════════ admin.keipaddock.com · gestione delle piste (ADMIN-PISTE-01, Salvo 13/12/2026 10:23) ═════════
+   «La gestione mia delle piste deve lavorare su una branca dedicata solo a quello. Dashboard comprende tutto l'ecosistema.»
+   Stesse sezioni e stessi permessi della Dashboard, solo quelle delle piste: profili, servizi e moduli, Rental, condizioni,
+   Manager come amministratore, richieste, professionisti, catalogo KeiPRO, QR e grafica, resoconti economici per pista. */
+const AREE_PISTE = [
+  { id: 'p1', n: '1', titolo: 'Piste', breve: 'Piste', icona: ICONE.partner,
+    sezioni: [['ikb-circuiti', 'Piste, servizi e nuovi profili'], ['partner', 'Contratti e stato'], ['richieste-piste', 'Richieste delle piste'], ['sagome', 'QR, roll-up e banner']] },
+  { id: 'p2', n: '2', titolo: 'Servizi ed eventi KeiPRO', breve: 'Servizi', icona: ICONE.catalogo,
+    sezioni: [['catalogo', 'Catalogo dei servizi'], ['professionisti-dir', 'Professionisti']] },
+  { id: 'p3', n: '3', titolo: 'Resoconti economici', breve: 'Soldi', icona: ICONE_KP.soldi,
+    sezioni: [['resa-piste', 'Resa di ogni pista'], ['calendario-pagamenti', 'Calendario pagamenti'], ['preventivi', 'Preventivi']] },
+];
+export const VARIANTE_PISTE = CONFIG.variante === 'piste';
+export const AREE_ADMIN = VARIANTE_PISTE ? AREE_PISTE : AREE_DASHBOARD;
+export const SEZIONE_INIZIALE = VARIANTE_PISTE ? 'ikb-circuiti' : 'control-room';
+/** Telefono: barra in basso Control Room · Economia · Piste · Messaggi · Altro (admin: Piste · Servizi · Soldi). */
+export const PRINCIPALI = VARIANTE_PISTE ? ['p1', 'p2', 'p3'] : ['b0', 'b1', 'b3', 'b4'];
+/** Nella variante delle piste: la sezione appartiene a admin.keipaddock.com? */
+export const inVariante = (sez) => !VARIANTE_PISTE || AREE_PISTE.some(a => a.sezioni.some(([id]) => id === sez));
 export const areaDi = (sez) => AREE_ADMIN.find(a => a.sezioni.some(([id]) => id === sez));
 
 /** Voci del menu: le aree con almeno una sezione visibile; il link apre la prima sezione visibile. */

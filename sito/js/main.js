@@ -155,7 +155,7 @@ function rottaPredefinita() {
   // DIR-MANAGER-01: sul Manager (manager.keipaddock.com) la Direzione entra nelle piste come amministratore, non nell'interno
   if (REALE && !CONFIG.soloAdmin && ruoloInternoValido(sessione.interno) && sessione.membri.length) return '#/p/' + sessione.membri[0].partnerId + '/mezzi';
   if (MANAGER) return sessione.membri.length ? '#/p/' + sessione.membri[0].partnerId + '/oggi' : '#/negato';   // sul Manager mai l'interno
-  if (ruoloInternoValido(sessione.interno)) return REALE && !CONFIG.soloAdmin ? '#/admin/' + (vedeSezioneAdmin(sessione, 'partner') ? 'partner' : 'catalogo') : (conP0() ? '#/admin/home' : '#/admin/control-room');   // Dashboard: si apre la Control Room; P0: Decisioni
+  if (ruoloInternoValido(sessione.interno)) return REALE && !CONFIG.soloAdmin ? '#/admin/' + (vedeSezioneAdmin(sessione, 'partner') ? 'partner' : 'catalogo') : (conP0() ? '#/admin/home' : CONFIG.variante === 'piste' ? '#/admin/ikb-circuiti' : '#/admin/control-room');   // Dashboard: si apre la Control Room; P0: Decisioni
   if (sessione.membri.length) return '#/p/' + sessione.membri[0].partnerId + '/oggi';
   return '#/negato';
 }
@@ -170,6 +170,18 @@ function voceNav(m, attiva, href, conta) {
   return h('a', { class: 'voce', href, 'aria-current': attiva ? 'page' : null, 'aria-label': t(m.titolo), title: m.desc || null, 'data-blocco': m.n || null },
     m.n ? h('span', { class: 'num-blocco', 'aria-hidden': 'true' }, m.n) : icona(m.icona), h('span', { class: 'et' }, t(m.titolo)),
     conta && conta.n ? h('span', { class: 'conta ' + (conta.lvl >= 3 ? 'stop' : conta.lvl === 2 ? 'warn' : '') }, String(conta.n)) : null);
+}
+
+// ADMIN-PISTE-01b (Salvo, 13/12/2026 10:47: «fallo comunicare con dashboard»): stesso database, quindi ogni cambio fatto in
+// admin.keipaddock.com si vede subito nella Dashboard e viceversa; in più un collegamento diretto fra i due indirizzi.
+function ponteAdmin(area) {
+  if (area !== 'admin' || !sessione || !ruoloInternoValido(sessione.interno)) return null;
+  const suAdmin = CONFIG.variante === 'piste';
+  if (!suAdmin && !vedeSezioneAdmin(sessione, 'ikb-circuiti')) return null;
+  const qui = typeof location !== 'undefined' ? location.search : '';
+  const href = suAdmin ? (REALE ? 'https://dashboard.keipaddock.com/#/admin/control-room' : location.pathname + qui.replace(/[?&]piste=1/, '').replace(/^&/, '?') + '#/admin/control-room')
+    : (REALE ? 'https://admin.keipaddock.com/#/admin/ikb-circuiti' : location.pathname + (qui ? qui + '&' : '?') + 'piste=1#/admin/ikb-circuiti');
+  return h('a', { class: 'ponte', href, 'data-ponte': suAdmin ? 'dashboard' : 'admin' }, icona(ICONE.partner), h('span', { class: 'pt' }, suAdmin ? 'Dashboard dell’ecosistema' : 'Gestione piste (Admin)'));
 }
 
 function contatori() {
@@ -188,7 +200,7 @@ function disegna() {
   tema(); lingua();
   app.replaceChildren();
   const parti = percorso();
-  if (CONFIG.soloAdmin && parti.length && parti[0] !== 'admin') { location.replace('#/admin/control-room'); return; }   // keipaddock.com: solo l'interno
+  if ((CONFIG.soloAdmin || CONFIG.variante === 'piste') && parti.length && parti[0] !== 'admin') { location.replace(CONFIG.variante === 'piste' ? '#/admin/ikb-circuiti' : '#/admin/control-room'); return; }   // keipaddock.com: solo l'interno
   // portale: scorre con la pagina; gestionale: a pannelli
   document.body.classList.toggle('p-doc', parti[0] === 'portale');
   // identità KeiPaddock nel portale e nel Manager; l'Admin resta KeiPaddock
@@ -210,10 +222,11 @@ function disegna() {
   let area, voci, attiva, contenuto, titoloPag, ctxPartner = null, pid = null, gCorrente = null;
   if (parti[0] === 'admin') {
     area = 'admin';
-    const sez = parti[1] || (REALE && !CONFIG.soloAdmin ? 'home' : 'control-room');
+    const sez = parti[1] || (REALE && !CONFIG.soloAdmin ? 'home' : RA.SEZIONE_INIZIALE);
+    if (!RA.inVariante(sez)) { location.replace('#/admin/' + RA.SEZIONE_INIZIALE); return; }   // ADMIN-PISTE-01: su admin.keipaddock.com solo le piste
     const mod = MODULI_ADMIN.find(m => m.id === sez);
     const cont = contatori();
-    const vede = (id) => vedeSezioneAdmin(sessione, id) && (!REALE || SEZIONI_ADMIN_REALI.includes(id));
+    const vede = (id) => vedeSezioneAdmin(sessione, id) && (!REALE || SEZIONI_ADMIN_REALI.includes(id)) && RA.inVariante(id);
     voci = RA.vociAree(vede, cont); attiva = (RA.areaDi(sez) || {}).id;
     if (!ruoloInternoValido(sessione.interno)) contenuto = accessoNegato('Ruolo non riconosciuto', 'Il ruolo «' + String(sessione.interno).slice(0, 24) + '» non è tra quelli previsti dalla matrice D4. Nel dubbio l’accesso è negato: nessuna sezione nel menu, nessun dato e nessuna azione.', false);
     else if (REALE && !SEZIONI_ADMIN_REALI.includes(sez)) contenuto = accessoNegato('Sezione non ancora collegata al database', 'Qui si usano solo le sezioni collegate ai dati veri. Le altre restano nell’anteprima con i dati dimostrativi.', false);
@@ -256,6 +269,7 @@ function disegna() {
     area === 'partner' && ctxPartner ? h('div', { class: 'gruppo-et' }, F.nomePartner(pid)) : null,
     voci.filter(v => !v.m.nascosta).map((v, i, l) => [v.m.gruppo && (i === 0 || l[i - 1].m.gruppo !== v.m.gruppo) ? h('div', { class: 'gruppo-et' }, t(v.m.gruppo)) : null, voceNav(v.m, v.m.id === attiva || (v.m.id === 'prenotazioni' && attiva === 'nuova'), v.href, v.conta)]),
     altriGestionali(area, pid),
+    ponteAdmin(area),
     h('div', { class: 'chi' }, h('span', { class: 'ini', 'aria-hidden': 'true' }, chiN.ini),
       h('span', { class: 't' }, h('b', { stile: 'font-weight:600' }, chiN.nome), h('br'), h('span', null, chiN.sotto || '')),
       h('button', { class: 'btn-testo lingua', onClick: () => { const att = LINGUE.filter(l => l.attiva); const i = att.findIndex(l => l.id === lingua()); cambiaLingua(att[(i + 1) % att.length].id); disegna(); }, 'aria-label': lingua().toUpperCase() + ' · lingua dell’interfaccia: ' + (LINGUE.find(l => l.id === lingua()) || {}).nome + '. Cambia lingua', title: t('Lingua') }, lingua().toUpperCase()),
