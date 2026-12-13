@@ -1,10 +1,13 @@
 // KeiPaddock · Sagome e roll-up (Salvo, 09/12/2026): la Sagoma Max v6 come base fissa per tutte le piste.
+// Roll-up 85 × 200 dal 13/12/2026: il modello RU-RENT-01 di Grafica (rollup-rent.js), non più la Sagoma Max allungata.
 // Impaginazione bloccata; cambiano solo testi, loghi sponsor e QR del circuito (direttiva QR 27/11/2026:
 // livello H, moduli #0E1012 su bianco, zona di rispetto 4 moduli, K ufficiale al 23%, solo indirizzi kartlabpro.com).
 // Nessun invio e nessuna stampa partono da qui: si scaricano i file e basta.
 import { h } from '../../core/ui.js';
 import qrcode from '../../vendor/qrcode.js';
 import { testa } from './_kp.js';
+import * as L from '../../core/kartlab-lettura.js';
+import * as RUR from './rollup-rent.js';
 
 const A = 'assets/sagome/';
 const FIELDS = [
@@ -35,13 +38,20 @@ const SPDEF = () => [{ img: A + 'ak.png', name: 'AK informatica' }, { img: A + '
 const C = { bg: '#0E1012', ink: '#F3F3F0', red: '#E31B23', grey: '#8A9399', rule: '#3A3F43', qr: '#0E1012' };
 const FMT = {
   sagoma: { W: 1400, H: 3600, cm: [70, 180], t: 'Sagoma 70 × 180 cm', note: 'Proporzione 7:18 della v6.' },
-  rollup: { W: Math.round(3600 * 85 / 192), H: 3750, cm: [85, 200], t: 'Roll-up 85 × 200 cm', note: 'Grafica sui 192 cm alti; gli ultimi 8 cm restano a tinta unita perché finiscono nella base.' },
+  /* Roll-up KartLab Rental RU-RENT-01 (Grafica 09/12/2026, approvato da Salvo): sostituisce la Sagoma Max v6 allungata (13/12/2026). */
+  rollup: { W: 1720, H: 4020, cm: [86, 201], misura: '85 × 200 cm (+5 mm di abbondanza per lato)', t: 'Roll-up 85 × 200 cm', ru: true,
+    note: 'RU-RENT-01 di Grafica: fondo bianco, IT/EN, schermata vera del cronometro, tracciato approvato, QR e 3 sponsor. Cambiano solo pista, tracciato, QR e sponsor. QR di 30 cm con il centro a 134 cm da terra. PDF in RGB: la tipografia lo converte in CMYK.' },
   // Banner per la rete o il muretto della pista (Salvo, 09/12/2026 17:43: «oltre al roll up fai lo stesso con i banner»): stessa grafica, in orizzontale.
   pista: { W: 3020, H: 1420, cm: [151, 71], misura: '150 × 70 cm (+5 mm di abbondanza per lato)', t: 'Banner pista 150 × 70 cm', note: 'Il formato di Grafica (BN-KLP): 1510 × 710 mm con 5 mm di abbondanza, 45 mm per gli occhielli. PDF in RGB: la tipografia lo converte in CMYK.' },
   banner: { W: 3000, H: 1000, cm: [300, 100], t: 'Banner 300 × 100 cm', note: 'Orizzontale 3:1, per la rete o il muretto. Lascia 3 cm di bordo per gli occhielli: i testi restano dentro.', senza: ['b1', 'b2', 'b3', 'n1'] },
 };
 const KEY = 'kp-sagome-testi';
-const nuovoStato = (o = {}) => ({ fmt: 'sagoma', prod: 'pro', kind: 'p', slug: 'triscina', fonte: '', t: { ...DEF }, sp: SPDEF(), scala: '1.8', msg: '', ...o });
+/* Roll-up: la pista scelta (nome breve, righe sopra il nome, pista KartLab per il tracciato approvato) */
+const ruDa = (c) => { const [r1, r2] = RUR.righeDa(c && c.nome); return { circ: c && c.slug, pista: (c && c.pista_id) || null, breve: (c && (c.nome_breve || c.nome)) || '', nome: String((c && (c.nome_breve || c.nome)) || '').toUpperCase(), riga1: r1, riga2: r2 }; };
+const TRISCINA = { slug: 'triscina', nome: 'Circuito Internazionale Triscina', nome_breve: 'Triscina', pista_id: 'circuito-internazionale-triscina-it', demo: 'triscina' };
+const DEMO_PISTE = [TRISCINA, { slug: 'pergusa', nome: 'Kartodromo Gilles Villeneuve', nome_breve: 'Pergusa', pista_id: 'pergusa', demo: 'pergusa' },
+  { slug: 'pista-nuova', nome: 'Pista in preparazione', nome_breve: 'Nuova', pista_id: null }];
+const nuovoStato = (o = {}) => ({ fmt: 'sagoma', prod: 'pro', kind: 'p', slug: 'triscina', fonte: '', t: { ...DEF }, sp: SPDEF(), scala: '1.8', msg: '', ru: ruDa(TRISCINA), ...o });
 const GENERALE = nuovoStato();
 let st = GENERALE;   // l’editor attivo: ogni scheda di pista ha il suo stato
 const IMG = {};
@@ -115,6 +125,7 @@ function disegna(ctx, s) {
   warn = {};
   if (st.fmt === 'banner') return disegnaBanner(ctx, s);
   if (st.fmt === 'pista') return disegnaPista(ctx, s);
+  if (st.fmt === 'rollup') return disegnaRollup(ctx, s);
   const F = FMT[st.fmt], W = F.W, H = F.H, T = st.t;
   ctx.save(); ctx.scale(s, s); ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
@@ -198,6 +209,42 @@ function disegnaPista(ctx, s) {
   return n;
 }
 
+/* ---------- roll-up RU-RENT-01: il modello di Grafica con i campi riempiti (rollup-rent.js) ---------- */
+const TRAC = {};   // pista KartLab → Promise del tracciato approvato (o null)
+function tracciato(pista) {
+  if (!pista) return Promise.resolve(null);
+  if (TRAC[pista]) return TRAC[pista];
+  const demo = L.stato() !== 'pronta';
+  return (TRAC[pista] = (demo ? (async () => {   // dimostrativo: le copie della versione approvata usate dal portale
+    const d = DEMO_PISTE.find(p => p.pista_id === pista); if (!d || !d.demo) return null;
+    if (d.demo === 'triscina') return { c: (await import('../../dati/portale-demo.js')).TRACCIATO_TRISCINA };
+    return { c: (await import('../../dati/pergusa-demo.js')).TRACCIATO };
+  })() : L.leggiTracciatoApprovato(pista).then(t => t && { c: t.dati.c, lat0: t.dati.lat0, lon0: t.dati.lon0, traguardo: t.traguardo }))
+    .catch(() => { delete TRAC[pista]; return null; }));
+}
+let RUC = { chiave: '', img: null, n: 0, info: { ridotto: {}, senzaTracciato: false } };
+async function preparaRU(S) {
+  st = S;
+  const url = qrURL(), sp = await Promise.all(S.sp.map(async x => ({ name: x.name, dati: x.img ? await RUR.datiImmagine(x.img).catch(() => null) : null })));
+  const chiave = JSON.stringify([url, S.ru, sp.map(x => [x.name, x.dati && x.dati.length, x.dati && x.dati.slice(-40)])]);
+  if (RUC.chiave === chiave && RUC.img) return RUC;
+  const trac = await tracciato(S.ru.pista);
+  st = S;
+  const { n } = qrM();
+  const r = await RUR.componi({ nome: S.ru.nome, riga1: S.ru.riga1, riga2: S.ru.riga2, tracciato: trac, qrSvg: svgQR(), url, sponsor: sp });
+  const img = await RUR.immagine(r.svg);
+  RUC = { chiave, img, n, info: { ridotto: r.ridotto, senzaTracciato: r.senzaTracciato } };
+  return RUC;
+}
+function disegnaRollup(ctx, s) {
+  const F = FMT.rollup;
+  ctx.save(); ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, F.W * s, F.H * s);
+  if (RUC.img) ctx.drawImage(RUC.img, 0, 0, F.W * s, F.H * s);
+  ctx.restore();
+  Object.entries(RUC.info.ridotto || {}).forEach(([k, v]) => { if (v) warn['ru.' + k] = true; });
+  return RUC.n;
+}
+
 function disegnaBanner(ctx, s) {
   const F = FMT.banner, W = F.W, H = F.H, T = st.t;
   ctx.save(); ctx.scale(s, s); ctx.textBaseline = 'alphabetic';
@@ -232,7 +279,7 @@ function disegnaBanner(ctx, s) {
 }
 
 /* ---------- esportazione: file scaricati dal browser, niente esce da qui ---------- */
-const nome = (ext) => `Sagoma Max · ${{ rollup: 'Roll-up 85x200', banner: 'Banner 300x100', sagoma: 'Sagoma 70x180', pista: 'Banner pista 150x70 ' + (PRODOTTI[st.prod] || {}).t }[st.fmt]} · ${st.slug || 'circuito'}${st.fonte ? ' · ' + st.fonte : ''}.${ext}`;
+const nome = (ext) => st.fmt === 'rollup' ? `Roll-up KartLab Rental 85x200 · ${(st.ru.breve || st.ru.nome || st.slug || 'circuito').replace(/[\\/:*?"<>|]+/g, ' ').trim()}.${ext}` : `Sagoma Max · ${{ rollup: 'Roll-up 85x200', banner: 'Banner 300x100', sagoma: 'Sagoma 70x180', pista: 'Banner pista 150x70 ' + (PRODOTTI[st.prod] || {}).t }[st.fmt]} · ${st.slug || 'circuito'}${st.fonte ? ' · ' + st.fonte : ''}.${ext}`;
 function scarica(blob, file) { const u = URL.createObjectURL(blob), a = h('a', { href: u, download: file }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); }
 function tela() { const F = FMT[st.fmt], s = +st.scala, c = document.createElement('canvas'); c.width = Math.round(F.W * s); c.height = Math.round(F.H * s); disegna(c.getContext('2d'), s); return c; }
 let jspdf = null;
@@ -262,12 +309,21 @@ function editor(S, opz) {
   const nota = h('p', { class: 'piccolo' }, FMT[S.fmt].note), cv = document.createElement('canvas');
   const avvisi = {};
   let pend = 0;
+  const avvisoTrac = h('p', { class: 'sg-w', role: 'status', 'data-avviso-tracciato': '' });
+  let giro = 0;
   const aggiorna = () => { if (pend) return; pend = requestAnimationFrame(() => {
     pend = 0; st = S;
-    const F = FMT[S.fmt], s = 0.42; cv.width = Math.round(F.W * s); cv.height = Math.round(F.H * s);
-    const n = disegna(cv.getContext('2d'), s); pv.src = cv.toDataURL('image/jpeg', 0.9);
-    meta.textContent = `${F.misura || F.cm[0] + ' × ' + F.cm[1] + ' cm'} · QR ${n}×${n} moduli · ${qrURL()}`; nota.textContent = F.note;
-    Object.entries(avvisi).forEach(([k, el]) => { el.textContent = warn[k] ? 'Testo lungo: rimpicciolito per restare nello spazio.' : ''; });
+    const ora = () => {
+      st = S;
+      const F = FMT[S.fmt], s = F.ru ? 0.25 : 0.42; cv.width = Math.round(F.W * s); cv.height = Math.round(F.H * s);
+      const n = disegna(cv.getContext('2d'), s); pv.src = cv.toDataURL('image/jpeg', 0.9);
+      meta.textContent = `${F.misura || F.cm[0] + ' × ' + F.cm[1] + ' cm'} · QR ${n}×${n} moduli · ${qrURL()}`; nota.textContent = F.note;
+      Object.entries(avvisi).forEach(([k, el]) => { el.textContent = warn[k] ? 'Testo lungo: rimpicciolito per restare nello spazio.' : ''; });
+      avvisoTrac.textContent = F.ru && RUC.info.senzaTracciato ? 'Tracciato non approvato: il riquadro della pista resta vuoto finché il tracciato non è approvato in KartLab Pro.' : '';
+    };
+    if (!FMT[S.fmt].ru) return ora();
+    const mio = ++giro;   // solo l'ultimo cambio arriva in anteprima
+    preparaRU(S).then(() => { if (mio === giro) ora(); }, () => dire('Non riesco a preparare il roll-up: ricarica la pagina.'));
   }); };
   const dire = (t) => { S.msg = t; msg.textContent = t; };
   const seg = (voci, att, fn) => h('div', { class: 'sg-seg', role: 'group' }, voci.map(([v, t]) => h('button', { type: 'button', class: 'btn' + (att() === v ? ' pieno' : ''), 'aria-pressed': att() === v ? 'true' : 'false',
@@ -292,12 +348,37 @@ function editor(S, opz) {
         onClick: () => { S.prod = k; disegnaProd(); disegnaTesti(); aggiorna(); } }, P.t))),
       h('p', { class: 'piccolo' }, 'Bozze di Grafica (BN-KLP, 09/12/2026): testi da confermare. Factory si sblocca quando il logo KartLab Factory è approvato.'));
   };
-  const disegnaTesti = () => { const senza = FMT[S.fmt].senza || []; testi.replaceChildren(h('h2', null, 'Testi'), ...(S.fmt === 'pista' ? campiPista(S.prod) : campiDel(senza)).map(f => {
+  const CAMPI_RU = [['g', 'Pista (gli altri testi del roll-up sono bloccati)'], ['ru.nome', 'Nome della pista (corpo massimo 110 mm)'], ['ru.riga1', 'Riga sopra il nome · italiano'], ['ru.riga2', 'Riga sopra il nome · inglese']];
+  const valore = (k) => k.startsWith('ru.') ? S.ru[k.slice(3)] : S.t[k];
+  const scrivi = (k, v) => { if (k.startsWith('ru.')) S.ru[k.slice(3)] = v; else S.t[k] = v; };
+  const disegnaTesti = () => { const senza = FMT[S.fmt].senza || []; testi.replaceChildren(h('h2', null, 'Testi'), ...(S.fmt === 'pista' ? campiPista(S.prod) : S.fmt === 'rollup' ? CAMPI_RU : campiDel(senza)).map(f => {
     if (f[0] === 'g') return h('p', { class: 'sg-g' }, f[1]);
     const w = h('span', { class: 'sg-w' }); avvisi[f[0]] = w;
-    return h('div', { class: 'campo' }, h('label', { for: 'sg-' + f[0] }, f[1]),
-      h('input', { id: 'sg-' + f[0], class: f[3] ? 'r' : null, type: 'text', value: S.t[f[0]], autocomplete: 'off', onInput: (e) => { S.t[f[0]] = e.target.value; aggiorna(); } }), w);
+    return h('div', { class: 'campo' }, h('label', { for: 'sg-' + opz.id + '-' + f[0] }, f[1]),
+      h('input', { id: 'sg-' + opz.id + '-' + f[0], class: f[3] ? 'r' : null, type: 'text', value: valore(f[0]) ?? '', autocomplete: 'off', onInput: (e) => { scrivi(f[0], e.target.value); aggiorna(); } }), w);
   })); };
+
+  /* Roll-up: la pista sceglie nome, righe, tracciato approvato e QR (kartlabpro.com/p/<pista>); il QR resta modificabile sotto. */
+  const pistaBox = h('div', { class: 'sg-box', 'data-pista-rollup': '' });
+  let elencoPiste = null;
+  const disegnaPistaRU = () => {
+    const on = S.fmt === 'rollup'; pistaBox.style.display = on ? '' : 'none'; if (!on) { pistaBox.replaceChildren(); return; }
+    const lista = elencoPiste || [];
+    const sel = h('select', { id: 'sg-pista-' + opz.id, 'data-scegli-pista': '', onChange: (e) => {
+      const c = lista.find(x => x.slug === e.target.value); if (!c) return;
+      S.ru = ruDa(c); S.slug = c.slug; slug.value = c.slug; disegnaTesti(); aggiorna(); } },
+      (lista.some(x => x.slug === S.ru.circ) ? [] : [h('option', { value: '', selected: true }, S.ru.breve || 'Scegli la pista')])
+        .concat(lista.map(c => h('option', { value: c.slug, selected: c.slug === S.ru.circ ? true : null }, (c.nome_breve || c.nome) + (c.pista_id ? '' : ' · senza pista KartLab')))));
+    pistaBox.replaceChildren(h('h2', null, 'Pista'),
+      h('div', { class: 'campo' }, h('label', { for: 'sg-pista-' + opz.id }, 'Circuito'), sel),
+      avvisoTrac,
+      h('p', { class: 'piccolo' }, 'Il disegno viene solo dalla versione APPROVATA del tracciato in KartLab Pro, orientato a nord. ' + (L.stato() === 'pronta' ? '' : 'Anteprima: piste dimostrative.')));
+  };
+  const caricaPiste = () => {
+    if (elencoPiste) return;
+    const p = L.stato() === 'pronta' ? L.leggiTabella('comune.circuiti', 'slug,nome,nome_breve,stato,pista_id', 'nome.asc').then(r => (r || []).filter(c => c.stato !== 'eliminato')) : Promise.resolve(DEMO_PISTE);
+    p.then(r => { elencoPiste = r; disegnaPistaRU(); }, () => { elencoPiste = []; disegnaPistaRU(); });
+  };
 
   const spons = h('div', { class: 'sg-box' });
   const disegnaSp = () => {
@@ -325,8 +406,8 @@ function editor(S, opz) {
       h('select', { id: 'sg-scala', onChange: (e) => { S.scala = e.target.value; } }, [['1', '1× · 1400 × 3600 px (prova)'], ['1.8', '1,8× · stampa, va anche su iPad'], ['2.5', '2,5× · stampa grande, solo computer']]
         .map(([v, t]) => h('option', { value: v, selected: S.scala === v ? true : null }, t)))),
     h('div', { class: 'sg-az' },
-      h('button', { type: 'button', class: 'btn pieno', onClick: () => { st = S; dire('Preparo il PNG…'); try { tela().toBlob(b => { if (!b) return dire('Risoluzione troppo alta per questo dispositivo: prova 1,8×.'); scarica(b, nome('png')); dire('Scaricato: ' + nome('png')); }, 'image/png'); } catch { dire('Risoluzione troppo alta per questo dispositivo: prova 1,8×.'); } } }, 'PNG'),
-      h('button', { type: 'button', class: 'btn pieno', onClick: async () => { st = S; dire('Preparo il PDF…'); try { const J = await caricaPdf(), F = FMT[S.fmt], c = tela();
+      h('button', { type: 'button', class: 'btn pieno', 'data-scarica': 'png', onClick: async () => { st = S; dire('Preparo il PNG…'); try { if (FMT[S.fmt].ru) await preparaRU(S); st = S; tela().toBlob(b => { if (!b) return dire('Risoluzione troppo alta per questo dispositivo: prova 1,8×.'); scarica(b, nome('png')); dire('Scaricato: ' + nome('png')); }, 'image/png'); } catch { dire('Risoluzione troppo alta per questo dispositivo: prova 1,8×.'); } } }, 'PNG'),
+      h('button', { type: 'button', class: 'btn pieno', 'data-scarica': 'pdf', onClick: async () => { st = S; dire('Preparo il PDF…'); try { if (FMT[S.fmt].ru) await preparaRU(S); st = S; const J = await caricaPdf(), F = FMT[S.fmt], c = tela();
         const pdf = new J.jsPDF({ orientation: F.cm[0] > F.cm[1] ? 'landscape' : 'portrait', unit: 'mm', format: [F.cm[0] * 10, F.cm[1] * 10], compress: true });
         pdf.addImage(c.toDataURL('image/jpeg', 0.95), 'JPEG', 0, 0, F.cm[0] * 10, F.cm[1] * 10); pdf.setProperties({ title: nome('pdf').slice(0, -4), subject: qrURL() });
         scarica(pdf.output('blob'), nome('pdf')); dire('Scaricato: ' + nome('pdf')); } catch { dire('PDF non riuscito: prova una risoluzione più bassa.'); } } }, 'PDF in scala reale'),
@@ -336,11 +417,11 @@ function editor(S, opz) {
       h('button', { type: 'button', class: 'btn', onClick: () => { S.t = { ...DEF }; S.sp = SPDEF(); disegnaTesti(); disegnaSp(); aggiorna(); dire('Testi e loghi della v6 ripristinati.'); } }, 'Ripristina v6')),
     msg);
 
-  disegnaTesti(); disegnaSp(); disegnaProd();
+  disegnaTesti(); disegnaSp(); disegnaProd(); disegnaPistaRU(); caricaPiste();
   const corpo = h('div', { class: 'sg' },
     h('div', { class: 'sg-ctrl' },
-      h('div', { class: 'sg-box' }, h('h2', null, 'Formato'), seg(opz.formati.map(f => [f, FMT[f].t]), () => S.fmt, v => { S.fmt = v; disegnaTesti(); disegnaProd(); }), nota),
-      prodBox,
+      h('div', { class: 'sg-box' }, h('h2', null, 'Formato'), seg(opz.formati.map(f => [f, FMT[f].t]), () => S.fmt, v => { S.fmt = v; disegnaTesti(); disegnaProd(); disegnaPistaRU(); }), nota),
+      prodBox, pistaBox,
       h('div', { class: 'sg-box' }, h('h2', null, 'QR del circuito'),
         seg([['p', 'Pista /p/'], ['c', 'Campionato /c/']], () => S.kind, v => { S.kind = v; pre.textContent = 'kartlabpro.com/' + v + '/'; }),
         h('div', { class: 'campo' }, h('label', null, 'Indirizzo (solo la parte finale)'), h('div', { class: 'sg-url' }, pre, slug)),
@@ -356,8 +437,9 @@ function editor(S, opz) {
 
 const PISTE = {};
 /** Scheda della pista (Oggi › KeiPaddock): roll-up e banner con il QR della pista, testi e QR modificabili (Salvo, 09/12/2026 17:43). */
-export function graficaPista(slug, nomePista) {
-  const S = PISTE[slug] || (PISTE[slug] = nuovoStato({ fmt: 'pista', slug, fonte: 'promo', sp: [1, 2, 3].map(i => ({ img: null, name: 'SPONSOR ' + i })) }));   // sponsor: segnaposto finché gli accordi non sono firmati
+export function graficaPista(slug, nomePista, circuito) {
+  const S = PISTE[slug] || (PISTE[slug] = nuovoStato({ fmt: 'pista', slug, fonte: 'promo', sp: [1, 2, 3].map(i => ({ img: null, name: 'SPONSOR ' + i })),
+    ru: ruDa(circuito || { slug, nome: nomePista, nome_breve: nomePista, pista_id: null }) }));   // sponsor: segnaposto finché gli accordi non sono firmati
   return h('div', { class: 'kp-grafica', 'data-grafica': slug }, editor(S, { id: slug, formati: ['pista', 'rollup', 'banner'] }));
 }
 
@@ -365,7 +447,7 @@ export default {
   id: 'sagome', titolo: 'Sagome e roll-up', icona: 'M7 3h10v18H7zM10 7h4M10 17h4M12 10v4', gruppo: 'Comunicazione',
   render() {
     return h('div', { class: 'kp' },
-      testa('Comunicazione · grafica per le piste', 'Sagome, roll-up e banner', 'Impaginazione bloccata sulla Sagoma Max v6: cambiano solo testi, loghi sponsor e QR del circuito. I file si scaricano; stampa e invio restano fuori da qui. Ogni pista ha la sua grafica anche nella sua scheda (Oggi › KeiPaddock).'),
+      testa('Comunicazione · grafica per le piste', 'Sagome, roll-up e banner', 'Impaginazione bloccata: Sagoma Max v6 per sagoma e banner 300 × 100, roll-up KartLab Rental RU-RENT-01 per il roll-up 85 × 200 (cambiano pista, tracciato approvato, QR e sponsor). Cambiano solo testi, loghi sponsor e QR del circuito. I file si scaricano; stampa e invio restano fuori da qui. Ogni pista ha la sua grafica anche nella sua scheda (Oggi › KeiPaddock).'),
       editor(GENERALE, { id: 'generale', formati: ['pista', 'sagoma', 'rollup', 'banner'] }));
   },
 };

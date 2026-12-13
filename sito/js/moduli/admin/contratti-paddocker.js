@@ -12,7 +12,7 @@ import { testa } from './_kp.js';
 
 const ICONA = 'M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6M10 9h2';
 const VUOTO = () => ({ circuito: '', ragione_sociale: '', nome_circuito: '', piva: '', cf: '', sede_legale: '', indirizzo_circuito: '', rappresentante: '', carica: '',
-  pec: '', email: '', telefono: '', sdi: '', piano: '', quota: '15', attivazione: '', accordi_nessuno: false, accordi: '', termini: null });
+  pec: '', email: '', telefono: '', sdi: '', piano: '', quota: null, sconto: '', sconto_mesi: '', attivazione: '', accordi_nessuno: false, accordi: '', termini: null });
 const st = { scheda: 'nuovo', q: VUOTO(), errori: {}, modifica: null, esito: '', errore: '', cond: undefined, elenco: undefined, piste: undefined, invio: false,
   bozzaCond: null, filtro: '' };
 const STATO_K = { Bozza: ['dec', 'Bozza'], Approvato: ['ok', 'Approvato da Salvo'], 'Per la firma': ['ok', 'Per la firma'] };
@@ -57,6 +57,25 @@ function campo(c, k, et, extra = {}) {
         msg.textContent = m || ''; msg.style.display = m ? '' : 'none'; if (m) e.target.setAttribute('aria-invalid', 'true'); else e.target.removeAttribute('aria-invalid'); } }),
     msg);
 }
+/** Riga «Canone scontato»: si aggiorna mentre si scrive, senza ridisegnare il modulo. */
+function testoScontato() {
+  const sc = Number(String(st.q.sconto || 0).replace(',', '.')), can = st.q.piano && st.listino ? st.listino[st.q.piano] : null;
+  if (!(sc > 0 && sc <= 100) || !can) return '';
+  return 'Canone scontato: ' + K.euro(K.scontato(can, sc)) + ' + IVA al mese invece di ' + K.euro(can) + (String(st.q.sconto_mesi || '').trim() ? ', per ' + st.q.sconto_mesi + ' mesi' : ', per tutta la durata');
+}
+function aggiornaScontato() { const el = document.querySelector('[data-scontato]'); if (el) el.textContent = testoScontato(); }
+/** Campo numerico del questionario (quota, sconto). */
+function numCampo(k, et, unita, o = {}) {
+  const err = st.errori[k];
+  return h('label', { class: 'campo', stile: 'display:flex;flex-direction:column;gap:4px' }, h('span', null, et),
+    h('span', { stile: 'display:flex;gap:6px;align-items:center' },
+      h('input', { type: 'number', min: String(o.min), max: String(o.max), step: String(o.step), inputmode: 'decimal', placeholder: o.placeholder || null, stile: 'max-width:120px',
+        value: st.q[k] === null || st.q[k] === undefined ? '' : String(st.q[k]), 'data-campo': k, 'aria-invalid': err ? 'true' : null,
+        onInput: (e) => { st.q[k] = e.target.value; delete st.errori[k]; aggiornaScontato(); } }),
+      h('span', { class: 'piccolo' }, unita)),
+    o.dopo ? h('span', { class: 'piccolo' }, o.dopo) : null,
+    err ? h('span', { id: 'err-' + k, class: 'nota-ruolo', role: 'alert' }, err) : null);
+}
 const pistaScelta = () => (st.piste || []).find(p => p.id === st.q.circuito);
 
 function questionario(c) {
@@ -66,7 +85,9 @@ function questionario(c) {
   if (!cond || !st.piste) return h('p', { class: 'testo2', role: 'status' }, cond === false || st.piste === false ? 'Dati non letti dal database. Ricarica la pagina.' : 'Carico listino e piste…');
   const p = pistaScelta(), triscina = !!(p && p.slug === 'triscina'), L = cond.valori.listino;
   if (!st.q.termini) st.q.termini = K.terminiProposti(cond.valori);
-  if (!triscina && st.q.quota === '10') st.q.quota = '15';
+  // CONTRATTI-SCONTO-01: quota proposta dalle Condizioni (15%), modificabile; termini standard modificabili
+  st.listino = L;
+  if (st.q.quota === null || st.q.quota === undefined) st.q.quota = String(cond.valori.quote.standard);
   const radio = (nome, val, testo, dis) => h('label', { stile: 'display:flex;gap:8px;align-items:center' + (dis ? ';opacity:.5' : '') },
     h('input', { type: 'radio', name: nome, value: val, checked: String(st.q[nome]) === String(val) ? true : null, disabled: dis ? true : null, 'data-scelta': nome + '-' + val,
       onChange: () => { st.q[nome] = val; delete st.errori[nome]; c.ridisegna(); } }), testo);
@@ -93,7 +114,7 @@ function questionario(c) {
       h('label', { class: 'campo', stile: 'display:flex;flex-direction:column;gap:4px' }, h('span', null, 'Pista (scheda nel Manager)'),
         h('select', { 'data-campo': 'circuito', disabled: st.modifica ? true : null, 'aria-invalid': st.errori.circuito ? 'true' : null, 'data-err-circuito': st.errori.circuito ? '1' : null,
           onChange: (e) => { st.q.circuito = e.target.value; delete st.errori.circuito; const x = pistaScelta(); if (x && !st.q.nome_circuito) st.q.nome_circuito = x.nome; c.ridisegna(); } },
-          h('option', { value: '' }, 'Scegli…'), st.piste.map(x => h('option', { value: x.id, selected: st.q.circuito === x.id ? true : null }, x.nome + (x.slug === 'triscina' ? ' · Triscina' : '')))),
+          h('option', { value: '' }, 'Scegli…'), st.piste.map(x => h('option', { value: x.id, selected: st.q.circuito === x.id ? true : null }, x.nome))),
         st.errori.circuito ? h('span', { class: 'nota-ruolo', role: 'alert' }, st.errori.circuito) : null),
       griglia(campo(c, 'ragione_sociale', 'Ragione sociale', { maxlength: 160 }), campo(c, 'nome_circuito', 'Nome commerciale del circuito', { maxlength: 160 })),
       griglia(campo(c, 'piva', 'Partita IVA', { inputmode: 'numeric', autocomplete: 'off' }), campo(c, 'cf', 'Codice fiscale', { autocomplete: 'off' }), campo(c, 'sdi', 'Codice SDI', { maxlength: 7, autocomplete: 'off' })),
@@ -104,11 +125,12 @@ function questionario(c) {
       h('div', { role: 'radiogroup', 'aria-label': 'Piano', stile: 'display:flex;flex-direction:column;gap:6px' },
         K.PIANI.map(x => radio('piano', x.id, h('span', null, h('b', null, x.nome), ' · ' + K.euro(L[x.id]) + ' + IVA al mese')))),
       st.errori.piano ? h('span', { class: 'nota-ruolo', role: 'alert' }, st.errori.piano) : null,
-      h('p', { class: 'piccolo', stile: 'margin:0' }, 'Il prezzo si legge dal listino e non si cambia da qui.')),
+      h('p', { class: 'piccolo', stile: 'margin:0' }, 'Il listino non si cambia da qui: per questa pista puoi applicare uno sconto sul canone (art. 7.3).'),
+      griglia(numCampo('sconto', 'Sconto sul canone', '%', { min: 0, max: 100, step: 0.5, placeholder: '0' }),
+        numCampo('sconto_mesi', 'Per quanti mesi', 'mesi', { min: 1, max: 120, step: 1, placeholder: 'tutta la durata' })),
+      h('p', { 'data-scontato': '1', 'aria-live': 'polite', stile: 'margin:0;font-weight:600' }, testoScontato())),
     sez('3 · Quota KeiPRO',
-      h('div', { role: 'radiogroup', 'aria-label': 'Quota', stile: 'display:flex;gap:18px;flex-wrap:wrap' },
-        radio('quota', '15', cond.valori.quote.standard + '%'), radio('quota', '10', cond.valori.quote.triscina + '% · solo Triscina', !triscina)),
-      st.errori.quota ? h('span', { class: 'nota-ruolo', role: 'alert' }, st.errori.quota) : null),
+      numCampo('quota', 'Quota sul prezzo pagato dal pilota', '%', { min: 0, max: 50, step: 0.5, dopo: 'Proposta: ' + K.pct(cond.valori.quote.standard) + ' (Condizioni e listino)' })),
     sez('4 · Attivazione e accordi esistenti (art. 19.3)',
       h('label', { class: 'campo', stile: 'display:flex;flex-direction:column;gap:4px;max-width:240px' }, h('span', null, 'Data di attivazione'),
         h('input', { type: 'date', value: st.q.attivazione, 'data-campo': 'attivazione', 'aria-invalid': st.errori.attivazione ? 'true' : null, onInput: (e) => { st.q.attivazione = e.target.value; delete st.errori.attivazione; } }),
@@ -118,8 +140,14 @@ function questionario(c) {
       st.q.accordi_nessuno ? null : h('label', { class: 'campo', stile: 'display:flex;flex-direction:column;gap:4px' }, h('span', null, 'Accordi esistenti che restano in vigore'),
         h('textarea', { 'data-campo': 'accordi', maxlength: 600, rows: 3, 'aria-invalid': st.errori.accordi ? 'true' : null, onInput: (e) => { st.q.accordi = e.target.value; } }, st.q.accordi)),
       st.errori.accordi ? h('span', { class: 'nota-ruolo', role: 'alert' }, st.errori.accordi) : null),
-    sez('5 · Termini del contratto [X] (per questa pista)',
-      h('p', { class: 'piccolo', stile: 'margin:0' }, 'Valori di questo contratto. Partono da quelli proposti in «Condizioni e listino»; un campo vuoto resta «[X]» nella bozza e il contratto non si approva finché non è scritto.'),
+    (() => { const std = K.terminiProposti(cond.valori), diversi = K.TERMINI.filter(([k]) => String(st.q.termini[k] ?? '') !== String(std[k] ?? '')).length,
+        vuoti = K.TERMINI.filter(([k]) => st.q.termini[k] === null || st.q.termini[k] === undefined || st.q.termini[k] === '').length;
+      return sez('5 · Termini del contratto',
+      h('p', { class: 'piccolo', stile: 'margin:0', 'data-termini-stato': '1' }, (diversi ? diversi + ' cambiati per questa pista' : 'Termini standard di «Condizioni e listino»')
+        + (vuoti ? ' · ' + vuoti + ' ancora da decidere (restano «[X]» e il contratto non si approva)' : '')),
+      h('details', { open: st.terminiAperti || vuoti ? true : null, onToggle: (e) => { st.terminiAperti = e.target.open; } },
+        h('summary', { 'data-termini-modifica': '1' }, 'Modifica i termini per questa pista'),
+        diversi ? h('button', { class: 'btn', type: 'button', 'data-termini-standard': '1', stile: 'margin:8px 0', onClick: () => { st.q.termini = { ...std }; c.ridisegna(); } }, 'Torna ai termini standard') : null,
       h('div', { 'data-termini': '1', stile: 'display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px' },
         K.TERMINI.map(([k, dove, cosa, unita]) => { const err = st.errori['termine-' + k];
           return h('label', { class: 'campo', stile: 'display:flex;flex-direction:column;gap:4px' }, h('span', null, dove + ' · ' + cosa),
@@ -128,7 +156,7 @@ function questionario(c) {
                 value: st.q.termini[k] === null || st.q.termini[k] === undefined ? '' : String(st.q.termini[k]), 'data-termine': k, 'aria-invalid': err ? 'true' : null,
                 onInput: (e) => { st.q.termini[k] = e.target.value.trim() === '' ? null : e.target.value; delete st.errori['termine-' + k]; } }),
               h('span', { class: 'piccolo' }, unita)),
-            err ? h('span', { class: 'nota-ruolo', role: 'alert' }, err) : null); }))),
+            err ? h('span', { class: 'nota-ruolo', role: 'alert' }, err) : null); })))); })(),
     cond.completo ? null : h('p', { class: 'avviso', 'data-solo-bozze': '1' }, 'Condizioni v' + cond.versione + ' non complete: il contratto nasce in Bozza con la filigrana e non si può approvare finché la Direzione non chiude durata, foro, scelte del testo, dati di KeiPRO e punti da verificare.'),
     h('div', { stile: 'display:flex;gap:8px' }, h('button', { class: 'btn pieno', type: 'submit', 'data-genera': '1', disabled: st.invio ? true : null }, st.invio ? 'Genero…' : st.modifica ? 'Salva la nuova revisione' : 'Genera la bozza')));
 }
@@ -164,7 +192,8 @@ export function schedaContratto(c, k) {
     h('div', { stile: 'display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center' },
       h('b', { stile: 'font-size:16px' }, k.codice + ' · Rev. ' + k.revisione), stato(sk, sp)),
     h('span', null, ((k.circuito || {}).nome || '') + ' · ' + (k.dati.ragione_sociale || '')),
-    h('span', { class: 'testo2' }, K.nomePiano(k.piano) + ' · ' + K.euro(k.condizioni.listino[k.piano]) + ' + IVA · quota ' + k.quota + '% · attivazione ' + K.dataIt(k.dati.attivazione)),
+    h('span', { class: 'testo2' }, K.nomePiano(k.piano) + ' · ' + (k.dati.sconto > 0 ? K.euro(K.scontato(k.condizioni.listino[k.piano], k.dati.sconto)) + ' + IVA (sconto ' + K.pct(k.dati.sconto) + (k.dati.sconto_mesi ? ' per ' + k.dati.sconto_mesi + ' mesi' : '') + ')' : K.euro(k.condizioni.listino[k.piano]) + ' + IVA')
+      + ' · quota ' + K.pct(Number(k.quota)) + ' · attivazione ' + K.dataIt(k.dati.attivazione)),
     h('span', { class: 'piccolo' }, 'Revisione del ' + K.dataIt(k.data_revisione) + ' · condizioni v' + k.condizioni_versione + (k.condizioni_complete ? '' : ' (incomplete: solo bozza)')
       + ' · termini [X] da scrivere: ' + K.terminiMancanti((k.dati || {}).termini).length
       + (k.stato === 'Bozza' && !K.approvabile(k) ? ' · si approva con una nuova revisione completa' : '')),
@@ -209,7 +238,7 @@ function condizioniVista(c) {
     manca.length ? h('details', { 'data-mancanti': manca.length }, h('summary', null, 'Blocchi prima del rilascio · ' + manca.length),
       h('ul', null, manca.map(m => h('li', null, m.dove + ' · ' + m.cosa)))) : null,
     sez('Canoni mensili + IVA', ...K.PIANI.map(p => num(p.nome, () => v.listino[p.id], x => { v.listino[p.id] = x; }, '€', { step: '0.01', id: 'listino-' + p.id }))),
-    sez('Quote e extra', num('Quota standard', () => v.quote.standard, x => { v.quote.standard = x; }, '%'), num('Quota Triscina', () => v.quote.triscina, x => { v.quote.triscina = x; }, '%'),
+    sez('Quote e extra', num('Quota proposta (si cambia in ogni contratto)', () => v.quote.standard, x => { v.quote.standard = x; }, '%'),
       num('Video on-board grezzo', () => v.extra.grezzo, x => { v.extra.grezzo = x; }, '€ IVA inclusa', { step: '0.01' }), num('Video montato', () => v.extra.montato, x => { v.extra.montato = x; }, '€ IVA inclusa', { step: '0.01' }),
       num('Abbonamento dal QR, al Paddocker', () => v.qr_abbonamento, x => { v.qr_abbonamento = x; }, '€', { step: '0.01' }), num('No-show registrato entro', () => v.no_show_ore, x => { v.no_show_ore = x; }, 'ore')),
     sez('Termini [X] proposti per i nuovi contratti (si scrivono in ogni contratto)', ...K.TERMINI.map(([k, dove, cosa, unita]) => num(dove + ' · ' + cosa, () => v.termini[k], x => { v.termini[k] = x; }, unita === '%' ? '%' : unita, { vuoto: true, id: 'termine-' + k }))),

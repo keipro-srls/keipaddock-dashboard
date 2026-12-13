@@ -153,7 +153,7 @@ function grafica(c, x) {
       h('span', null, h('b', null, 'Grafica della pista'), h('span', { class: 'piccolo' }, 'Banner pista 150 × 70 (Pro, Rental, KeiPaddock), roll-up 85 × 200 e banner 300 × 100 con il QR di ' + x.nome + ': testi, sponsor e QR modificabili')),
       h('button', { class: 'btn' + (aperta ? '' : ' pieno'), type: 'button', 'aria-expanded': aperta ? 'true' : 'false', 'data-apri-grafica': x.slug,
         onClick: () => { stG.aperta = aperta ? null : x.slug; c.ridisegna(); } }, aperta ? 'Chiudi' : 'Apri banner e roll-up')),
-    aperta ? graficaPista(x.slug, x.nome) : null);
+    aperta ? graficaPista(x.slug, x.nome, x) : null);
 }
 
 function schedaCircuito(c, x, d, puo) {

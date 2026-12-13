@@ -131,6 +131,19 @@ export async function leggiDove(tab, sel, campo, valore, ord) {
   return richiesta('GET', '/rest/v1/' + tab + '?select=' + encodeURIComponent(sel) + '&' + campo + '=eq.' + valore + (ord ? '&order=' + encodeURIComponent(ord) : '') + '&limit=200', null, await tok());
 }
 
+/* RU-RENT-01 (13/12/2026): il disegno di una pista solo dalla versione APPROVATA di karting.tracciati (mai una bozza:
+   le bozze stanno in tracciati_bozze, che qui non si legge). Gli id brevi delle piste siciliane come in KartLab Pro (js/tracciato-pista.js). */
+const ALIAS_PISTE = { lago: 'pista-del-lago-it', triscina: 'circuito-internazionale-triscina-it', melilli: 'pista-del-sole-it', ispica: 'circuito-vincenza-it', villarosa: 'sicilia-karting-villarosa-it',
+  minoa: 'kartodromo-minoa-it', lascari: 'kartodromo-lascari-it', concordia: 'autodromo-concordia-it', soleluna: 'circuito-internazionale-sole-luna-it', messina: 'karting-club-messina-it' };
+export async function leggiTracciatoApprovato(pistaId) {
+  if (stato() !== 'pronta' || !pistaId) return null;
+  const id = ALIAS_PISTE[pistaId] || pistaId;
+  if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(id) || id.length > 80) throw new Error('Pista non valida');
+  const r = await richiesta('GET', '/rest/v1/tracciati?select=pista_id,stato,dati,traguardo&stato=eq.approvato&pista_id=eq.' + id + '&limit=1', null, await tok());
+  const t = Array.isArray(r) ? r[0] : null;
+  return t && t.stato === 'approvato' && t.dati && Array.isArray(t.dati.c) ? t : null;
+}
+
 /** Righe di una tabella in elenco (es. «comune.circuiti»): solo lettura, al massimo 500. */
 export async function leggiTabella(nome, sel, ord) {
   if (stato() !== 'pronta') return null;

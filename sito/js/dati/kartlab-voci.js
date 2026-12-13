@@ -301,4 +301,4 @@ export const SCHEMA_RPC = Object.freeze(Object.fromEntries(Object.values(VOCI_KL
 
 /** Elenco chiuso delle letture permesse (calcolato dopo tutte le voci, Fase A compresa): lo usa la barriera per rifiutare tutto il resto. */
 export const RPC_LETTURA = Object.freeze([...new Set(Object.values(VOCI_KLP).filter(v => v.rpc && !RPC_SCRITTURA.some(w => w.nome === v.rpc)).map(v => v.rpc).concat(['is_admin', 'admin_oggi_dettaglio', 'admin_scout_dettaglio']))]);
-export const TABELLE_LETTURA = Object.freeze([...new Set(Object.values(VOCI_KLP).filter(v => v.tab).map(v => (v.schema ? v.schema + '.' : '') + v.tab).concat(['chat_msg', 'piste', 'comune.circuiti', 'comune.organizzazioni', 'comune.org_moduli', 'comune.rental_config']))]);
+export const TABELLE_LETTURA = Object.freeze([...new Set(Object.values(VOCI_KLP).filter(v => v.tab).map(v => (v.schema ? v.schema + '.' : '') + v.tab).concat(['chat_msg', 'piste', 'tracciati', 'comune.circuiti', 'comune.organizzazioni', 'comune.org_moduli', 'comune.rental_config']))]);

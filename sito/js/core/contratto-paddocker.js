@@ -140,6 +140,11 @@ export const CAMPI = [
   ['carica', 'Carica'], ['pec', 'PEC'], ['email', 'Email'], ['telefono', 'Telefono'], ['sdi', 'Codice SDI'],
 ];
 
+const numero = (v) => (v === null || v === undefined || String(v).trim() === '' ? null : (Number.isFinite(Number(String(v).replace(',', '.'))) ? Number(String(v).replace(',', '.')) : NaN));
+/** Percentuale all'italiana: 15 → «15%», 12.5 → «12,5%». */
+export const pct = (v) => String(v).replace('.', ',') + '%';
+/** Canone mensile scontato, arrotondato al centesimo. */
+export const scontato = (canone, sconto) => Math.round(canone * (100 - (sconto || 0))) / 100;
 /** Controllo completo del questionario. Restituisce { ok, errori: {campo: messaggio}, dati: normalizzati }. */
 export function controlla(q, { triscina = false } = {}) {
   const e = {}, d = {};
@@ -156,9 +161,13 @@ export function controlla(q, { triscina = false } = {}) {
   if (d.telefono && !telefonoValido(d.telefono)) e.telefono = 'Telefono non valido';
   d.piano = String((q && q.piano) || '');
   if (!PIANI.some(p => p.id === d.piano)) e.piano = 'Scegli il piano';
-  d.quota = Number(q && q.quota);
-  if (![15, 10].includes(d.quota)) e.quota = 'Scegli la quota';
-  else if (d.quota === 10 && !triscina) e.quota = 'Il 10% vale solo per Triscina';
+  // CONTRATTI-SCONTO-01 (Salvo 13/12 19:07): quota modificabile (proposta 15%), sconto sul canone
+  d.quota = numero(q && q.quota);
+  if (d.quota === null || d.quota < 0 || d.quota > 50 || Math.round(d.quota * 10) !== d.quota * 10) e.quota = 'Quota tra 0 e 50%, al massimo un decimale';
+  d.sconto = numero(q && q.sconto); if (d.sconto === null) d.sconto = 0;
+  if (d.sconto < 0 || d.sconto > 100 || Math.round(d.sconto * 10) !== d.sconto * 10) e.sconto = 'Sconto tra 0 e 100%, al massimo un decimale';
+  d.sconto_mesi = d.sconto > 0 ? numero(q && q.sconto_mesi) : null;
+  if (d.sconto_mesi !== null && (!Number.isInteger(d.sconto_mesi) || d.sconto_mesi < 1 || d.sconto_mesi > 120)) e.sconto_mesi = 'Mesi da 1 a 120, o vuoto per tutta la durata';
   d.attivazione = String((q && q.attivazione) || '');
   if (!dataValida(d.attivazione)) e.attivazione = 'Scegli la data di attivazione';
   // Termini [X] del contratto: vuoto = ancora da decidere (resta «[X]» nella bozza)
@@ -204,8 +213,10 @@ export function componi(x) {
   const rs = V(d.ragione_sociale, '[ragione sociale della pista]');
   const rsT = V(d.ragione_sociale, '[Ragione sociale della pista]');
   const piano = d.piano ? nomePiano(d.piano) : null;
-  const quota = d.quota ? d.quota + '%' : null;
+  const quota = d.quota !== undefined && d.quota !== null ? pct(d.quota) : null;
   const quotaSeg = '[' + c.quote.standard + '% · ' + c.quote.triscina + '% solo per Triscina]';
+  const sc = d.sconto > 0 ? d.sconto : 0;
+  const scTesto = sc ? 'sconto del ' + pct(sc) + ' sul canone ' + (d.sconto_mesi ? 'per i primi ' + d.sconto_mesi + (d.sconto_mesi === 1 ? ' mese' : ' mesi') : 'per tutta la durata del Contratto') : '';
   const cfPiva = !d.piva ? null : (d.cf && d.cf !== d.piva ? 'C.F. ' + d.cf + ' e P.IVA ' + d.piva : 'C.F. e P.IVA ' + d.piva);
   const pivaCf = !d.piva ? null : (d.cf && d.cf !== d.piva ? d.piva + ' · C.F. ' + d.cf : d.piva);
   const qrIva = c.scelte.qr_iva ? ' ' + c.scelte.qr_iva : ' [+ IVA]';
@@ -237,7 +248,7 @@ export function componi(x) {
       ['Legale rappresentante', d.rappresentante ? d.rappresentante + ' · ' + d.carica : '[nome e cognome · carica]', ''],
       ['PEC · email · telefono', d.pec ? d.pec + ' · ' + d.email + ' · ' + d.telefono : '[_____]', 'Indirizzo per le comunicazioni dell\'art. 18'],
       ['Codice SDI', V(d.sdi, '[_____]'), 'Per la fattura elettronica'],
-      ['Piano scelto', V(piano, '[Vetrina / Hub / Pro / solo Broadcast / Pacchetto con Broadcast (base Pro)]'), 'Allegato A'],
+      ['Piano scelto', piano ? piano + (sc ? ' · ' + scTesto : '') : '[Vetrina / Hub / Pro / solo Broadcast / Pacchetto con Broadcast (base Pro)]', sc ? 'Allegato A · art. 7.3' : 'Allegato A'],
       ['Percentuale della quota KeiPRO', V(quota, quotaSeg), 'Art. 6.1'],
       ['IBAN per il mandato SEPA', '[a cura della pista, nell\'Allegato B]', 'KeiPRO non compila questo campo'],
       ['Termine per le contestazioni del resoconto', T('contestazioni') + ' giorni', 'Art. 8.3'],
@@ -313,7 +324,9 @@ export function componi(x) {
   B.push({ k: 'art', t: 'Art. 7 · Canone mensile' },
     P('7.1 In aggiunta alla quota dell\'art. 6, il Paddocker paga a KeiPRO un canone mensile per il Piano scelto, oltre all\'IVA di legge, secondo gli importi dell\'Allegato A.'),
     P('7.2 Il canone decorre dal ' + S('decorrenza') + ' ed è dovuto per mesi interi; il primo mese è calcolato ' + S('primo_mese') + '.'),
-    P('7.3 I canoni e le quote non prevedono periodi gratuiti né sconti sul listino. L\'eventuale sconto riconosciuto a una pista tester vale solo per KeiTiming ed è regolato da accordo separato.'));
+    P(sc ? '7.3 Al Paddocker è riconosciuto uno sconto del ' + pct(sc) + ' sul canone mensile del Piano scelto, ' + (d.sconto_mesi ? 'per i primi ' + d.sconto_mesi + (d.sconto_mesi === 1 ? ' mese' : ' mesi') + ' dalla decorrenza del canone' : 'per tutta la durata del Contratto, rinnovi compresi') + ': il canone scontato è di ' + euro(scontato(c.listino[d.piano], sc)) + ' al mese, oltre all\'IVA di legge, come indicato nell\'Allegato A'
+      + (d.sconto_mesi ? '; finito il periodo si applica il canone di listino' : '') + '. Lo sconto non si estende alle quote dell\'art. 6, che non prevedono periodi gratuiti né sconti. Se il Paddocker passa a un altro Piano (art. 10), lo sconto si applica al nuovo canone per il periodo residuo.'
+      : '7.3 I canoni e le quote non prevedono periodi gratuiti né sconti sul listino. L\'eventuale sconto riconosciuto a una pista tester vale solo per KeiTiming ed è regolato da accordo separato.'));
   if (aperto(2)) B.push(nota('DA VERIFICARE CON LEGALE / COMMERCIALISTA · Data di decorrenza del canone: dalla firma, dall\'attivazione del Manager (art. 4.1) o dalla pubblicazione sul Portale (art. 4.3); trattamento del primo mese parziale.'));
 
   B.push({ k: 'art', t: 'Art. 8 · Fatturazione, resoconto e contestazioni' + R },
@@ -405,10 +418,10 @@ export function componi(x) {
     { k: 'titoloAll', t: 'Piani e canoni del Manager', primo: true },
     P('Importi mensili, IVA esclusa, dovuti in aggiunta alla quota dell\'art. 6.'),
     { k: 'tab', col: [95, 78, 258, 38], testa: true, righe: [['Piano', 'Canone mensile + IVA', 'Funzioni comprese', 'Scelta'],
-      ...PIANI.map(p => [p.nome, euro(c.listino[p.id]), p.funzioni, d.piano === p.id ? '☒' : '☐'])] },
+      ...PIANI.map(p => [p.nome, euro(c.listino[p.id]) + (sc && d.piano === p.id ? '\nscontato ' + pct(sc) + ': ' + euro(scontato(c.listino[p.id], sc)) + (d.sconto_mesi ? '\nper ' + d.sconto_mesi + (d.sconto_mesi === 1 ? ' mese' : ' mesi') : '') : ''), p.funzioni, d.piano === p.id ? '☒' : '☐'])] },
     { k: 'tab', col: [1, 1], primaCol: true, righe: [
       ['Quota KeiPRO (art. 6)', V(quota, quotaSeg) + ' del Prezzo pagato dal pilota (IVA compresa) per ogni Prenotazione svolta, più IVA sulla quota. Nessuna quota sulle prenotazioni fuori dal Portale, su QR e KeiBox Rental, sui No-show segnati entro ' + c.no_show_ore + ' ore e sulle prenotazioni annullate'],
-      ['No-show (art. 6.3)', 'Nessuna quota se l\'assenza è registrata nel Manager entro ' + c.no_show_ore + ' ore dall\'orario del turno; oltre, quota dovuta. Extra KeiPRO (video on-board grezzo ' + euro(c.extra.grezzo) + ', montato ' + euro(c.extra.montato) + ', IVA inclusa): incasso interamente di KeiPRO (art. 6.5). Rental: ' + euro(c.qr_abbonamento) + qrIva + ' al Paddocker per ogni abbonamento dal suo QR, su fattura del Paddocker a KeiPRO (art. 6.6). Nessun periodo gratuito né sconto sul listino (art. 7.3)']] },
+      ['No-show (art. 6.3)', 'Nessuna quota se l\'assenza è registrata nel Manager entro ' + c.no_show_ore + ' ore dall\'orario del turno; oltre, quota dovuta. Extra KeiPRO (video on-board grezzo ' + euro(c.extra.grezzo) + ', montato ' + euro(c.extra.montato) + ', IVA inclusa): incasso interamente di KeiPRO (art. 6.5). Rental: ' + euro(c.qr_abbonamento) + qrIva + ' al Paddocker per ogni abbonamento dal suo QR, su fattura del Paddocker a KeiPRO (art. 6.6). ' + (sc ? 'Canone: ' + scTesto + ' (art. 7.3); nessuno sconto sulle quote' : 'Nessun periodo gratuito né sconto sul listino (art. 7.3)')]] },
     { k: 'tab', col: [1, 1], righe: [['Firma KeiPRO ' + linea, 'Firma del Paddocker ' + linea]] });
 
   B.push({ k: 'pagina' }, { k: 'occhiello', t: '— Allegato B · Parte integrante del Contratto' },
