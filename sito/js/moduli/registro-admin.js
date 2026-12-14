@@ -32,6 +32,7 @@ import contrattiPaddocker from './admin/contratti-paddocker.js';
 import scout from './admin/scout.js';
 import contrattiProfessionisti from './admin/contratti-professionisti.js';
 import listini from './admin/listini.js';
+import { scoutPiste, documentiPiste, documentiPro, documentiScout } from './admin/area-partner.js';
 import { h, ICONE } from '../core/ui.js';
 import { ICONE_KP } from './admin/_kp.js';
 import { CONFIG } from '../config.js';
@@ -45,7 +46,7 @@ const g = (m, gruppo, titolo) => ({ ...m, gruppo, titolo: titolo || m.titolo });
 
 export const MODULI_ADMIN = [
   controlRoom, approvazioni, ecosistema, g(home, undefined, 'Decisioni'),
-  persone, g(partner, 'Persone', 'Circuiti'), professionistiDir, richiestePiste, contrattiPaddocker, scout, contrattiProfessionisti, listini,
+  persone, g(partner, 'Persone', 'Circuiti'), professionistiDir, richiestePiste, contrattiPaddocker, scout, contrattiProfessionisti, listini, scoutPiste, documentiPiste, documentiPro, documentiScout,
   soldi, g(economia, 'Soldi', 'Gare e KeiPaddock'), resaPisteSez, g(calendarioPagamenti, 'Soldi'), prezzi,
   social, g(comunicazioni, 'Comunicazione'), sagome, ...MODULI_KLP, ikbCircuiti, preventivi,
   squadra, g(operativita, 'Sistema'), g(catalogo, 'Sistema'), g(conformita, 'Sistema'), g(configurazione, 'Sistema'),
@@ -56,6 +57,9 @@ export const MODULI_ADMIN = [
    stessi indirizzi #/admin/<sezione> e stessi permessi; cambia solo come si raggiungono.
    La prova «nessuna pagina persa» (tests/dashboard.spec.js) controlla che ogni sezione di permessi.js stia in un blocco. */
 const IC_CR = 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 12l4-4M12 7v1M7 12h1M16 12h1';
+const IC_PRO = 'M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z';
+const IC_SCOUT = 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-5-5';
+const IC_KLB = 'M12 3l2.6 5.3 5.9.9-4.2 4.1 1 5.8L12 16.4 6.7 19.1l1-5.8-4.2-4.1 5.9-.9z';
 const AREE_DASHBOARD = [
   { id: 'b0', n: '0', titolo: 'Control Room', breve: 'Control', icona: IC_CR,
     sezioni: [['control-room', 'Control Room'], ['ecosistema', 'Stato dell’ecosistema'], ['home', 'Decisioni e anomalie']] },
@@ -63,11 +67,18 @@ const AREE_DASHBOARD = [
     sezioni: [['approvazioni', 'Approvazioni'], ['klp-soldi', 'Abbonamenti'], ['calendario-pagamenti', 'Calendario pagamenti'], ['soldi', 'Entrate e quote'], ['resa-piste', 'Resa delle piste'], ['economia', 'Gare e KeiPaddock'], ['preventivi', 'Preventivi']] },
   { id: 'b2', n: '2', titolo: 'Prodotti e Hardware', breve: 'Prodotti', icona: ICONE.catalogo,
     sezioni: [['klp-oggi', 'KartLab Pro'], ['klp-piste', 'Piste e gare'], ['klp-tecnica', 'Telai, motori e sistema'], ['ikb-circuiti', 'KeiPaddock e Manager'], ['catalogo', 'Catalogo']] },
-  { id: 'b3', n: '3', titolo: 'Partner e Commerciale', breve: 'Piste', icona: ICONE.partner,
-    sezioni: [['partner', 'Piste e partner'], ['persone', 'Programma piste'], ['professionisti-dir', 'Professionisti'], ['richieste-piste', 'Richieste delle piste'], ['contratti-paddocker', 'Contratti Paddocker'], ['scout', 'Scout'], ['contratti-professionisti', 'Contratti Professionisti'], ['listini', 'Listini'], ['prezzi', 'Piani e prezzi'], ['sagome', 'QR, roll-up e banner']] },
-  { id: 'b4', n: '4', titolo: 'Piloti, Comunicazioni, Marketing ed Eventi', breve: 'Messaggi', icona: ICONE_KP.social,
+  // AREA-02 (Salvo 14/12/2026 18:50): «Piste, professionisti, scout e kartlabber devono avere sezioni dedicate»
+  { id: 'b3', n: '3', titolo: 'Piste', breve: 'Piste', icona: ICONE.partner,
+    sezioni: [['partner', 'Piste e partner'], ['persone', 'Programma piste'], ['richieste-piste', 'Richieste delle piste'], ['contratti-paddocker', 'Contratti Paddocker'], ['documenti-piste', 'Fatture e documenti'], ['listini', 'Listini'], ['prezzi', 'Piani e prezzi'], ['sagome', 'QR, roll-up e banner']] },
+  { id: 'b6', n: '4', titolo: 'Professionisti', breve: 'Pro', icona: IC_PRO,
+    sezioni: [['professionisti-dir', 'Professionisti'], ['contratti-professionisti', 'Contratti Professionisti'], ['documenti-pro', 'Fatture e documenti']] },
+  { id: 'b7', n: '5', titolo: 'Scout', breve: 'Scout', icona: IC_SCOUT,
+    sezioni: [['scout', 'Scout e accordi'], ['scout-piste', 'Piste segnalate e commissioni'], ['documenti-scout', 'Fatture e documenti']] },
+  { id: 'b8', n: '6', titolo: 'KartLabber', breve: 'KartLabber', icona: IC_KLB,
+    sezioni: [['klp-kartlabber', 'KartLabber']] },
+  { id: 'b4', n: '7', titolo: 'Piloti, Comunicazioni, Marketing ed Eventi', breve: 'Messaggi', icona: ICONE_KP.social,
     sezioni: [['klp-persone', 'Piloti e team'], ['klp-comunicazione', 'Posta e messaggi'], ['comunicazioni', 'Avvisi e libreria'], ['social', 'Social'], ['klp-sito', 'Sito e blog']] },
-  { id: 'b5', n: '5', titolo: 'Configurazione, Sicurezza, Legale e Privacy', breve: 'Sistema', icona: ICONE_KP.squadra,
+  { id: 'b5', n: '8', titolo: 'Configurazione, Sicurezza, Legale e Privacy', breve: 'Sistema', icona: ICONE_KP.squadra,
     sezioni: [['squadra', 'Squadra e ruoli'], ['configurazione', 'Configurazione'], ['operativita', 'Incidenti e qualità'], ['conformita', 'Privacy e conformità']] },
 ];
 /* ═════════ admin.keipaddock.com · gestione delle piste (ADMIN-PISTE-01, Salvo 13/12/2026 10:23) ═════════
@@ -76,17 +87,21 @@ const AREE_DASHBOARD = [
    Manager come amministratore, richieste, professionisti, catalogo KeiPRO, QR e grafica, resoconti economici per pista. */
 const AREE_PISTE = [
   { id: 'p1', n: '1', titolo: 'Piste', breve: 'Piste', icona: ICONE.partner,
-    sezioni: [['ikb-circuiti', 'Piste, servizi e nuovi profili'], ['partner', 'Contratti e stato'], ['contratti-paddocker', 'Contratti Paddocker'], ['scout', 'Scout'], ['listini', 'Listini'], ['richieste-piste', 'Richieste delle piste'], ['sagome', 'QR, roll-up e banner']] },
-  { id: 'p2', n: '2', titolo: 'Servizi ed eventi KeiPRO', breve: 'Servizi', icona: ICONE.catalogo,
-    sezioni: [['catalogo', 'Catalogo dei servizi'], ['professionisti-dir', 'Professionisti'], ['contratti-professionisti', 'Contratti Professionisti']] },
-  { id: 'p3', n: '3', titolo: 'Resoconti economici', breve: 'Soldi', icona: ICONE_KP.soldi,
+    sezioni: [['ikb-circuiti', 'Piste, servizi e nuovi profili'], ['partner', 'Contratti e stato'], ['contratti-paddocker', 'Contratti Paddocker'], ['documenti-piste', 'Fatture e documenti'], ['listini', 'Listini'], ['richieste-piste', 'Richieste delle piste'], ['sagome', 'QR, roll-up e banner']] },
+  { id: 'p4', n: '2', titolo: 'Professionisti', breve: 'Pro', icona: IC_PRO,
+    sezioni: [['professionisti-dir', 'Professionisti'], ['contratti-professionisti', 'Contratti Professionisti'], ['documenti-pro', 'Fatture e documenti']] },
+  { id: 'p5', n: '3', titolo: 'Scout', breve: 'Scout', icona: IC_SCOUT,
+    sezioni: [['scout', 'Scout e accordi'], ['scout-piste', 'Piste segnalate e commissioni'], ['documenti-scout', 'Fatture e documenti']] },
+  { id: 'p2', n: '4', titolo: 'Servizi ed eventi KeiPRO', breve: 'Servizi', icona: ICONE.catalogo,
+    sezioni: [['catalogo', 'Catalogo dei servizi']] },
+  { id: 'p3', n: '5', titolo: 'Resoconti economici', breve: 'Soldi', icona: ICONE_KP.soldi,
     sezioni: [['resa-piste', 'Resa di ogni pista'], ['calendario-pagamenti', 'Calendario pagamenti'], ['preventivi', 'Preventivi']] },
 ];
 export const VARIANTE_PISTE = CONFIG.variante === 'piste';
 export const AREE_ADMIN = VARIANTE_PISTE ? AREE_PISTE : AREE_DASHBOARD;
 export const SEZIONE_INIZIALE = VARIANTE_PISTE ? 'ikb-circuiti' : 'control-room';
-/** Telefono: barra in basso Control Room · Economia · Piste · Messaggi · Altro (admin: Piste · Servizi · Soldi). */
-export const PRINCIPALI = VARIANTE_PISTE ? ['p1', 'p2', 'p3'] : ['b0', 'b1', 'b3', 'b4'];
+/** Telefono: barra in basso Control Room · Economia · Piste · Messaggi · Altro (admin: Piste · Pro · Scout · Soldi). */
+export const PRINCIPALI = VARIANTE_PISTE ? ['p1', 'p4', 'p5', 'p3'] : ['b0', 'b1', 'b3', 'b4'];
 /** Nella variante delle piste: la sezione appartiene a admin.keipaddock.com? */
 export const inVariante = (sez) => !VARIANTE_PISTE || AREE_PISTE.some(a => a.sezioni.some(([id]) => id === sez));
 export const areaDi = (sez) => AREE_ADMIN.find(a => a.sezioni.some(([id]) => id === sez));

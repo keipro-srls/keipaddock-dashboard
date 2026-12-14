@@ -109,6 +109,11 @@ function schedaScout(c, x) {
       h('b', { stile: 'font-size:17px' }, x.codice_scout + ' · ' + d.nome), stato(...(STATO_S[x.stato] || ['neu', x.stato]))),
     h('span', { class: 'testo2' }, [A.FORME[d.forma], d.zona, d.inizio_prova ? 'prova dal ' + A.dataIt(d.inizio_prova) : null].filter(Boolean).join(' · ')),
     h('span', { class: 'testo2' }, [d.telefono, d.email, d.pec].filter(Boolean).join(' · ') || 'Nessun contatto'),
+    // SCOUT-LINK-01: codice e link personale, da copiare per lo Scout
+    h('span', { 'data-link-scout': A.linkScout(x.codice_scout) }, 'Link personale: ',
+      h('a', { href: A.linkScout(x.codice_scout), target: '_blank', rel: 'noopener' }, A.linkScout(x.codice_scout)), ' ',
+      h('button', { class: 'btn', type: 'button', 'data-copia-link': x.codice_scout, onClick: (e) => { const b = e.currentTarget;
+        navigator.clipboard.writeText(A.linkScout(x.codice_scout)).then(() => { b.textContent = 'Copiato'; }, () => { b.textContent = 'Copia non riuscita'; }); } }, 'Copia')),
     x.motivo ? h('span', { class: 'testo2' }, 'Motivo: ' + x.motivo) : null,
     (x.mancanti || []).length ? h('span', { class: 'piccolo', 'data-mancanti': '1' }, 'Per approvare l\'accordo mancano: ' + x.mancanti.join(', ')) : null,
     acc.length ? h('div', { stile: 'display:flex;flex-direction:column;gap:4px' }, acc.map(k => h('div', { stile: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap' },
@@ -275,7 +280,7 @@ export default {
     const schede = [['nuovo', st.modifica ? 'Nuova revisione' : 'Nuovo accordo'], ['accordi', 'Archivio' + (st.accordi ? ' · ' + st.accordi.length : '')],
       ['scout', 'Scout' + (st.elenco ? ' · ' + st.elenco.length : '')], ['condizioni', 'Condizioni del testo']];
     return h('div', { class: 'kp', stile: 'display:flex;flex-direction:column;gap:12px' },
-      testa('Partner e Commerciale', 'Scout', 'Chi segnala piste e clienti a KeiPRO con l\'Accordo Scout: commissioni sul netto incassato, standard da Listini e modificabili per ogni accordo. Qui la scheda di ogni Scout, gli accordi dal modello approvato e le condizioni. Il PDF si scarica e si firma in Direzione.'),
+      testa('Scout', 'Scout e accordi', 'Chi segnala piste e clienti a KeiPRO con l\'Accordo Scout: commissioni sul netto incassato, standard da Listini e modificabili per ogni accordo. Qui la scheda di ogni Scout, gli accordi dal modello approvato e le condizioni. Il PDF si scarica e si firma in Direzione.'),
       FS.reale() ? null : h('p', { class: 'piccolo' }, 'Dati dimostrativi: gli Scout veri si gestiscono su dashboard.keipaddock.com.'),
       st.esito ? h('div', { class: 'esito', role: 'status', stile: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap' }, st.esito, st.ultimo ? pdf(c, st.ultimo) : null) : null,
       st.errore ? h('div', { class: 'avviso', role: 'alert' }, st.errore) : null,

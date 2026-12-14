@@ -7,6 +7,10 @@ import { partitaIvaValida, codiceFiscaleValido, emailValida, telefonoValido, dat
 
 export { dataIt, codiceContratto };
 
+/** SCOUT-LINK-01 (Salvo, 14/12/2026): link personale dello Scout, con il Codice Scout. Stesso formato di keipaddock._scout_link();
+ *  l'accordo usa quello salvato nei suoi dati al momento della bozza (dati.link_scout). */
+export const linkScout = (codice) => (codice ? 'https://keipaddock.com/?scout=' + encodeURIComponent(codice) : '');
+
 /** Termini tra parentesi del modello: [chiave, articolo, cosa, unità, proposta del modello]. */
 export const TERMINI = [
   ['attribuzione_mesi', 'Art. 5.1', 'Mesi entro cui il Cliente segnalato sottoscrive', 'mesi', '[6]'],
@@ -162,7 +166,8 @@ export function componi(x) {
       ['Sede o residenza', V(d.sede, '[_____]'), ''],
       ['Legale rappresentante', soc ? (d.rappresentante && d.carica ? d.rappresentante + ' · ' + d.carica : '[nome e cognome · carica]') : x.dati ? '—' : '[nome e cognome · carica]', 'Solo per le società'],
       ['PEC · email · telefono', V(contatti, '[_____]'), 'Indirizzo per le comunicazioni dell\'art. 17'],
-      ['Codice Scout', V(d.codice_scout, '[_____]'), 'Assegnato da KeiPRO · art. 5'],
+      ['Codice Scout', V(d.codice_scout, '[_____]'), 'Assegnato da KeiPRO · art. 1.3 e 5'],
+      ['Link personale dello Scout', V(d.link_scout || linkScout(d.codice_scout), 'https://keipaddock.com/?scout=[_____]'), 'Contiene il Codice Scout · art. 1.3'],
       ['Zona di lavoro indicativa', V(d.zona, '[_____]'), 'Non esclusiva · art. 10'],
       ['IBAN per il pagamento delle commissioni', V(d.iban, '[_____]'), 'Art. 8'],
       ['Data di inizio del periodo di prova', d.inizio_prova ? dataIt(d.inizio_prova) : '[GG/MM/AAAA]', 'Art. 15'],
@@ -183,7 +188,7 @@ export function componi(x) {
     { k: 'art', t: "Art. 1 · Definizioni" },
     P("1.1 Cliente: la pista (Paddocker) o la persona, il team o l'impresa che sottoscrive un servizio di KeiPRO a seguito della segnalazione dello Scout, attribuito allo Scout secondo l'art. 5."),
     P("1.2 Pista portata: la pista che sottoscrive il Contratto Paddocker di KeiPRO ed è attribuita allo Scout."),
-    P("1.3 Codice Scout: il codice personale assegnato da KeiPRO allo Scout, con cui sono tracciati i Clienti, i QR delle Piste portate e gli acquisti fatti con il codice."),
+    P("1.3 Codice Scout: il codice personale assegnato da KeiPRO allo Scout, con cui sono tracciati i Clienti, i QR delle Piste portate e gli acquisti fatti con il codice. Link personale: l'indirizzo keipaddock.com assegnato da KeiPRO allo Scout, che contiene il Codice Scout; gli acquisti fatti partendo dal Link personale valgono come acquisti fatti con il Codice Scout. Codice Scout e Link personale sono indicati nella Tabella delle variabili."),
     P("1.4 Netto incassato: l'importo effettivamente incassato da KeiPRO dal Cliente, al netto di IVA, commissioni di pagamento (Stripe, App Store, Google Play), rimborsi, storni, sconti legati al codice e importi riconosciuti alla pista dal suo Contratto Paddocker (abbonamenti nati dal QR e quota sui pass 24 ore)."),
     P("1.5 Prodotti: canone KeiPaddock (piani Paddock e Paddock Live), quota sulle prenotazioni KeiPaddock, abbonamenti e pass KartLab Rental, abbonamenti KartLab Pro, Team, Factory, KLP Broadcast per campionati ed eventi, piani per i professionisti su KeiPaddock."),
     P("1.6 Data di firma della pista: la data in cui la Pista portata firma il Contratto Paddocker."),

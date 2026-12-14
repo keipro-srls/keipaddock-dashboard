@@ -238,7 +238,7 @@ export default {
     carica(c);
     const schede = [['nuovo', st.modifica ? 'Nuova revisione' : 'Nuovo contratto'], ['archivio', 'Archivio' + (st.elenco ? ' · ' + st.elenco.length : '')], ['condizioni', 'Condizioni del testo']];
     return h('div', { class: 'kp', stile: 'display:flex;flex-direction:column;gap:12px' },
-      testa('Partner e Commerciale', 'Contratti Professionisti', 'Contratto Professionista KeiPaddock dal modello approvato: compili il professionista, le piste, il piano e la decorrenza; prezzi standard da Listini, modificabili per ogni contratto. Il PDF si scarica e si firma in Direzione.'),
+      testa('Professionisti', 'Contratti Professionisti', 'Contratto Professionista KeiPaddock dal modello approvato: compili il professionista, le piste, il piano e la decorrenza; prezzi standard da Listini, modificabili per ogni contratto. Il PDF si scarica e si firma in Direzione.'),
       reale() ? null : h('p', { class: 'piccolo' }, 'Dati dimostrativi: i contratti veri si generano su dashboard.keipaddock.com.'),
       st.esito ? h('div', { class: 'esito', role: 'status', stile: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap' }, st.esito, st.ultimo ? pdf(c, st.ultimo) : null) : null,
       st.errore ? h('div', { class: 'avviso', role: 'alert' }, st.errore) : null,

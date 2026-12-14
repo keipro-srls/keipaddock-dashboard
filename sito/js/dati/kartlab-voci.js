@@ -7,12 +7,14 @@
 
 export const GRUPPI_KLP = [
   { id: 'klp-oggi', titolo: 'Situazione', voci: ['panoramica', 'statistiche', 'sessioni'] },
-  { id: 'klp-persone', titolo: 'Piloti e team', voci: ['utenti', 'beta', 'codici', 'team', 'scout', 'amici', 'lead', 'gokart'] },
+  { id: 'klp-persone', titolo: 'Piloti e team', voci: ['utenti', 'beta', 'codici', 'team', 'amici', 'lead', 'gokart'] },
   { id: 'klp-soldi', titolo: 'Abbonamenti', voci: ['abbonamenti', 'fondatori'] },
   { id: 'klp-comunicazione', titolo: 'Messaggi e notifiche', voci: ['news', 'email', 'whatsapp', 'messaggi', 'chat', 'campione', 'videochiamate', 'richieste'] },
   { id: 'klp-sito', titolo: 'Social e sito', voci: ['social', 'blog', 'pagine'] },
   { id: 'klp-piste', titolo: 'Piste e gare', voci: ['piste', 'tracciati', 'pistecoda', 'gare', 'classifiche'] },
   { id: 'klp-tecnica', titolo: 'Tecnica e sistema', voci: ['telai', 'motori', 'sistema'] },
+  // AREA-02 (14/12/2026): gli ambasciatori di KartLab Pro hanno il loro blocco nel menu (prima erano «KLP Scout» in Piloti e team)
+  { id: 'klp-kartlabber', titolo: 'KartLabber', voci: ['scout'] },
 ];
 
 const P = 'pers';
@@ -37,7 +39,7 @@ export const VOCI_KLP = {
   codici: { t: 'Codici beta', tab: 'beta_codici', sel: 'codice,livello,giorni,max_usi,usati,attivo,note,created_at', ord: 'created_at.desc', cerca: ['codice', 'note'],
     col: [['codice', 'Codice'], ['attivo', 'Attivo', 'bool'], ['livello', 'Livello', 'num'], ['giorni', 'Giorni', 'num'], ['usati', 'Usati', 'num'], ['max_usi', 'Massimo', 'num'], ['note', 'Note', 'lung']] },
   team: { t: 'Team', rpc: 'admin_team', sotto: 'Team, posti e chi paga.' },
-  scout: { t: 'KLP Scout', rpc: 'admin_scout', cerca: ['nome', 'zona', 'codice'],
+  scout: { t: 'KartLabber', rpc: 'admin_scout', cerca: ['nome', 'zona', 'codice'],
     col: [['nome', 'Scout'], ['codice', 'Codice'], ['zona', 'Zona'], ['attivo', 'Attivo', 'bool'], ['iscritti', 'Iscritti', 'num'], ['paganti', 'Paganti', 'num'], ['pagato_cent', 'Pagato', 'eur'], ['telefono', 'Telefono', P]] },
   amici: { t: 'Invita un amico', rpc: 'admin_amici', sotto: 'Inviti e premi (1 mese di Pro).' },
   lead: { t: 'Contatti Meta', tab: 'lead_meta', sel: 'id,creato,nome,email,telefono,cronometro,categoria,campagna,mandato_il,nota', ord: 'creato.desc', cerca: ['nome', 'campagna'],

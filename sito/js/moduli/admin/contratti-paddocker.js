@@ -343,7 +343,7 @@ export default {
     carica(c);
     const schede = [['nuovo', st.modifica ? 'Nuova revisione' : 'Nuovo contratto'], ['archivio', 'Archivio' + (st.elenco ? ' · ' + st.elenco.length : '')], ['condizioni', 'Condizioni del testo']];
     return h('div', { class: 'kp', stile: 'display:flex;flex-direction:column;gap:12px' },
-      testa('Partner e Commerciale', 'Contratti Paddocker', 'Contratto di adesione a KeiPaddock dal modello approvato: compili la pista, il piano, la quota e l\'attivazione; il testo delle clausole non cambia. Il PDF si scarica e si firma in Direzione.'),
+      testa('Piste', 'Contratti Paddocker', 'Contratto di adesione a KeiPaddock dal modello approvato: compili la pista, il piano, la quota e l\'attivazione; il testo delle clausole non cambia. Il PDF si scarica e si firma in Direzione.'),
       FC.reale() ? null : h('p', { class: 'piccolo' }, 'Dati dimostrativi: i contratti veri si generano su dashboard.keipaddock.com.'),
       st.esito ? h('div', { class: 'esito', role: 'status', stile: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap' }, st.esito, st.ultimo ? pdf(c, st.ultimo) : null) : null,
       st.errore ? h('div', { class: 'avviso', role: 'alert' }, st.errore) : null,

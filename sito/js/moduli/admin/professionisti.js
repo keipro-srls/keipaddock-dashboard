@@ -96,7 +96,7 @@ function scheda(c, p) {
 export default {
   id: 'professionisti-dir', titolo: 'Professionisti', icona: 'M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18v3h3l6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z', gruppo: 'Persone',
   render(c) {
-    const T = testa('Partner e Commerciale', 'Professionisti', 'Meccanici, team, coach e fotografi affiliati a KeiPRO. Si affiliano da keipaddock.com o li crea la Direzione da qui; decide e rimuove la Direzione.');
+    const T = testa('Professionisti', 'Professionisti', 'Meccanici, team, coach e fotografi affiliati a KeiPRO. Si affiliano da keipaddock.com o li crea la Direzione da qui; decide e rimuove la Direzione.');
     if (!(c.sessione && c.sessione.interno === 'dir') && !(c.sessione && c.sessione.interno === 'adm')) return h('div', { class: 'kp' }, T, h('p', { class: 'testo2' }, 'Le affiliazioni le vede solo la Direzione.'));
     const l = c.F.professionistiDirezione ? c.F.professionistiDirezione(c.sessione) : null;
     if (l === undefined) return h('div', { class: 'kp' }, T, h('p', { class: 'testo2', role: 'status' }, 'Caricamento…'));

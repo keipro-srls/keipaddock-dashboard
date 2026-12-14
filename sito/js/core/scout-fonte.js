@@ -2,7 +2,7 @@
 // che ricontrollano tutto e decidono i permessi); senza, una copia dimostrativa in memoria con le stesse regole.
 import * as RM from './remoto.js';
 import { CONFIG } from '../config.js';
-import { condizioniBase, condizioniComplete, controllaScout, datiMancanti, codiceContratto, condizioniDi, erroreCommissioni, erroreTermini } from './accordo-scout.js';
+import { condizioniBase, condizioniComplete, controllaScout, datiMancanti, codiceContratto, condizioniDi, erroreCommissioni, erroreTermini, linkScout } from './accordo-scout.js';
 
 export const reale = () => CONFIG.modo === 'reale';
 
@@ -63,7 +63,7 @@ const demo = {
     direzione(s); const x = vivo(scout); if (!x) return { ok: false, motivo: 'Scout non trovato' };
     const err = (comm ? erroreCommissioni(comm) : null) || (termini ? erroreTermini(termini) : null); if (err) return { ok: false, motivo: err };
     const anno = +oggiRoma().slice(0, 4), n = D.contAcc[anno] = (D.contAcc[anno] || 0) + 1;
-    const a = { id: 'sa' + anno + n, codice: codiceContratto(anno, n), anno, numero: n, scout_id: x.id, dati: { ...copia(x.dati), codice_scout: x.codice_scout }, keipro: { ...D.keipro },
+    const a = { id: 'sa' + anno + n, codice: codiceContratto(anno, n), anno, numero: n, scout_id: x.id, dati: { ...copia(x.dati), codice_scout: x.codice_scout, link_scout: linkScout(x.codice_scout) }, keipro: { ...D.keipro },
       condizioni_versione: ultima().versione, commissioni: diverse(comm), termini: diversiT(termini), revisione: 0, data_revisione: oggiRoma(), stato: 'Bozza', creato_il: new Date().toISOString(), approvato_il: null, per_firma_il: null };
     D.accordi.unshift(a); return { ok: true, accordo: conAcc(a) };
   },
@@ -72,7 +72,7 @@ const demo = {
     const err = (comm ? erroreCommissioni(comm) : null) || (termini ? erroreTermini(termini) : null); if (err) return { ok: false, motivo: err };
     if (a.stato !== 'Bozza') return { ok: false, motivo: 'Si aggiornano solo le bozze' };
     const x = vivo(a.scout_id); if (!x) return { ok: false, motivo: 'Lo Scout è stato rimosso' };
-    Object.assign(a, { dati: { ...copia(x.dati), codice_scout: x.codice_scout }, keipro: { ...D.keipro }, condizioni_versione: ultima().versione, commissioni: diverse(comm || a.commissioni), termini: diversiT(termini || a.termini), revisione: a.revisione + 1, data_revisione: oggiRoma() });
+    Object.assign(a, { dati: { ...copia(x.dati), codice_scout: x.codice_scout, link_scout: linkScout(x.codice_scout) }, keipro: { ...D.keipro }, condizioni_versione: ultima().versione, commissioni: diverse(comm || a.commissioni), termini: diversiT(termini || a.termini), revisione: a.revisione + 1, data_revisione: oggiRoma() });
     return { ok: true, accordo: conAcc(a) };
   },
   async statoAccordo(s, id, st, motivo) {

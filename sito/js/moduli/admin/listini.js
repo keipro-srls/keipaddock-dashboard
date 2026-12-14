@@ -123,7 +123,7 @@ export default {
   render(c) {
     carica(c);
     return h('div', { class: 'kp', stile: 'display:flex;flex-direction:column;gap:12px' },
-      testa('Partner e Commerciale', 'Listini', 'I prezzi standard di piste, professionisti e Scout. Ogni contratto nuovo parte da qui e nel suo generatore puoi cambiarli per quel contratto. Una versione salvata vale per i contratti nuovi; quelli già generati restano con la loro.'),
+      testa('Piste', 'Listini', 'I prezzi standard di piste, professionisti e Scout. Ogni contratto nuovo parte da qui e nel suo generatore puoi cambiarli per quel contratto. Una versione salvata vale per i contratti nuovi; quelli già generati restano con la loro.'),
       FC.reale() ? null : h('p', { class: 'piccolo' }, 'Dati dimostrativi: i listini veri sono su dashboard.keipaddock.com.'),
       st.esito ? h('div', { class: 'esito', role: 'status' }, st.esito) : null,
       st.errore ? h('div', { class: 'avviso', role: 'alert' }, st.errore) : null,

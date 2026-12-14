@@ -7,7 +7,7 @@ const STATI = ['Nuova', 'Contattata', 'Entrata', 'Archiviata'];
 export default {
   id: 'richieste-piste', titolo: 'Richieste delle piste', icona: 'M12 5v14M5 12h14', gruppo: 'Persone',
   render(c) {
-    const T = testa('Partner e Commerciale', 'Richieste delle piste', 'Le piste che chiedono di entrare da keipaddock.com. Le richiami tu: il contatto è quello che hanno lasciato.');
+    const T = testa('Piste', 'Richieste delle piste', 'Le piste che chiedono di entrare da keipaddock.com. Le richiami tu: il contatto è quello che hanno lasciato.');
     if (!(c.sessione && ['dir', 'adm'].includes(c.sessione.interno))) return h('div', { class: 'kp' }, T, h('p', { class: 'testo2' }, 'Le richieste le vede solo la Direzione.'));
     const l = c.F.richiestePiste ? c.F.richiestePiste() : null;
     if (l === undefined) return h('div', { class: 'kp' }, T, h('p', { class: 'testo2', role: 'status' }, 'Caricamento…'));
