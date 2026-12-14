@@ -197,7 +197,7 @@ function vTutti(parti, c) {
   if (!fn) return [scelta];
   const k = 'tutti:' + tipo + ':' + id; carica(k, fn[0], fn[1], c);
   const d = ST.dati[k], g = gruppi.find(x => x[0] === tipo), x = g && g[2].find(y => String(y.id) === id);
-  return [scelta, h('h2', { class: 'ar-chi' }, (x ? g[3](x) + ' · ' : '') + { pista: 'Pista', pro: 'Professionista', scout: 'Scout', kartlabber: 'KartLabber' }[tipo]),
+  return [scelta, tipo === 'pista' ? h('p', null, h('a', { class: 'btn pieno', href: '#/p/' + id + '/oggi', 'data-gestisci': '' }, 'Gestisci questa pista')) : null, h('h2', { class: 'ar-chi' }, (x ? g[3](x) + ' · ' : '') + { pista: 'Pista', pro: 'Professionista', scout: 'Scout', kartlabber: 'KartLabber' }[tipo]),
     !d ? h('p', { role: 'status' }, 'Carico…') : d.errore ? h('p', { class: 'errore', role: 'alert' }, 'Area non letta: ' + d.errore) : fn[2](d)];
 }
 
@@ -206,6 +206,7 @@ export function renderArea({ parti, sessione, ridisegna, esci, logo, dir }) {
   const c = { ridisegna };
   if (ST.mia === undefined) { ST.mia = null; rpc('area_mia').then(r => { ST.mia = r || {}; ridisegna(); }, e => { ST.mia = { errore: e.message }; ridisegna(); }); }
   const testa = h('header', { class: 'ar-testa' }, h('a', { class: 'ar-logo', href: '#/area' }, h('img', { src: logo, alt: 'KeiPaddock', width: 153, height: 22 }), h('span', null, 'Manager')),
+    (sessione.membri || []).length ? h('a', { class: 'btn', href: '#/p/' + sessione.membri[0].partnerId + '/oggi', 'data-gestisci-piste': '' }, 'Gestisci le piste') : null,
     h('a', { class: 'btn', href: '#/area' }, 'Cambia'),
     h('button', { class: 'btn', type: 'button', onClick: esci }, icona(ICONE.esci, 16), ' Esci'));
   let corpo;
@@ -222,6 +223,7 @@ export function renderArea({ parti, sessione, ridisegna, esci, logo, dir }) {
         const carta = (href, tit, sotto, ext) => h('a', { href, target: ext ? '_blank' : null, rel: ext ? 'noopener' : null }, h('b', null, tit), h('span', null, sotto));
         corpo = [h('p', { class: 'ar-occ' }, sessione.nome || ''), h('h1', null, 'Cosa vuoi aprire?'), h('p', { class: 'ar-ruolo' }, 'Scegli dove entrare: sono le pagine vere, con i tuoi dati.'),
           h('div', { class: 'ar-scelta', 'data-scegli': '' },
+            dir && piste.length ? carta('#/p/' + piste[0].id + '/oggi', 'Gestisci le piste (' + piste.length + ')', 'Manager di ogni pista, come gestore: in alto scegli quale') : null,
             !dir && piste.length > 2 ? [carta('#/p/' + piste[0].id + '/oggi', 'Le tue piste (' + piste.length + ')', 'Manager delle piste: in alto scegli quale'),
               carta('#/area/pista/' + piste[0].id, 'Risultati delle piste', 'andamento, contratto e fatture, pista per pista')] : null,
             !dir && piste.length <= 2 ? piste.map(p => carta('#/p/' + p.id + '/oggi', p.nome, 'Manager della pista')) : null,
