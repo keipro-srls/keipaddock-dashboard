@@ -72,9 +72,10 @@ function modulo(c) {
       h('select', { 'data-campo-scout': 'forma', onChange: (e) => { q.forma = e.target.value; c.ridisegna(); } }, h('option', { value: '' }, 'Scegli'),
         Object.entries(A.FORME).map(([k, t]) => h('option', { value: k, selected: q.forma === k ? true : null }, t))),
       st.errori.forma ? h('span', { class: 'nota-ruolo', role: 'alert' }, st.errori.forma) : null),
+    // Salvo 14/12: serve l'indirizzo completo, non solo il comune
+    campo('sede', q.forma === 'societa' ? 'Indirizzo della sede legale' : 'Indirizzo di residenza', 'text', { maxlength: 160, placeholder: 'Via e numero civico, CAP, comune (provincia)' }),
     h('div', { stile: 'display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px' },
       q.forma === 'persona' ? null : campo('piva', 'Partita IVA', 'text', { inputmode: 'numeric' }), campo('cf', 'Codice fiscale'),
-      campo('sede', q.forma === 'persona' ? 'Residenza' : 'Sede'),
       ...(q.forma === 'societa' ? [campo('rappresentante', 'Legale rappresentante'), campo('carica', 'Carica')] : []),
       campo('pec', 'PEC', 'email'), campo('email', 'Email', 'email'), campo('telefono', 'Telefono', 'tel'),
       campo('zona', 'Zona di lavoro indicativa'), campo('iban', 'IBAN per le commissioni'), campo('inizio_prova', 'Inizio del periodo di prova', 'date')),

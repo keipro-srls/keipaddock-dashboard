@@ -101,6 +101,8 @@ export function controllaScout(q) {
   if (d.email && !emailValida(d.email)) e.email = 'Email non valida';
   if (d.telefono && !telefonoValido(d.telefono)) e.telefono = 'Telefono non valido';
   if (d.iban && !ibanValido(d.iban)) e.iban = 'IBAN non valido';
+  // Salvo 14/12: indirizzo completo (via, numero, CAP, comune), non solo il comune
+  if (d.sede && !/\b\d{5}\b/.test(d.sede)) e.sede = 'Scrivi l\'indirizzo completo: via e numero civico, CAP e comune';
   if (d.inizio_prova && (!/^\d{4}-\d{2}-\d{2}$/.test(d.inizio_prova) || isNaN(new Date(d.inizio_prova + 'T12:00:00Z')))) e.inizio_prova = 'Data non valida';
   if (d.forma !== 'societa') { d.rappresentante = ''; d.carica = ''; }
   return { ok: !Object.keys(e).length, errori: e, dati: d };
@@ -230,7 +232,8 @@ export function componi(x) {
     P("8.1 Le commissioni si calcolano solo sul Netto incassato. Nessuna commissione è dovuta su importi non incassati, anche se fatturati."),
     P("8.2 Entro il " + N('riepilogo_giorno', '[10]') + " di ogni mese KeiPRO mette a disposizione dello Scout il riepilogo del mese precedente, con i Clienti attribuiti, il Netto incassato per Prodotto, le commissioni maturate e gli eventuali premi."),
     P("8.3 Lo Scout può contestare per iscritto singole voci entro " + N('contestazioni_giorni', '[X]') + " giorni dal ricevimento del riepilogo. Decorso il termine, il riepilogo si intende accettato."),
-    P("8.4 Lo Scout emette fattura o ricevuta a KeiPRO sulla base del riepilogo. KeiPRO paga con bonifico entro il 15 del mese successivo al ricevimento."),
+    // SCOUT-8.4 (Salvo 14/12 16:07): fattura con P.IVA, ricevuta con ritenuta d'acconto fino a 5.000 € l'anno senza
+    P("8.4 Lo Scout con partita IVA emette fattura a KeiPRO sulla base del riepilogo. Lo Scout senza partita IVA emette ricevuta per prestazione occasionale, con ritenuta d'acconto del 20% trattenuta da KeiPRO, finché i compensi dell'anno solare non superano 5.000 €; oltre questa soglia lo Scout apre la partita IVA o le Parti concordano per iscritto un'altra forma. KeiPRO paga con bonifico entro il 15 del mese successivo al ricevimento."),
     P("8.5 Se un importo su cui è stata pagata una commissione viene poi rimborsato o stornato, KeiPRO compensa la commissione corrispondente con i pagamenti successivi."),
     { k: 'art', t: "Art. 9 · Spese" },
     P("9.1 Lo Scout non ha diritto a compensi fissi, rimborsi spese o anticipi. Viaggi, telefono e ogni altra spesa della sua attività restano a suo carico."),
