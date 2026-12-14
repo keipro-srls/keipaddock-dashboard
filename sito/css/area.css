@@ -1,0 +1,64 @@
+/* AREA-04 · manager.keipaddock.com/#/area: i risultati di piste, professionisti, Scout e KartLabber. Token di KEI-GRA-09.1 dove ci sono. */
+.ar-testa{display:flex;align-items:center;gap:10px;padding:14px 20px;border-bottom:1px solid var(--line,#e5e7eb);position:sticky;top:0;background:var(--bg,#fff);z-index:5}
+.ar-testa .ar-logo{display:flex;align-items:center;gap:8px;margin-right:auto;text-decoration:none;color:inherit;font-weight:600}
+.ar-testa .ar-logo span{font-size:13px;opacity:.7}
+.ar-pagina{max-width:980px;margin:0 auto;padding:20px 20px 80px}
+.ar-pagina h1{font-size:34px;line-height:1.1;margin:4px 0 2px}
+.ar-occ{font-size:12px;letter-spacing:.06em;text-transform:uppercase;opacity:.6;margin:0}
+.ar-ruolo{opacity:.7;margin:0 0 14px}
+.ar-seg{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 18px}
+.ar-seg a{display:flex;flex-direction:column;padding:10px 14px;border:1px solid var(--line,#e5e7eb);border-radius:14px;text-decoration:none;color:inherit;min-width:140px}
+.ar-seg a[aria-current="page"]{border:2px solid currentColor}
+.ar-seg small{opacity:.6;font-size:12px}
+.ar-stato{margin:0 0 14px;opacity:.85}
+.ar-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:0 0 18px}
+.ar-tile{display:flex;flex-direction:column;gap:2px;padding:16px;border-radius:18px;background:var(--card2,#f3f4f6)}
+.ar-tile b{font-size:30px;font-weight:600;line-height:1.1}
+.ar-tile span{font-size:14px}
+.ar-tile small{font-size:12px;opacity:.65}
+.ar-sez{margin:22px 0}
+.ar-sez-tit{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:0 0 10px}
+.ar-sez-tit h2{font-size:20px;margin:0}
+.ar-sez-tit span{font-size:13px;opacity:.6}
+.ar-lista,.ar-carta{border:1px solid var(--line,#e5e7eb);border-radius:16px;overflow:hidden}
+.ar-carta{padding:16px}
+.ar-riga{display:flex;align-items:center;gap:12px;padding:12px 16px;border-top:1px solid var(--line,#e5e7eb)}
+.ar-riga:first-child{border-top:0}
+.ar-riga>span:not(.ar-spunta):not(.dx){display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
+.ar-riga small{font-size:12.5px;opacity:.7}
+.ar-riga .dx{margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;gap:2px;text-align:right}
+.ar-riga a.dx{flex-direction:row}
+.ok{color:var(--ok,#067647)!important;opacity:1!important}
+.no{color:var(--stop,#B42318)!important;opacity:1!important}
+.ar-spunta{width:22px;height:22px;border-radius:50%;border:2px solid var(--line,#d0d5dd);display:grid;place-items:center;flex:none}
+.ar-riga.fatto .ar-spunta{background:var(--ok,#067647);border-color:var(--ok,#067647);color:#fff}
+.ar-prog{height:8px;border-radius:8px;background:var(--card2,#f3f4f6);overflow:hidden;margin:0 0 12px}
+.ar-prog i{display:block;height:100%;background:var(--azione,#111)}
+.ar-barre{display:flex;align-items:flex-end;gap:8px;height:170px;margin:0 0 10px}
+.ar-barra{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:4px}
+.ar-barra i{display:block;width:100%;max-width:46px;border-radius:8px 8px 3px 3px;background:var(--azione,#111)}
+.ar-barra i.nd{background:transparent;border:1px dashed var(--line,#d0d5dd);height:4px!important}
+.ar-barra .v{font-size:12px;font-weight:600}
+.ar-barra .m{font-size:11.5px;opacity:.65}
+.ar-kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.ar-kv div{display:flex;flex-direction:column;gap:2px}
+.ar-kv small{font-size:12px;opacity:.65}
+.ar-comm{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-top:14px}
+.ar-comm div{display:flex;flex-direction:column;padding:10px;border-radius:12px;background:var(--card2,#f3f4f6)}
+.ar-comm b{font-size:20px}
+.ar-fasi{display:flex;gap:4px;margin-top:6px}
+.ar-fasi i{width:26px;height:5px;border-radius:4px;background:var(--line,#e5e7eb)}
+.ar-fasi i.on{background:var(--azione,#111)}
+.ar-vuoto{padding:16px;border:1px dashed var(--line,#d0d5dd);border-radius:16px;opacity:.8;margin:0}
+.ar-form,.ar-scegli{display:grid;gap:10px;max-width:640px}
+.ar-scegli{grid-template-columns:repeat(auto-fit,minmax(200px,1fr));max-width:none;margin:0 0 18px}
+.ar-chi{font-size:22px;margin:6px 0 14px}
+@media (max-width:600px){.ar-pagina h1{font-size:28px}.ar-tile b{font-size:24px}.ar-barre{gap:4px}}
+.ar-riga a.btn{align-self:center}
+.ar-riga a.btn{display:inline-flex;align-items:center;padding-top:8px;padding-bottom:8px}
+.ar-scelta{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:18px}
+.ar-scelta a{display:flex;flex-direction:column;gap:4px;padding:20px;border:1px solid var(--line,#e5e7eb);border-radius:18px;text-decoration:none;color:inherit}
+.ar-scelta a:hover{border-color:currentColor}
+.ar-scelta b{font-size:20px}
+.ar-scelta span{font-size:14px;opacity:.7}
+.ar-prova{padding:10px 14px;border-radius:12px;background:var(--card2,#f3f4f6);font-size:14px;margin:0 0 12px}
