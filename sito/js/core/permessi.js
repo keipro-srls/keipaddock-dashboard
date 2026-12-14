@@ -117,7 +117,7 @@ export function puoAdmin(sessione, azione) {
 }
 
 // ---------- Gestionale del partner (§4.1): cinque voci + Nuova e Sicurezza
-export const VOCI_GESTIONALE = ['facile', 'professionisti', 'oggi', 'calendario', 'prenotazioni', 'esiti', 'gare', 'mezzi', 'gestione', 'valore', 'resa', 'clienti', 'nuova', 'sicurezza', 'schermo', 'corse', 'accesso'];
+export const VOCI_GESTIONALE = ['facile', 'professionisti', 'oggi', 'calendario', 'prenotazioni', 'esiti', 'gare', 'mezzi', 'gestione', 'valore', 'resa', 'andamento', 'clienti', 'nuova', 'sicurezza', 'schermo', 'corse', 'accesso'];
 
 /**
  * Contesto con cui la sessione può entrare nel gestionale di un partner:
@@ -143,6 +143,7 @@ export function vedeVoceGestionale(ctx, voce) {
     if (voce === 'sicurezza') return false; // conferma dei limiti di sicurezza: mai delegabile (§6)
     if (voce === 'valore') return false;    // Valore da KeiPaddock: lo vede il circuito; KeiPRO ha il riepilogo in KeiPaddock
     if (voce === 'resa') return false;      // PADDOCK-RESA-01: lo vede la pista; KeiPRO ha la Dashboard
+    if (voce === 'andamento') return false; // GESTIONALI-01: contratto e fatture della pista, non per delega
     return true;
   }
   if (ctx.ruolo === 'titolare') return true;
@@ -153,6 +154,7 @@ export function vedeVoceGestionale(ctx, voce) {
   if (voce === 'gestione') return ctx.permessi.some(p => ['catalogo', 'rapporti', 'prezzi'].includes(p));
   if (voce === 'valore') return ctx.permessi.includes('rapporti');   // stessa regola di keipaddock.valore_ikerbs
   if (voce === 'resa') return ctx.permessi.includes('rapporti');     // stessa regola di keipaddock.resa_pista
+  if (voce === 'andamento') return ctx.permessi.includes('rapporti'); // stessa regola di keipaddock._puo_area_pista
   return true;
 }
 

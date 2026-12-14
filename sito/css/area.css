@@ -77,3 +77,6 @@
 .ar-logo-pro{height:44px;border-radius:8px}
 .ar-consenso{display:flex;gap:8px;align-items:flex-start;margin:12px 0}
 .ar-form .campo input,.ar-serv input,.ar-pal input{width:100%}
+/* GESTIONALI-01: dentro il guscio del Manager */
+.ar-g{max-width:980px;margin:0 auto}
+.ar-g-tit{font-size:28px;margin:4px 0 14px}

@@ -61,7 +61,8 @@ import { t, lingua, cambiaLingua, LINGUE } from './core/lingua.js';
 import portaleHome, { impostaTipo, impostaPiloti } from './moduli/portale/home.js';
 import portaleCircuito from './moduli/portale/circuito.js';
 import { cssPlus } from './moduli/portale/comune.js';
-import { renderArea, azzeraArea } from './moduli/area/area.js';   // AREA-04: manager.keipaddock.com/#/area
+import { renderArea, azzeraArea } from './moduli/area/area.js';
+import { renderGestionale } from './moduli/area/gestionali.js';   // GESTIONALI-01   // AREA-04: manager.keipaddock.com/#/area
 // T7: la prenotazione si scarica solo quando serve
 let portalePrenota = null, portalePagine = null, portaleGare = null;
 const PAGINE = ['servizi', 'app', 'piste', 'gruppi', 'scout', 'keipro', 'contatti', 'privacy', 'termini', 'cookie'];
@@ -222,6 +223,12 @@ function disegna() {
   sessione = sessione || caricaSessione();
   if (!sessione) { app.append(...[banda(), REALE ? accessoReale() : accesso.render({ profili: F.profili(), entra, logo })].filter(Boolean)); document.title = 'Accesso · KeiPaddock Manager'; return; }
   if (!parti.length) { location.replace(rottaPredefinita()); return; }
+  if (['pro', 'scout', 'kartlabber'].includes(parti[0])) {   // GESTIONALI-01: il gestionale di professionista, Scout e KartLabber
+    if (CONFIG.soloAdmin || CONFIG.variante === 'piste') { location.replace('#/admin/control-room'); return; }
+    document.body.classList.add('ikm'); cssPlus(); cssArea();
+    app.append(...renderGestionale({ tipo: parti[0], parti, sessione, ridisegna: disegna, esci, logo: logoKeipaddock(), banda: banda() }));
+    document.title = 'KeiPaddock Manager'; return;
+  }
   if (parti[0] === 'area') {   // AREA-04: i risultati di piste, professionisti, Scout e KartLabber; la Direzione «vede tutto»
     if (CONFIG.soloAdmin || CONFIG.variante === 'piste') { location.replace('#/admin/control-room'); return; }
     document.body.classList.add('ikm'); cssArea();
@@ -358,7 +365,7 @@ function gusciHost({ voci, attiva, contenuto, pid, g, ctxPartner }) {
       h('div', { class: 'host-carte' },
         h('a', { class: 'host-carta', href: '#/p/' + pid + '/prenotazioni', onClick: () => { menuHost = false; } }, h('b', null, 'Prenotazioni'), h('span', null, new Date(ora).toLocaleDateString('it-IT', { month: 'long', year: 'numeric' })), h('strong', null, String(delMese.length))),
         h('a', { class: 'host-carta', href: slug ? 'https://keipaddock.com/#pista-' + slug : '#/p/' + pid + '/facile', target: slug ? '_blank' : null, rel: slug ? 'noopener' : null }, h('b', null, 'La pagina della pista'), h('span', null, slug ? 'keipaddock.com' : 'non ancora online'), h('strong', null, slug ? 'Apri' : '—')),
-        h('a', { class: 'host-carta', href: '#/area', 'data-host-risultati': '', onClick: () => { menuHost = false; } }, h('b', null, 'I tuoi risultati'), h('span', null, 'andamento, contratto, fatture e le altre pagine'), h('strong', null, 'Apri'))),
+        h('a', { class: 'host-carta', href: '#/p/' + pid + '/andamento', 'data-host-risultati': '', onClick: () => { menuHost = false; } }, h('b', null, 'Andamento e fatture'), h('span', null, 'obiettivi, mesi, contratto con KeiPRO'), h('strong', null, 'Apri'))),
       h('nav', { class: 'host-voci', 'aria-label': 'Altre sezioni' }, altre.map((v, i, l) => [v.m.gruppo && (i === 0 || l[i - 1].m.gruppo !== v.m.gruppo) ? h('div', { class: 'host-gruppo' }, t(v.m.gruppo)) : null,
         h('a', { class: 'host-voce', href: v.href, 'aria-current': v.m.id === attiva ? 'page' : null, onClick: () => { menuHost = false; } }, icona(v.m.icona, 22), h('span', null, t(v.m.titolo)),
           v.conta && v.conta.n ? h('span', { class: 'conta ' + (v.conta.lvl >= 3 ? 'stop' : v.conta.lvl === 2 ? 'warn' : '') }, String(v.conta.n)) : null)])),

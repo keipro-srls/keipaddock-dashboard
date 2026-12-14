@@ -14,6 +14,7 @@ import esiti from './gestionale/esiti.js';
 import gare from './gestionale/gare.js';
 import valore from './gestionale/valore.js';
 import resa from './gestionale/resa.js';
+import andamento from './gestionale/andamento.js';   // GESTIONALI-01
 import schermo from './gestionale/rental.js';
 import corse from './gestionale/corse.js';
 import accesso from './gestionale/accesso.js';
@@ -33,7 +34,7 @@ if (CONFIG.modo === 'demo') {
 facile.gruppo = 'Inizia qui';
 professionisti.gruppo = 'Operatività';
 accesso.gruppo = corse.gruppo = oggi.gruppo = calendario.gruppo = prenotazioni.gruppo = esiti.gruppo = gare.gruppo = mezzi.gruppo = 'Operatività';
-gestione.gruppo = valore.gruppo = resa.gruppo = clienti.gruppo = sicurezza.gruppo = 'Amministrazione e controllo';
+gestione.gruppo = valore.gruppo = resa.gruppo = andamento.gruppo = clienti.gruppo = sicurezza.gruppo = 'Amministrazione e controllo';
 nuova.nascosta = true;
-for (const m of [facile, professionisti, oggi, corse, accesso, calendario, prenotazioni, esiti, gare, mezzi, gestione, valore, resa, clienti, sicurezza, nuova, schermo]) m.desc = DESCRIZIONI[m.id] || null;
-export const MODULI_GESTIONALE = [facile, oggi, corse, accesso, calendario, prenotazioni, esiti, gare, mezzi, professionisti, gestione, valore, resa, clienti, sicurezza, nuova, schermo];
+for (const m of [facile, professionisti, oggi, corse, accesso, calendario, prenotazioni, esiti, gare, mezzi, gestione, valore, resa, andamento, clienti, sicurezza, nuova, schermo]) m.desc = DESCRIZIONI[m.id] || null;
+export const MODULI_GESTIONALE = [facile, oggi, corse, accesso, calendario, prenotazioni, esiti, gare, mezzi, professionisti, gestione, valore, resa, andamento, clienti, sicurezza, nuova, schermo];

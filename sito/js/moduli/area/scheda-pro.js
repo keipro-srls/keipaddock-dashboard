@@ -81,7 +81,7 @@ async function caricaFoto(c, files, logo) {
 }
 
 /** La pagina «La tua pagina»: la stessa di keipaddock.com/#/area-pro, nel Manager. */
-export function vSchedaPro(c, email) {
+export function vSchedaPro(c, email, solo) {   // solo: 'profilo' | 'servizi' (gestionale del professionista); senza, tutto (affiliazione)
   if (!S.carico) carica(c, email);
   if (!S.f) return [h('p', { role: 'status' }, 'Carico la tua scheda…')];
   const f = S.f, p = S.pro, st = p && STATI[p.stato], rd = () => c.ridisegna();
@@ -96,25 +96,26 @@ export function vSchedaPro(c, email) {
     h('div', { class: 'ar-chips' }, [['a prenotazione', 'Per prenotazione'], ['a pilota', 'Per pilota']].map(([v, t]) => chip(s.unita === v, t, () => { s.unita = v; rd(); }))),
     h('div', { class: 'ar-chips' }, [['tutti', 'Per tutti'], ['kart-proprio', 'Chi ha il suo kart'], ['noleggio', 'Chi noleggia']].map(([v, t]) => chip(s.per === v, t, () => { s.per = v; rd(); }))),
     f.servizi.length > 1 ? h('button', { type: 'button', class: 'btn-testo', onClick: () => { f.servizi.splice(i, 1); rd(); } }, 'Togli il servizio') : null);
+  const vedi = (k) => !solo || solo === k;
   return [
-    st ? h('div', { class: 'ar-carta', 'data-stato-pro': p.stato }, h('b', null, st[0]), h('p', { class: 'piccolo' }, p.motivo ? 'Motivo: ' + p.motivo : st[1]),
+    !vedi('profilo') ? null : st ? h('div', { class: 'ar-carta', 'data-stato-pro': p.stato }, h('b', null, st[0]), h('p', { class: 'piccolo' }, p.motivo ? 'Motivo: ' + p.motivo : st[1]),
       p.stato === 'Approvato' && p.slug ? h('a', { href: 'https://keipaddock.com/#/professionisti/' + p.slug, target: '_blank', rel: 'noopener', 'data-pagina-pubblica': '' }, 'Guarda la tua pagina pubblica') : null)
       : h('p', { class: 'ar-stato' }, 'Affiliarsi non costa nulla: i piloti ti aggiungono quando prenotano un turno nelle tue piste e ti pagano in pista.'),
-    h('section', { class: 'ar-sez' }, h('div', { class: 'ar-sez-tit' }, h('h2', null, 'Che cosa fai')), h('div', { class: 'ar-chips' }, Object.entries(TIPI).map(([k, t]) => chip(f.tipo === k, t, () => { f.tipo = k; rd(); })))),
-    h('section', { class: 'ar-sez' }, h('div', { class: 'ar-sez-tit' }, h('h2', null, 'Chi sei')), h('div', { class: 'ar-form' }, campo('nome', 'Nome o nome del team', '', 'organization'),
+    !vedi('profilo') ? null : h('section', { class: 'ar-sez' }, h('div', { class: 'ar-sez-tit' }, h('h2', null, 'Che cosa fai')), h('div', { class: 'ar-chips' }, Object.entries(TIPI).map(([k, t]) => chip(f.tipo === k, t, () => { f.tipo = k; rd(); })))),
+    !vedi('profilo') ? null : h('section', { class: 'ar-sez' }, h('div', { class: 'ar-sez-tit' }, h('h2', null, 'Chi sei')), h('div', { class: 'ar-form' }, campo('nome', 'Nome o nome del team', '', 'organization'),
       due(campo('telefono', 'Telefono (lo vede solo KeiPaddock)', 'tel', 'tel'), campo('email', 'Email (facoltativa)', 'email', 'email')),
       due(campo('zona', 'Città o zona'), campo('regione', 'Regione')), campo('descrizione', 'Due righe per i piloti'),
       due(campo('sito', 'Sito (https://…)', 'url'), campo('instagram', 'Instagram, es. teambianchi')))),
-    h('section', { class: 'ar-sez' }, h('div', { class: 'ar-sez-tit' }, h('h2', null, 'Dove lavori')),
+    !vedi('servizi') ? null : h('section', { class: 'ar-sez' }, h('div', { class: 'ar-sez-tit' }, h('h2', null, 'Dove lavori')),
       S.piste === null ? h('p', { role: 'status' }, 'Carico le piste…') : h('div', { class: 'ar-chips', 'data-piste-pro': '' }, S.piste.map(x => chip(f.piste.includes(x.id), x.nome, () => { const i = f.piste.indexOf(x.id); i < 0 ? f.piste.push(x.id) : f.piste.splice(i, 1); rd(); })))),
-    h('section', { class: 'ar-sez' }, h('div', { class: 'ar-sez-tit' }, h('h2', null, 'I tuoi servizi')), f.servizi.map(servizio),
+    !vedi('servizi') ? null : h('section', { class: 'ar-sez' }, h('div', { class: 'ar-sez-tit' }, h('h2', null, 'I tuoi servizi')), f.servizi.map(servizio),
       f.servizi.length < 12 ? h('button', { type: 'button', class: 'btn', onClick: () => { f.servizi.push(servVuoto()); rd(); } }, '+ Un altro servizio') : null),
-    h('section', { class: 'ar-sez' }, h('div', { class: 'ar-sez-tit' }, h('h2', null, 'Palmarès'), h('span', null, 'facoltativo')),
+    !vedi('profilo') ? null : h('section', { class: 'ar-sez' }, h('div', { class: 'ar-sez-tit' }, h('h2', null, 'Palmarès'), h('span', null, 'facoltativo')),
       f.palmares.map((x, i) => h('div', { class: 'ar-pal' }, h('input', { inputmode: 'numeric', placeholder: 'Anno', 'aria-label': 'Anno', value: x.anno, onInput: e => { x.anno = e.target.value; } }),
         h('input', { placeholder: 'es. Campione regionale KZ2', 'aria-label': 'Risultato', value: x.titolo, onInput: e => { x.titolo = e.target.value; } }),
         h('button', { type: 'button', class: 'btn-testo', onClick: () => { f.palmares.splice(i, 1); rd(); } }, 'Togli'))),
       f.palmares.length < 30 ? h('button', { type: 'button', class: 'btn', onClick: () => { f.palmares.push({ anno: '', titolo: '' }); rd(); } }, '+ Un risultato') : null),
-    h('section', { class: 'ar-sez' }, h('div', { class: 'ar-sez-tit' }, h('h2', null, 'Foto e logo')), p ? [
+    !vedi('profilo') ? null : h('section', { class: 'ar-sez' }, h('div', { class: 'ar-sez-tit' }, h('h2', null, 'Foto e logo')), p ? [
       h('div', { class: 'ar-foto' }, f.foto.map((u, i) => h('figure', null, h('img', { src: u, alt: '' }), h('button', { type: 'button', 'aria-label': 'Togli la foto', onClick: () => { f.foto.splice(i, 1); salva(c); } }, '✕')))),
       h('div', { class: 'ar-chips' }, h('label', { class: 'btn' }, '+ Foto', h('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true, onChange: e => e.target.files.length && caricaFoto(c, e.target.files, false) })),
         h('label', { class: 'btn' }, f.logo ? 'Cambia il logo' : '+ Logo', h('input', { type: 'file', accept: 'image/*', hidden: true, onChange: e => e.target.files.length && caricaFoto(c, e.target.files, true) })),
