@@ -92,9 +92,12 @@ const AREE_PISTE = [
     sezioni: [['professionisti-dir', 'Professionisti'], ['contratti-professionisti', 'Contratti Professionisti'], ['documenti-pro', 'Fatture e documenti']] },
   { id: 'p5', n: '3', titolo: 'Scout', breve: 'Scout', icona: IC_SCOUT,
     sezioni: [['scout', 'Scout e accordi'], ['scout-piste', 'Piste segnalate e commissioni'], ['documenti-scout', 'Fatture e documenti']] },
-  { id: 'p2', n: '4', titolo: 'Servizi ed eventi KeiPRO', breve: 'Servizi', icona: ICONE.catalogo,
+  // Salvo 14/12 19:14: «anche i kartlabber devono avere la loro voce in menu»
+  { id: 'p6', n: '4', titolo: 'KartLabber', breve: 'KartLabber', icona: IC_KLB,
+    sezioni: [['klp-kartlabber', 'KartLabber']] },
+  { id: 'p2', n: '5', titolo: 'Servizi ed eventi KeiPRO', breve: 'Servizi', icona: ICONE.catalogo,
     sezioni: [['catalogo', 'Catalogo dei servizi']] },
-  { id: 'p3', n: '5', titolo: 'Resoconti economici', breve: 'Soldi', icona: ICONE_KP.soldi,
+  { id: 'p3', n: '6', titolo: 'Resoconti economici', breve: 'Soldi', icona: ICONE_KP.soldi,
     sezioni: [['resa-piste', 'Resa di ogni pista'], ['calendario-pagamenti', 'Calendario pagamenti'], ['preventivi', 'Preventivi']] },
 ];
 export const VARIANTE_PISTE = CONFIG.variante === 'piste';
