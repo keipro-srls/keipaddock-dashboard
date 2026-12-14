@@ -154,6 +154,7 @@ function percorso() {
 }
 function rottaPredefinita() {
   // DIR-MANAGER-01: sul Manager (manager.keipaddock.com) la Direzione entra nelle piste come amministratore, non nell'interno
+  if (MANAGER) return '#/area';   // PROVA-REALE-01: sul Manager si entra dalla scelta (una sola pista e nient'altro: dritto alla pista)
   if (REALE && !CONFIG.soloAdmin && ruoloInternoValido(sessione.interno) && sessione.membri.length) return '#/p/' + sessione.membri[0].partnerId + '/mezzi';
   // AREA-04 (Salvo 14/12 19:42): sul Manager entrano tutti; chi non ha una pista va ai suoi risultati (professionista, Scout, KartLabber)
   if (MANAGER) return sessione.membri.length ? '#/p/' + sessione.membri[0].partnerId + '/oggi' : '#/area';   // sul Manager mai l'interno
@@ -357,7 +358,7 @@ function gusciHost({ voci, attiva, contenuto, pid, g, ctxPartner }) {
       h('div', { class: 'host-carte' },
         h('a', { class: 'host-carta', href: '#/p/' + pid + '/prenotazioni', onClick: () => { menuHost = false; } }, h('b', null, 'Prenotazioni'), h('span', null, new Date(ora).toLocaleDateString('it-IT', { month: 'long', year: 'numeric' })), h('strong', null, String(delMese.length))),
         h('a', { class: 'host-carta', href: slug ? 'https://keipaddock.com/#pista-' + slug : '#/p/' + pid + '/facile', target: slug ? '_blank' : null, rel: slug ? 'noopener' : null }, h('b', null, 'La pagina della pista'), h('span', null, slug ? 'keipaddock.com' : 'non ancora online'), h('strong', null, slug ? 'Apri' : '—')),
-        h('a', { class: 'host-carta', href: '#/area', 'data-host-risultati': '', onClick: () => { menuHost = false; } }, h('b', null, 'I tuoi risultati'), h('span', null, 'andamento, contratto e fatture'), h('strong', null, 'Apri'))),
+        h('a', { class: 'host-carta', href: '#/area', 'data-host-risultati': '', onClick: () => { menuHost = false; } }, h('b', null, 'I tuoi risultati'), h('span', null, 'andamento, contratto, fatture e le altre pagine'), h('strong', null, 'Apri'))),
       h('nav', { class: 'host-voci', 'aria-label': 'Altre sezioni' }, altre.map((v, i, l) => [v.m.gruppo && (i === 0 || l[i - 1].m.gruppo !== v.m.gruppo) ? h('div', { class: 'host-gruppo' }, t(v.m.gruppo)) : null,
         h('a', { class: 'host-voce', href: v.href, 'aria-current': v.m.id === attiva ? 'page' : null, onClick: () => { menuHost = false; } }, icona(v.m.icona, 22), h('span', null, t(v.m.titolo)),
           v.conta && v.conta.n ? h('span', { class: 'conta ' + (v.conta.lvl >= 3 ? 'stop' : v.conta.lvl === 2 ? 'warn' : '') }, String(v.conta.n)) : null)])),

@@ -43,11 +43,8 @@ const DEMO = {
 };
 DEMO.area_pro_di = DEMO.area_pro; DEMO.area_scout_di = DEMO.area_scout; DEMO.area_kartlabber_di = DEMO.area_kartlabber;
 async function rpc(nome, arg = {}) {
-  // AREA-05: l'accesso di prova vede tutte le pagine con i dati dimostrativi qui sopra; nel database non si scrive nulla
-  const prova = ST.mia && ST.mia.prova && nome !== 'area_mia';
-  if (reale() && !prova) return RM.rpc(nome, arg, { schema: 'keipaddock' });
+  if (reale()) return RM.rpc(nome, arg, { schema: 'keipaddock' });
   if (nome === 'scout_segnala') return { ok: true };
-  if (nome === 'area_mia' && /[?&]prova=1(&|$)/.test(location.search)) return { ...JSON.parse(JSON.stringify(DEMO.area_mia)), prova: true };   // solo nella demo, per le prove
   if (nome === 'area_elenco') return DEMO.area_elenco;   // in demo l'elenco lo vede chi ha il profilo della Direzione (main.js passa dir)
   return JSON.parse(JSON.stringify(DEMO[nome] ?? null));
 }
@@ -209,20 +206,30 @@ export function renderArea({ parti, sessione, ridisegna, esci, logo, dir }) {
   const c = { ridisegna };
   if (ST.mia === undefined) { ST.mia = null; rpc('area_mia').then(r => { ST.mia = r || {}; ridisegna(); }, e => { ST.mia = { errore: e.message }; ridisegna(); }); }
   const testa = h('header', { class: 'ar-testa' }, h('a', { class: 'ar-logo', href: '#/area' }, h('img', { src: logo, alt: 'KeiPaddock', width: 153, height: 22 }), h('span', null, 'Manager')),
-    (sessione.membri || []).length ? h('a', { class: 'btn', href: '#/p/' + sessione.membri[0].partnerId + '/oggi' }, 'Gestione della pista') : null,
+    h('a', { class: 'btn', href: '#/area' }, 'Cambia'),
     h('button', { class: 'btn', type: 'button', onClick: esci }, icona(ICONE.esci, 16), ' Esci'));
   let corpo;
   if (!ST.mia) corpo = [h('p', { role: 'status' }, 'Carico la tua area…')];
   else if (ST.mia.errore) corpo = [h('p', { class: 'errore', role: 'alert' }, 'Area non letta: ' + ST.mia.errore), h('button', { class: 'btn', type: 'button', onClick: () => { azzeraArea(); ridisegna(); } }, 'Riprova')];
   else {
     // la Direzione è amministratore di tutte le piste: le sceglie da «Vedi tutto», che viene per primo
-    const l = ST.mia.prova ? sezioniMie(DEMO.area_mia) : dir ? [{ id: 'tutti', t: 'Vedi tutto', sub: 'Direzione' }, ...sezioniMie({ ...ST.mia, piste: [] })] : sezioniMie(ST.mia);
-    if (ST.mia.prova && !parti[1]) {   // «Accedo e scelgo quale pagina vedere»
-      corpo = [h('p', { class: 'ar-occ' }, 'Accesso di prova · ' + (sessione.nome || '')), h('h1', null, 'Quale pagina vuoi vedere?'),
-        h('p', { class: 'ar-ruolo' }, 'Ogni pagina è quella che vede chi ha quel ruolo, con dati dimostrativi: nomi e numeri inventati, nulla viene salvato.'),
-        h('div', { class: 'ar-scelta', 'data-prova-scelta': '' }, [...l.map(x => h('a', { href: '#/area/' + x.id }, h('b', null, x.sub.replace(/ SC-\d+$/, '')), h('span', null, x.t))),
-          h('a', { href: 'https://manager.keipaddock.com/?demo' }, h('b', null, 'Manager della pista'), h('span', null, 'Oggi, calendario, prenotazioni e gare, in prova'))])];
-      return [testa, h('main', { class: 'ar-pagina', id: 'contenuto', tabindex: '-1' }, corpo)];
+    const l = dir ? [{ id: 'tutti', t: 'Vedi tutto', sub: 'Direzione' }, ...sezioniMie({ ...ST.mia, piste: [] })] : sezioniMie(ST.mia);
+    // PROVA-REALE-01 (Salvo 14/12 21:20): «come per le app: entro con il mio profilo, scelgo cosa fare e mi porti nell'app reale»
+    const piste = ST.mia.piste || [], altri = l.filter(x => !x.id.startsWith('pista/'));
+    if (!parti[1]) {
+      if (!dir && piste.length === 1 && !altri.length) { location.replace('#/p/' + piste[0].id + '/oggi'); return [testa]; }   // solo una pista: dritto al Manager
+      if (piste.length + altri.length + (dir ? 1 : 0) > 1) {
+        const carta = (href, tit, sotto, ext) => h('a', { href, target: ext ? '_blank' : null, rel: ext ? 'noopener' : null }, h('b', null, tit), h('span', null, sotto));
+        corpo = [h('p', { class: 'ar-occ' }, sessione.nome || ''), h('h1', null, 'Cosa vuoi aprire?'), h('p', { class: 'ar-ruolo' }, 'Scegli dove entrare: sono le pagine vere, con i tuoi dati.'),
+          h('div', { class: 'ar-scelta', 'data-scegli': '' },
+            !dir && piste.length > 2 ? [carta('#/p/' + piste[0].id + '/oggi', 'Le tue piste (' + piste.length + ')', 'Manager delle piste: in alto scegli quale'),
+              carta('#/area/pista/' + piste[0].id, 'Risultati delle piste', 'andamento, contratto e fatture, pista per pista')] : null,
+            !dir && piste.length <= 2 ? piste.map(p => carta('#/p/' + p.id + '/oggi', p.nome, 'Manager della pista')) : null,
+            !dir && piste.length <= 2 ? piste.map(p => carta('#/area/pista/' + p.id, p.nome, 'Risultati della pista')) : null,
+            altri.map(x => carta('#/area/' + x.id, x.id === 'tutti' ? 'Vedi tutto' : x.t, x.id === 'tutti' ? 'Risultati di piste, professionisti, Scout e KartLabber' : x.sub.replace(/^Scout .*/, 'Scout') + ' · i tuoi risultati')),
+            dir ? carta('https://dashboard.keipaddock.com/', 'Dashboard', 'Direzione KeiPRO', true) : null)];
+        return [testa, h('main', { class: 'ar-pagina', id: 'contenuto', tabindex: '-1' }, corpo)];
+      }
     }
     if (!l.length) corpo = [h('h1', null, 'Non hai ancora un’area'), h('p', null, 'L’account ' + (sessione.nome || '') + ' non risulta legato a una pista, a un professionista, a uno Scout o a un KartLabber. Se pensi sia un errore scrivi alla Direzione KeiPRO.')];
     else {
@@ -231,9 +238,11 @@ export function renderArea({ parti, sessione, ridisegna, esci, logo, dir }) {
       if (sel.id === 'tutti') vista = vTutti(parti.slice(1), c);
       else { carica(sel.k, sel.fn, sel.arg, c); const d = ST.dati[sel.k];
         vista = !d ? [h('p', { role: 'status' }, 'Carico…')] : d.errore ? [h('p', { class: 'errore', role: 'alert' }, 'Sezione non letta: ' + d.errore)] : sel.v(d, c); }
-      corpo = [ST.mia.prova ? h('p', { class: 'ar-prova', role: 'status' }, 'Accesso di prova: dati dimostrativi, nomi e numeri inventati. ', h('a', { href: '#/area' }, 'Cambia pagina')) : null,
-        h('p', { class: 'ar-occ' }, 'I tuoi risultati · ' + (sessione.nome || '')), h('h1', null, sel.t), h('p', { class: 'ar-ruolo' }, sel.sub),
-        l.length > 1 ? h('nav', { class: 'ar-seg', 'aria-label': 'Le tue sezioni' }, l.map(s => h('a', { href: '#/area/' + s.id, 'aria-current': s === sel ? 'page' : null }, h('b', null, s.t), h('small', null, s.sub)))) : null,
+      corpo = [h('p', { class: 'ar-occ' }, 'I tuoi risultati · ' + (sessione.nome || '')), h('h1', null, sel.t), h('p', { class: 'ar-ruolo' }, sel.sub),
+        l.length > 1 ? h('nav', { class: 'ar-seg', 'aria-label': 'Le tue sezioni' }, l.filter(s => piste.length <= 2 || !s.id.startsWith('pista/') || s === sel || (!sel.id.startsWith('pista/') && s.id === 'pista/' + piste[0].id))
+          .map(s => h('a', { href: '#/area/' + s.id, 'aria-current': s === sel ? 'page' : null }, h('b', null, s.t), h('small', null, s.sub)))) : null,
+        piste.length > 2 && sel.id.startsWith('pista/') ? h('div', { class: 'campo', stile: 'max-width:420px' }, h('label', { for: 'ar-pista' }, 'Pista'),
+          h('select', { id: 'ar-pista', onChange: e => { location.hash = '#/area/pista/' + e.target.value; } }, piste.map(p => h('option', { value: p.id, selected: 'pista/' + p.id === sel.id ? true : null }, p.nome)))) : null,
         h('div', { class: 'ar-corpo', 'data-area': sel.id.split('/')[0] }, vista)];
     }
   }
