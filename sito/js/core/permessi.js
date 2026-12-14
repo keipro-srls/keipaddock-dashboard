@@ -25,10 +25,10 @@ export const PERMESSI_AGGIUNTIVI = ['prezzi', 'riapertura', 'catalogo', 'rapport
 // KeiPaddock, gestionale dell'ecosistema (1/12/2026): stessa logica D4
 /* KartLab Pro: il Box in sola lettura */
 const SEZIONI_KLP = ['klp-oggi', 'klp-persone', 'klp-soldi', 'klp-comunicazione', 'klp-sito', 'klp-piste', 'klp-tecnica', 'ikb-circuiti', 'preventivi'];
-export const SEZIONI_ADMIN = ['control-room', 'approvazioni', 'ecosistema', 'home', 'persone', 'partner', 'professionisti-dir', 'richieste-piste', 'contratti-paddocker', 'soldi', 'economia', 'resa-piste', 'calendario-pagamenti', 'prezzi', 'social', 'sagome', 'comunicazioni', 'squadra', 'catalogo', 'operativita', 'conformita', 'configurazione', ...SEZIONI_KLP];
+export const SEZIONI_ADMIN = ['control-room', 'approvazioni', 'ecosistema', 'home', 'persone', 'partner', 'professionisti-dir', 'richieste-piste', 'contratti-paddocker', 'scout', 'soldi', 'economia', 'resa-piste', 'calendario-pagamenti', 'prezzi', 'social', 'sagome', 'comunicazioni', 'squadra', 'catalogo', 'operativita', 'conformita', 'configurazione', ...SEZIONI_KLP];
 // CONTRATTI-PADDOCKER-01: i contratti delle piste li vedono solo Direzione e Amministratore
-const NASCOSTE = { ass: ['contratti-paddocker', 'economia', 'resa-piste', 'calendario-pagamenti', 'conformita', 'soldi', 'prezzi', 'squadra', 'klp-soldi', 'klp-tecnica', 'preventivi'],
-  tec: ['contratti-paddocker', 'catalogo', 'economia', 'resa-piste', 'calendario-pagamenti', 'soldi', 'prezzi', 'persone', 'social', 'squadra', ...SEZIONI_KLP.slice(0, 5), 'preventivi'] };
+const NASCOSTE = { ass: ['contratti-paddocker', 'scout', 'economia', 'resa-piste', 'calendario-pagamenti', 'conformita', 'soldi', 'prezzi', 'squadra', 'klp-soldi', 'klp-tecnica', 'preventivi'],
+  tec: ['contratti-paddocker', 'scout', 'catalogo', 'economia', 'resa-piste', 'calendario-pagamenti', 'soldi', 'prezzi', 'persone', 'social', 'squadra', ...SEZIONI_KLP.slice(0, 5), 'preventivi'] };
 // PADDOCK-DASHBOARD-01 · reparti: per Commerciale e Marketing si elencano le sezioni VISTE (tutto il resto è negato).
 const SOLO = {
   com: ['control-room', 'ecosistema', 'partner', 'persone', 'ikb-circuiti', 'prezzi', 'sagome', 'catalogo'],
@@ -103,6 +103,10 @@ const AZIONI_ADMIN = {
   'contratti.genera': ['dir', 'adm'],
   'contratti.approva': ['dir'],
   'contratti.condizioni': ['dir'],
+  // SCOUT-01 (Salvo 14/12/2026): Scout e bozze degli accordi da Direzione e Amministratore, approva e cambia le condizioni solo Salvo
+  'scout.gestisci': ['dir', 'adm'],
+  'scout.approva': ['dir'],
+  'scout.condizioni': ['dir'],
 };
 export function puoAdmin(sessione, azione) {
   const r = sessione && sessione.interno;
