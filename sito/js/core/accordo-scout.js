@@ -184,7 +184,7 @@ export function componi(x) {
     P("1.1 Cliente: la pista (Paddocker) o la persona, il team o l'impresa che sottoscrive un servizio di KeiPRO a seguito della segnalazione dello Scout, attribuito allo Scout secondo l'art. 5."),
     P("1.2 Pista portata: la pista che sottoscrive il Contratto Paddocker di KeiPRO ed è attribuita allo Scout."),
     P("1.3 Codice Scout: il codice personale assegnato da KeiPRO allo Scout, con cui sono tracciati i Clienti, i QR delle Piste portate e gli acquisti fatti con il codice."),
-    P("1.4 Netto incassato: l'importo effettivamente incassato da KeiPRO dal Cliente, al netto di IVA, commissioni di pagamento (Stripe, App Store, Google Play), rimborsi, storni, sconti legati al codice e importi riconosciuti alla pista (5,00 € per abbonamento e quota sui pass 24 ore)."),
+    P("1.4 Netto incassato: l'importo effettivamente incassato da KeiPRO dal Cliente, al netto di IVA, commissioni di pagamento (Stripe, App Store, Google Play), rimborsi, storni, sconti legati al codice e importi riconosciuti alla pista dal suo Contratto Paddocker (abbonamenti nati dal QR e quota sui pass 24 ore)."),
     P("1.5 Prodotti: canone KeiPaddock (piani Paddock e Paddock Live), quota sulle prenotazioni KeiPaddock, abbonamenti e pass KartLab Rental, abbonamenti KartLab Pro, Team, Factory, KLP Broadcast per campionati ed eventi, piani per i professionisti su KeiPaddock."),
     P("1.6 Data di firma della pista: la data in cui la Pista portata firma il Contratto Paddocker."),
     { k: 'art', t: "Art. 2 · Oggetto" },
