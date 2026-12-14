@@ -6,13 +6,27 @@
 // Il PDF si disegna in core/contratto-pdf.js a partire dai blocchi di componi().
 
 // ───────── Listino e condizioni standard (versione 0 = il modello del 13/12/2026)
+// KPD-PIANI-01 (Salvo, 13/12/2026): da cinque piani a due. KeiTiming non è in nessun piano.
 export const PIANI = [
-  { id: 'vetrina', nome: 'Vetrina', funzioni: 'Pagina della pista su keipaddock.com con foto, tracciato, orari, prezzi dei turni, contatti con WhatsApp, recensioni dei piloti e mappa. Senza prenotazioni online' },
-  { id: 'hub', nome: 'Hub', funzioni: 'Tutta la Vetrina, più prenotazioni online dei turni dal Portale e Manager per gestirle (fasce, disponibilità, presenze e No-show)' },
-  { id: 'pro', nome: 'Pro', funzioni: 'Tutto l\'Hub, più gestione del noleggio, turni «Con il mio kart» divisi per categoria, gare e campionati con il codice tappa per KeiBox, bandiere dal Manager e resa del Rental' },
-  { id: 'broadcast', nome: 'Solo Broadcast', funzioni: 'Solo i tempi in diretta (KLP Broadcast), senza KeiPaddock: per piste o organizzatori che non usano il Portale' },
-  { id: 'pacchetto', nome: 'Pacchetto con Broadcast (base Pro)', funzioni: 'Tutto il Pro, più KLP Broadcast: i tempi in diretta della pista' },
+  { id: 'paddock', nome: 'Paddock', funzioni: 'Tutto il Manager: pagina della pista su keipaddock.com, prenotazioni online, fasce, presenze e No-show, noleggio e turni «Con il mio kart» per categoria, campionati rental, resa del Rental dal QR' },
+  { id: 'paddock_live', nome: 'Paddock Live', funzioni: 'Tutto il Paddock, più KLP Broadcast (tempi in diretta), gare e campionati con il codice tappa KeiBox, iscrizioni online alle gare, classifiche live, bandiere dal Manager' },
 ];
+/** Piani del listino precedente (versioni delle condizioni fino al 13/12/2026): solo per rileggere i contratti già generati. */
+export const PIANI_PRECEDENTI = [
+  { id: 'vetrina', nome: 'Vetrina', funzioni: 'Pagina della pista su keipaddock.com, senza prenotazioni online' },
+  { id: 'hub', nome: 'Hub', funzioni: 'Vetrina più prenotazioni online e Manager per gestirle' },
+  { id: 'pro', nome: 'Pro', funzioni: 'Hub più noleggio, turni «Con il mio kart», gare e campionati, bandiere e resa del Rental' },
+  { id: 'broadcast', nome: 'Solo Broadcast', funzioni: 'Solo i tempi in diretta (KLP Broadcast), senza KeiPaddock' },
+  { id: 'pacchetto', nome: 'Pacchetto con Broadcast (base Pro)', funzioni: 'Pro più KLP Broadcast' },
+];
+/** Piani di una versione delle condizioni: quelli che hanno un prezzo nel suo listino. */
+export const pianiDi = (c) => (c && c.listino && c.listino.paddock !== undefined) ? PIANI : PIANI_PRECEDENTI;
+export const PERIODI = [{ id: 'mensile', nome: 'Mensile' }, { id: 'annuale', nome: 'Annuale' }];
+/** Canone del piano per il periodo scelto (annuale = listino_annuale). null se la versione non ha quel prezzo. */
+export const canone = (c, piano, periodo) => {
+  const l = periodo === 'annuale' ? (c && c.listino_annuale) : (c && c.listino);
+  return l && l[piano] != null ? l[piano] : null;
+};
 
 /** CONTRATTI-MATERIALI-01: materiali promozionali che il Paddocker deve esporre come minimo (art. 5.1 lett. h). */
 export const MATERIALI = { banner: 4, rollup: 1 };
@@ -56,7 +70,7 @@ export const PUNTI = [
   [2, 'Data di decorrenza del canone e primo mese parziale (art. 7.2)', 'Da verificare con legale / commercialista'],
   [3, 'Turni prenotati su KeiPaddock e poi modificati in pista (art. 5)', 'Da verificare con legale / commercialista'],
   [4, 'Trattamento fiscale degli extra KeiPRO incassati in pista per conto di KeiPRO (art. 6.5) (art. 6.5): fatturazione e IVA. Per i 5 € dal QR (art. 6.6) la pista fattura a KeiPRO (decisione 13/12/2026): verificare IVA e termine di pagamento [X] · Da verificare con commercialista', 'Salvo'],
-  [5, 'Pacchetto con Broadcast: 99 € + IVA con base Pro; funzioni dei Piani definite (13/12/2026). Confermare in Direzione e allineare il Documento ponte (la nota del 07/12 indicava 149 €) · Direzione', 'Salvo · Sviluppo'],
+  [5, 'Piani Paddock (49 € + IVA al mese, 490 € l\'anno) e Paddock Live (99 € + IVA al mese, 990 € l\'anno), decisi da Salvo il 13/12/2026 (KPD-PIANI-01, Documento ponte Rev. 14)', 'Salvo · Direzione'],
   [6, 'Termini [X]: contestazioni, preavviso di recesso, addebito, sollecito, sospensione, esportazione dati, riservatezza', 'Salvo'],
   [7, 'Foro competente (art. 20)', 'Salvo · legale'],
   [8, 'Ruoli privacy e accordo di nomina ex art. 28 GDPR (art. 13)', 'Legale'],
@@ -69,7 +83,8 @@ export const PUNTI = [
 /** Condizioni della versione 0: i valori decisi nel modello; null dove il modello ha ancora un segnaposto. */
 export function condizioniBase() {
   return {
-    listino: { vetrina: 34.90, hub: 49, pro: 69, broadcast: 129, pacchetto: 99 },
+    listino: { paddock: 49, paddock_live: 99 },
+    listino_annuale: { paddock: 490, paddock_live: 990 },
     quote: { standard: 15, triscina: 10 },
     extra: { grezzo: 10, montato: 19.90 },
     qr_abbonamento: 5,
@@ -166,6 +181,8 @@ export function controlla(q, { triscina = false } = {}) {
   if (d.telefono && !telefonoValido(d.telefono)) e.telefono = 'Telefono non valido';
   d.piano = String((q && q.piano) || '');
   if (!PIANI.some(p => p.id === d.piano)) e.piano = 'Scegli il piano';
+  d.periodo = String((q && q.periodo) || 'mensile');
+  if (!PERIODI.some(p => p.id === d.periodo)) e.periodo = 'Scegli mensile o annuale';
   // CONTRATTI-SCONTO-01 (Salvo 13/12 19:07): quota modificabile (proposta 15%), sconto sul canone
   d.quota = numero(q && q.quota);
   if (d.quota === null || d.quota < 0 || d.quota > 50 || Math.round(d.quota * 10) !== d.quota * 10) e.quota = 'Quota tra 0 e 50%, al massimo un decimale';
@@ -182,6 +199,7 @@ export function controlla(q, { triscina = false } = {}) {
     else d[k + '_cent'] = Math.round(v * 100);
   });
   if (d.sconto_mesi !== null && (!Number.isInteger(d.sconto_mesi) || d.sconto_mesi < 1 || d.sconto_mesi > 120)) e.sconto_mesi = 'Mesi da 1 a 120, o vuoto per tutta la durata';
+  else if (d.sconto_mesi !== null && d.periodo === 'annuale') e.sconto_mesi = 'Con il canone annuale lo sconto vale per tutta la durata: lascia vuoti i mesi';
   d.attivazione = String((q && q.attivazione) || '');
   if (!dataValida(d.attivazione)) e.attivazione = 'Scegli la data di attivazione';
   // Termini [X] del contratto: vuoto = ancora da decidere (resta «[X]» nella bozza)
@@ -205,7 +223,8 @@ export function controlla(q, { triscina = false } = {}) {
 export const euro = (v) => Number(v).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
 export const dataIt = (iso) => { const [a, m, g] = String(iso).slice(0, 10).split('-'); return g + '/' + m + '/' + a; };
 export const codiceContratto = (anno, n) => 'KP-ACC-' + anno + '-' + String(n).padStart(3, '0');
-export const nomePiano = (id) => (PIANI.find(p => p.id === id) || {}).nome || id;
+export const nomePiano = (id) => (PIANI.concat(PIANI_PRECEDENTI).find(p => p.id === id) || {}).nome || id;
+export const nomePeriodo = (id) => id === 'annuale' ? 'annuale' : 'mensile';
 export const STATI = { Bozza: 'Bozza', Approvato: 'Approvato da Salvo', 'Per la firma': 'Per la firma' };
 
 // ───────── Composizione: dati del questionario + condizioni → blocchi del documento
@@ -228,7 +247,9 @@ export function componi(x) {
   const aperto = (n) => !((c.punti || []).find(p => p.n === n) || {}).chiuso;
   const rs = V(d.ragione_sociale, '[ragione sociale della pista]');
   const rsT = V(d.ragione_sociale, '[Ragione sociale della pista]');
-  const piano = d.piano ? nomePiano(d.piano) : null;
+  const piano = d.piano ? nomePiano(d.piano) + ' · canone ' + nomePeriodo(d.periodo) : null;
+  const annuale = d.periodo === 'annuale', unita = annuale ? ' l\'anno' : ' al mese';
+  const PP = pianiDi(c);
   const quota = d.quota !== undefined && d.quota !== null ? pct(d.quota) : null;
   const quotaSeg = '[' + c.quote.standard + '% · ' + c.quote.triscina + '% solo per Triscina]';
   const sc = d.sconto > 0 ? d.sconto : 0;
@@ -268,7 +289,7 @@ export function componi(x) {
       ['Legale rappresentante', d.rappresentante ? d.rappresentante + ' · ' + d.carica : '[nome e cognome · carica]', ''],
       ['PEC · email · telefono', d.pec ? d.pec + ' · ' + d.email + ' · ' + d.telefono : '[_____]', 'Indirizzo per le comunicazioni dell\'art. 18'],
       ['Codice SDI', V(d.sdi, '[_____]'), 'Per la fattura elettronica'],
-      ['Piano scelto', piano ? piano + (sc ? ' · ' + scTesto : '') : '[Vetrina / Hub / Pro / solo Broadcast / Pacchetto con Broadcast (base Pro)]', sc ? 'Allegato A · art. 7.3' : 'Allegato A'],
+      ['Piano scelto', piano ? piano + (sc ? ' · ' + scTesto : '') : '[Paddock / Paddock Live · mensile / annuale]', sc ? 'Allegato A · art. 7.3' : 'Allegato A'],
       ['Percentuale della quota KeiPRO', V(quota, quotaSeg), 'Art. 6.1'],
       ['Abbonamenti dal QR del circuito', x.dati ? 'Rental ' + euro(qrR) + ' · Privato ' + euro(qrP) + qrIva : '[_____]', 'Art. 6.6 · al Paddocker'],
       ['Pass 24 ore dal QR del circuito', x.dati ? pctPass + ' del prezzo pagato dal pilota' : '[X]%', 'Art. 6.7 · al Paddocker'],
@@ -349,12 +370,12 @@ export function componi(x) {
     P('6.7 Per ogni pass 24 ore di KartLab Rental acquistato tramite il QR del circuito, KeiPRO riconosce al Paddocker il ' + pctPass + ' del prezzo pagato dal pilota, con il riepilogo e le modalità di fatturazione e pagamento dell\'art. 6.6. Un abbonamento o un pass è attribuito al circuito del primo QR usato dal pilota prima dell\'acquisto, una sola volta; gli acquisti fatti senza QR non danno diritto agli importi degli artt. 6.6 e 6.7.'));
   if (aperto(1)) B.push(nota('Da verificare con legale / commercialista · Fatturazione della quota calcolata sul prezzo pagato dal pilota: come il Paddocker dichiara a KeiPRO gli importi incassati in pista (registrazione nel Manager, documenti a supporto, controlli) e come si coordina con i documenti fiscali che il Paddocker emette verso il pilota.'));
 
-  B.push({ k: 'art', t: 'Art. 7 · Canone mensile' },
-    P('7.1 In aggiunta alla quota dell\'art. 6, il Paddocker paga a KeiPRO un canone mensile per il Piano scelto, oltre all\'IVA di legge, secondo gli importi dell\'Allegato A.'),
+  B.push({ k: 'art', t: 'Art. 7 · Canone' },
+    P('7.1 In aggiunta alla quota dell\'art. 6, il Paddocker paga a KeiPRO un canone per il Piano scelto, mensile o annuale secondo la periodicità indicata nella tabella delle variabili, oltre all\'IVA di legge, secondo gli importi dell\'Allegato A.'),
     P('7.2 Il canone decorre dal ' + S('decorrenza') + ' ed è dovuto per mesi interi; il primo mese è calcolato ' + S('primo_mese') + '.'),
-    P(sc ? '7.3 Al Paddocker è riconosciuto uno sconto del ' + pct(sc) + ' sul canone mensile del Piano scelto, ' + (d.sconto_mesi ? 'per i primi ' + d.sconto_mesi + (d.sconto_mesi === 1 ? ' mese' : ' mesi') + ' dalla decorrenza del canone' : 'per tutta la durata del Contratto, rinnovi compresi') + ': il canone scontato è di ' + euro(scontato(c.listino[d.piano], sc)) + ' al mese, oltre all\'IVA di legge, come indicato nell\'Allegato A'
+    P(sc ? '7.3 Al Paddocker è riconosciuto uno sconto del ' + pct(sc) + ' sul canone ' + nomePeriodo(d.periodo) + ' del Piano scelto, ' + (d.sconto_mesi ? 'per i primi ' + d.sconto_mesi + (d.sconto_mesi === 1 ? ' mese' : ' mesi') + ' dalla decorrenza del canone' : 'per tutta la durata del Contratto, rinnovi compresi') + ': il canone scontato è di ' + euro(scontato(canone(c, d.piano, d.periodo), sc)) + unita + ', oltre all\'IVA di legge, come indicato nell\'Allegato A'
       + (d.sconto_mesi ? '; finito il periodo si applica il canone di listino' : '') + '. Lo sconto non si estende alle quote dell\'art. 6, che non prevedono periodi gratuiti né sconti. Se il Paddocker passa a un altro Piano (art. 10), lo sconto si applica al nuovo canone per il periodo residuo.'
-      : '7.3 I canoni e le quote non prevedono periodi gratuiti né sconti sul listino. L\'eventuale sconto riconosciuto a una pista tester vale solo per KeiTiming ed è regolato da accordo separato.'));
+      : '7.3 I canoni e le quote non prevedono periodi gratuiti né sconti sul listino.'));
   if (aperto(2)) B.push(nota('Da verificare con legale / commercialista · Data di decorrenza del canone: dalla firma, dall\'attivazione del Manager (art. 4.1) o dalla pubblicazione sul Portale (art. 4.3); trattamento del primo mese parziale.'));
 
   B.push({ k: 'art', t: 'Art. 8 · Fatturazione, resoconto e contestazioni' + R },
@@ -443,9 +464,11 @@ export function componi(x) {
 
   B.push({ k: 'pagina' }, { k: 'occhiello', t: '— Allegato A · Parte integrante del Contratto' },
     { k: 'titoloAll', t: 'Piani e canoni del Manager', primo: true },
-    P('Importi mensili, IVA esclusa, dovuti in aggiunta alla quota dell\'art. 6.'),
-    { k: 'tab', col: [110, 80, 241.9, 50], testa: true, destra: [1], centro: [3], righe: [['Piano', 'Canone mensile\n+ IVA', 'Funzioni comprese', 'Scelta'],
-      ...PIANI.map(p => [p.nome, euro(c.listino[p.id]) + (sc && d.piano === p.id ? '\nscontato ' + pct(sc) + ': ' + euro(scontato(c.listino[p.id], sc)) + (d.sconto_mesi ? '\nper ' + d.sconto_mesi + (d.sconto_mesi === 1 ? ' mese' : ' mesi') : '') : ''), p.funzioni, d.piano === p.id ? '☒' : '☐'])] },
+    P('Importi IVA esclusa, dovuti in aggiunta alla quota dell\'art. 6. Il canone si paga al mese o all\'anno, come scelto nella tabella delle variabili.'),
+    { k: 'tab', col: [100, 90, 241.9, 50], testa: true, destra: [1], centro: [3], righe: [['Piano', 'Canone + IVA', 'Funzioni comprese', 'Scelta'],
+      ...PP.map(p => { const m = c.listino[p.id], a = c.listino_annuale ? c.listino_annuale[p.id] : null, mio = d.piano === p.id, cn = mio ? canone(c, p.id, d.periodo) : null;
+        return [p.nome, euro(m) + ' al mese' + (a != null ? '\n' + euro(a) + ' l\'anno' : '') + (sc && mio && cn != null ? '\nscontato ' + pct(sc) + ': ' + euro(scontato(cn, sc)) + unita + (d.sconto_mesi ? '\nper ' + d.sconto_mesi + (d.sconto_mesi === 1 ? ' mese' : ' mesi') : '') : ''),
+          p.funzioni, mio ? '☒ ' + nomePeriodo(d.periodo) : '☐']; })] },
     { k: 'tab', col: [130, 351.9], primaCol: true, righe: [
       ['Quota KeiPRO (art. 6)', V(quota, quotaSeg) + ' del Prezzo pagato dal pilota (IVA compresa) per ogni Prenotazione svolta, più IVA sulla quota. Nessuna quota sulle prenotazioni fuori dal Portale, su QR e KeiBox Rental, sui No-show segnati entro ' + c.no_show_ore + ' ore e sulle prenotazioni annullate'],
       ['No-show (art. 6.3)', 'Nessuna quota se l\'assenza è registrata nel Manager entro ' + c.no_show_ore + ' ore dall\'orario del turno; oltre, quota dovuta. Extra KeiPRO (video on-board grezzo ' + euro(c.extra.grezzo) + ', montato ' + euro(c.extra.montato) + ', IVA inclusa): incasso interamente di KeiPRO (art. 6.5). Dal QR del circuito, al Paddocker su sua fattura a KeiPRO: Rental ' + euro(qrR) + ' e Privato ' + euro(qrP) + qrIva + ' per ogni abbonamento (art. 6.6), ' + pctPass + ' su ogni pass 24 ore (art. 6.7). ' + (sc ? 'Canone: ' + scTesto + ' (art. 7.3); nessuno sconto sulle quote' : 'Nessun periodo gratuito né sconto sul listino (art. 7.3)')]] },

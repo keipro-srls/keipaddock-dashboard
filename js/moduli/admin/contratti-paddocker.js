@@ -12,7 +12,7 @@ import { testa } from './_kp.js';
 
 const ICONA = 'M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6M10 9h2';
 const VUOTO = () => ({ circuito: '', ragione_sociale: '', nome_circuito: '', piva: '', cf: '', sede_legale: '', indirizzo_circuito: '', rappresentante: '', carica: '',
-  pec: '', email: '', telefono: '', sdi: '', piano: '', quota: null, sconto: '', sconto_mesi: '', attivazione: '', accordi_nessuno: false, accordi: '', termini: null,
+  pec: '', email: '', telefono: '', sdi: '', piano: '', periodo: 'mensile', quota: null, sconto: '', sconto_mesi: '', attivazione: '', accordi_nessuno: false, accordi: '', termini: null,
   pct_pass: '', qr_rental: '', qr_privato: '', qrDa: null });
 const st = { scheda: 'nuovo', q: VUOTO(), errori: {}, modifica: null, esito: '', errore: '', cond: undefined, elenco: undefined, piste: undefined, invio: false,
   bozzaCond: null, filtro: '' };
@@ -60,9 +60,9 @@ function campo(c, k, et, extra = {}) {
 }
 /** Riga «Canone scontato»: si aggiorna mentre si scrive, senza ridisegnare il modulo. */
 function testoScontato() {
-  const sc = Number(String(st.q.sconto || 0).replace(',', '.')), can = st.q.piano && st.listino ? st.listino[st.q.piano] : null;
+  const sc = Number(String(st.q.sconto || 0).replace(',', '.')), can = st.q.piano && st.valori ? K.canone(st.valori, st.q.piano, st.q.periodo) : null;
   if (!(sc > 0 && sc <= 100) || !can) return '';
-  return 'Canone scontato: ' + K.euro(K.scontato(can, sc)) + ' + IVA al mese invece di ' + K.euro(can) + (String(st.q.sconto_mesi || '').trim() ? ', per ' + st.q.sconto_mesi + ' mesi' : ', per tutta la durata');
+  return 'Canone scontato: ' + K.euro(K.scontato(can, sc)) + ' + IVA ' + (st.q.periodo === 'annuale' ? 'l’anno' : 'al mese') + ' invece di ' + K.euro(can) + (String(st.q.sconto_mesi || '').trim() ? ', per ' + st.q.sconto_mesi + ' mesi' : ', per tutta la durata');
 }
 const NOTA_QR = ' Senza percentuale sui pass il contratto resta «[X]%» e non si approva.';
 function aggiornaScontato() {
@@ -118,7 +118,7 @@ function questionario(c) {
   const p = pistaScelta(), triscina = !!(p && p.slug === 'triscina'), L = cond.valori.listino;
   if (!st.q.termini) st.q.termini = K.terminiProposti(cond.valori);
   // CONTRATTI-SCONTO-01: quota proposta dalle Condizioni (15%), modificabile; termini standard modificabili
-  st.listino = L;
+  st.listino = L; st.valori = cond.valori;
   if (st.q.quota === null || st.q.quota === undefined) st.q.quota = String(cond.valori.quote.standard);
   const radio = (nome, val, testo, dis) => h('label', { stile: 'display:flex;gap:8px;align-items:center' + (dis ? ';opacity:.5' : '') },
     h('input', { type: 'radio', name: nome, value: val, checked: String(st.q[nome]) === String(val) ? true : null, disabled: dis ? true : null, 'data-scelta': nome + '-' + val,
@@ -153,10 +153,15 @@ function questionario(c) {
       griglia(campo(c, 'sede_legale', 'Sede legale', { maxlength: 160 }), campo(c, 'indirizzo_circuito', 'Indirizzo del circuito', { maxlength: 160 })),
       griglia(campo(c, 'rappresentante', 'Legale rappresentante (nome e cognome)'), campo(c, 'carica', 'Carica (es. Amministratore unico)')),
       griglia(campo(c, 'pec', 'PEC', { type: 'email', autocomplete: 'off' }), campo(c, 'email', 'Email', { type: 'email' }), campo(c, 'telefono', 'Telefono', { type: 'tel' }))),
-    sez('2 · Piano (canone mensile + IVA, dal listino v' + cond.versione + ')',
+    sez('2 · Piano (canone + IVA, dal listino v' + cond.versione + ')',
       h('div', { role: 'radiogroup', 'aria-label': 'Piano', stile: 'display:flex;flex-direction:column;gap:6px' },
-        K.PIANI.map(x => radio('piano', x.id, h('span', null, h('b', null, x.nome), ' · ' + K.euro(L[x.id]) + ' + IVA al mese')))),
+        K.pianiDi(cond.valori) === K.PIANI ? K.PIANI.map(x => radio('piano', x.id, h('span', null, h('b', null, x.nome), ' · ' + K.euro(L[x.id]) + ' + IVA al mese'
+          + (cond.valori.listino_annuale && cond.valori.listino_annuale[x.id] != null ? ' o ' + K.euro(cond.valori.listino_annuale[x.id]) + ' + IVA l’anno' : ''), h('br'), h('span', { class: 'piccolo' }, x.funzioni))))
+          : h('p', { class: 'nota-ruolo' }, 'Il listino in vigore non ha ancora i piani Paddock e Paddock Live: serve la migrazione KPD-PIANI-01.')),
       st.errori.piano ? h('span', { class: 'nota-ruolo', role: 'alert' }, st.errori.piano) : null,
+      h('div', { role: 'radiogroup', 'aria-label': 'Periodicità del canone', stile: 'display:flex;gap:16px' },
+        K.PERIODI.map(x => radio('periodo', x.id, h('span', null, x.nome)))),
+      st.errori.periodo ? h('span', { class: 'nota-ruolo', role: 'alert' }, st.errori.periodo) : null,
       h('p', { class: 'piccolo', stile: 'margin:0' }, 'Il listino non si cambia da qui: per questa pista puoi applicare uno sconto sul canone (art. 7.3).'),
       griglia(numCampo('sconto', 'Sconto sul canone', '%', { min: 0, max: 100, step: 0.5, placeholder: '0' }),
         numCampo('sconto_mesi', 'Per quanti mesi', 'mesi', { min: 1, max: 120, step: 1, placeholder: 'tutta la durata' })),
@@ -232,7 +237,7 @@ export function schedaContratto(c, k) {
     h('div', { stile: 'display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center' },
       h('b', { stile: 'font-size:16px' }, k.codice + ' · Rev. ' + k.revisione), stato(sk, sp)),
     h('span', null, ((k.circuito || {}).nome || '') + ' · ' + (k.dati.ragione_sociale || '')),
-    h('span', { class: 'testo2' }, K.nomePiano(k.piano) + ' · ' + (k.dati.sconto > 0 ? K.euro(K.scontato(k.condizioni.listino[k.piano], k.dati.sconto)) + ' + IVA (sconto ' + K.pct(k.dati.sconto) + (k.dati.sconto_mesi ? ' per ' + k.dati.sconto_mesi + ' mesi' : '') + ')' : K.euro(k.condizioni.listino[k.piano]) + ' + IVA')
+    h('span', { class: 'testo2' }, K.nomePiano(k.piano) + ' · ' + (k.dati.sconto > 0 ? K.euro(K.scontato(K.canone(k.condizioni, k.piano, k.dati.periodo), k.dati.sconto)) + ' + IVA ' + (k.dati.periodo === 'annuale' ? 'l’anno' : 'al mese') + ' (sconto ' + K.pct(k.dati.sconto) + (k.dati.sconto_mesi ? ' per ' + k.dati.sconto_mesi + ' mesi' : '') + ')' : K.euro(K.canone(k.condizioni, k.piano, k.dati.periodo)) + ' + IVA ' + (k.dati.periodo === 'annuale' ? 'l’anno' : 'al mese'))
       + ' · quota ' + K.pct(Number(k.quota)) + ' · attivazione ' + K.dataIt(k.dati.attivazione)),
     h('span', { class: 'piccolo' }, 'Revisione del ' + K.dataIt(k.data_revisione) + ' · condizioni v' + k.condizioni_versione + (k.condizioni_complete ? '' : ' (incomplete: solo bozza)')
       + ' · termini [X] da scrivere: ' + K.terminiMancanti((k.dati || {}).termini).length
@@ -278,7 +283,8 @@ function condizioniVista(c) {
     dir ? null : h('p', { class: 'nota-ruolo' }, 'Le condizioni le cambia solo la Direzione: qui le vedi in lettura.'),
     manca.length ? h('details', { 'data-mancanti': manca.length }, h('summary', null, 'Blocchi prima del rilascio · ' + manca.length),
       h('ul', null, manca.map(m => h('li', null, m.dove + ' · ' + m.cosa)))) : null,
-    sez('Canoni mensili + IVA', ...K.PIANI.map(p => num(p.nome, () => v.listino[p.id], x => { v.listino[p.id] = x; }, '€', { step: '0.01', id: 'listino-' + p.id }))),
+    sez('Canoni + IVA', ...K.pianiDi(v).map(p => num(p.nome + ' · al mese', () => v.listino[p.id], x => { v.listino[p.id] = x; }, '€', { step: '0.01', id: 'listino-' + p.id })),
+      ...(v.listino_annuale ? K.pianiDi(v).map(p => num(p.nome + ' · l’anno', () => v.listino_annuale[p.id], x => { v.listino_annuale[p.id] = x; }, '€', { step: '0.01', id: 'listino-annuale-' + p.id })) : [])),
     sez('Quote e extra', num('Quota proposta (si cambia in ogni contratto)', () => v.quote.standard, x => { v.quote.standard = x; }, '%'),
       num('Video on-board grezzo', () => v.extra.grezzo, x => { v.extra.grezzo = x; }, '€ IVA inclusa', { step: '0.01' }), num('Video montato', () => v.extra.montato, x => { v.extra.montato = x; }, '€ IVA inclusa', { step: '0.01' }),
       num('Abbonamento dal QR, al Paddocker', () => v.qr_abbonamento, x => { v.qr_abbonamento = x; }, '€', { step: '0.01' }), num('No-show registrato entro', () => v.no_show_ore, x => { v.no_show_ore = x; }, 'ore')),
