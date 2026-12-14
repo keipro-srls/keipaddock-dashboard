@@ -186,6 +186,9 @@ export function controlla(q, { triscina = false } = {}) {
   // CONTRATTI-SCONTO-01 (Salvo 13/12 19:07): quota modificabile (proposta 15%), sconto sul canone
   d.quota = numero(q && q.quota);
   if (d.quota === null || d.quota < 0 || d.quota > 50 || Math.round(d.quota * 10) !== d.quota * 10) e.quota = 'Quota tra 0 e 50%, al massimo un decimale';
+  // PREZZI-SARTORIALI-01 (Salvo 14/12): canone di questa pista; vuoto = quello del listino
+  d.canone = numero(q && q.canone);
+  if (d.canone !== null && (!(d.canone > 0 && d.canone <= 100000) || Math.abs(d.canone * 100 - Math.round(d.canone * 100)) > 1e-6)) e.canone = 'Canone da 0,01 a 100.000 €, al massimo due decimali';
   d.sconto = numero(q && q.sconto); if (d.sconto === null) d.sconto = 0;
   if (d.sconto < 0 || d.sconto > 100 || Math.round(d.sconto * 10) !== d.sconto * 10) e.sconto = 'Sconto tra 0 e 100%, al massimo un decimale';
   d.sconto_mesi = d.sconto > 0 ? numero(q && q.sconto_mesi) : null;
@@ -237,8 +240,15 @@ export const STATI = { Bozza: 'Bozza', Approvato: 'Approvato da Salvo', 'Per la 
  * @param {object} x { dati (questionario normalizzato o null per il modello vuoto), cond, codice, revisione, data (ISO),
  *                     stato: 'Bozza'|'Approvato'|'Per la firma', approvato_il (ISO|null), mandato (riferimento SEPA o null) }
  */
+/** PREZZI-SARTORIALI-01: condizioni del listino con il canone scelto per questo contratto (dati.canone) al posto di quello standard. */
+export function condizioniDi(cond, dati) {
+  if (!cond || !dati || dati.canone === null || dati.canone === undefined || !dati.piano) return cond;
+  const c = JSON.parse(JSON.stringify(cond)), voce = dati.periodo === 'annuale' ? 'listino_annuale' : 'listino';
+  c[voce] = { ...(c[voce] || {}), [dati.piano]: Number(dati.canone) };
+  return c;
+}
 export function componi(x) {
-  const c = x.cond, d = x.dati || {};
+  const c = condizioniDi(x.cond, x.dati), d = x.dati || {};
   const V = (v, seg) => (v === null || v === undefined || v === '' ? seg : String(v));
   // Termini [X]: quelli del contratto; per un modello vuoto, quelli proposti nelle condizioni
   const TT = x.dati ? (d.termini || {}) : c.termini;

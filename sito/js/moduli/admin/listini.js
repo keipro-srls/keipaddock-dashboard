@@ -1,8 +1,10 @@
 // LISTINI-01 (Salvo, 14/12/2026) · Partner e Commerciale › Listini.
 // Tre listini in un posto, ognuno collegato al suo generatore che fa il PDF:
-//   Piste → Contratti Paddocker (keipaddock.contratti_condizioni, le stesse «Condizioni e listino» del generatore)
+//   Piste → Contratti Paddocker (keipaddock.contratti_condizioni, nel generatore restano «Condizioni del testo»)
 //   Professionisti → Contratti Professionisti (keipaddock.listini «professionista»)
 //   Scout → sezione Scout di SCOUT-01 (keipaddock.scout_condizioni: commissioni, premio, termini e foro)
+// PREZZI-SARTORIALI-01 (Salvo 14/12): sono i prezzi STANDARD; ogni contratto parte da qui e nel suo generatore si possono cambiare
+// per quel contratto (canone della pista, prezzo del professionista, commissioni dello Scout).
 // Una versione salvata non si cambia più: se ne salva una nuova con la nota, e ogni contratto resta con la versione con cui è nato.
 // Leggono Direzione e Amministratore; salva solo Salvo (stessa regola di contratti.condizioni). Un termine vuoto resta da decidere.
 import { h, conferma } from '../../core/ui.js';
@@ -121,7 +123,7 @@ export default {
   render(c) {
     carica(c);
     return h('div', { class: 'kp', stile: 'display:flex;flex-direction:column;gap:12px' },
-      testa('Partner e Commerciale', 'Listini', 'I prezzi di piste, professionisti e Scout. Ogni listino alimenta il suo generatore di contratti, che fa il PDF: una versione salvata vale per i contratti nuovi, quelli già generati restano con la loro.'),
+      testa('Partner e Commerciale', 'Listini', 'I prezzi standard di piste, professionisti e Scout. Ogni contratto nuovo parte da qui e nel suo generatore puoi cambiarli per quel contratto. Una versione salvata vale per i contratti nuovi; quelli già generati restano con la loro.'),
       FC.reale() ? null : h('p', { class: 'piccolo' }, 'Dati dimostrativi: i listini veri sono su dashboard.keipaddock.com.'),
       st.esito ? h('div', { class: 'esito', role: 'status' }, st.esito) : null,
       st.errore ? h('div', { class: 'avviso', role: 'alert' }, st.errore) : null,

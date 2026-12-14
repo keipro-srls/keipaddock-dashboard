@@ -108,42 +108,75 @@ export const piste = () => F().piste();
 // ───────── CONTRATTI-PRO-01 · Contratti Professionista KeiPaddock (stesse regole di keipaddock.contratto_pro_*)
 const DEMO_PISTE_PRO = [{ id: 'demo-1', slug: 'triscina', nome: 'Circuito di esempio' }, { id: 'demo-3', slug: 'pista-due', nome: 'Seconda pista di esempio' }];
 const DP = { contratti: [], contatore: {} };
-const lancioFirmati = () => DP.contratti.filter(k => k.piano === 'lancio' && k.stato === 'firmato').length;
+const lancioFirmati = () => DP.contratti.filter(k => k.piano === 'lancio' && (k.stato === 'Approvato' || k.stato === 'Per la firma')).length;
+// CONTRATTI-ALLINEATI-01: condizioni del testo versionate (demo in memoria, uguali alla versione 1 del database)
+const DPC = [{ versione: 1, valori: KP.condizioniBase(), nota: 'Modello Contratto Professionista: durata, rinnovo, recesso, dati personali e foro da validare con il legale', creato_il: '2026-12-14T10:00:00Z' }];
+const ultimaPC = () => DPC[DPC.length - 1];
+const valoriPC = (v) => copia((DPC.find(x => x.versione === v) || ultimaPC()).valori);
 // LISTINI-01: listini versionati (demo in memoria, uguali alla versione 1 del database)
 const DL = { professionista: [{ versione: 1, valori: KP.LISTINO_BASE(), nota: 'Prezzi decisi da Salvo il 12/12/2026', creato_il: '2026-12-14T08:00:00Z' }] };
 const ultimoL = (t) => DL[t][DL[t].length - 1];
 const valoriL = (t, v) => copia((DL[t].find(x => x.versione === v) || ultimoL(t)).valori);
-const conPiste = (k) => ({ ...copia(k), piste_nomi: DEMO_PISTE_PRO.filter(p => k.piste.includes(p.id)).map(p => ({ id: p.id, nome: p.nome })), listino: valoriL('professionista', k.listino_versione) });
+const conPiste = (k) => ({ ...copia(k), piste_nomi: DEMO_PISTE_PRO.filter(p => k.piste.includes(p.id)).map(p => ({ id: p.id, nome: p.nome })), listino: valoriL('professionista', k.listino_versione),
+  condizioni: valoriPC(k.condizioni_versione), condizioni_complete: KP.condizioniComplete(valoriPC(k.condizioni_versione)) });
+const oggiPro = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Rome' });
 const direzione = (s) => { if (!['dir', 'adm'].includes(s.interno)) negato(); };
 const demoPro = {
   async piste(s) { direzione(s); return DEMO_PISTE_PRO.map(p => ({ ...p })); },
   async lancio(s) { direzione(s); const n = lancioFirmati(), L = ultimoL('professionista').valori; return { firmati: n, limite: L.lancio_max, aperto: KP.lancioAperto(n, L) }; },
   async elenco(s) { direzione(s); return DP.contratti.map(conPiste); },
+  async condizioni(s) {
+    direzione(s); const u = ultimaPC();
+    return { versione: u.versione, valori: copia(u.valori), nota: u.nota, creato_il: u.creato_il, completo: KP.condizioniComplete(u.valori),
+      versioni: DPC.slice().reverse().map(v => ({ versione: v.versione, nota: v.nota, creato_il: v.creato_il })) };
+  },
+  async salvaCondizioni(s, valori, nota) {
+    if (s.interno !== 'dir') negato();
+    if (!String(nota || '').trim()) return { ok: false, motivo: 'Scrivi che cosa cambia' };
+    const intero = (v, max) => v === null || (Number.isInteger(v) && v >= 1 && v <= max);
+    if (!intero(valori.durata_mesi, 120) || !intero(valori.rinnovo_mesi, 120) || !intero(valori.recesso_giorni, 365)) return { ok: false, motivo: 'Valori non validi' };
+    if (JSON.stringify(valori) === JSON.stringify(ultimaPC().valori)) return { ok: false, motivo: 'Nessuna modifica' };
+    DPC.push({ versione: ultimaPC().versione + 1, valori: copia(valori), nota: nota.trim(), creato_il: new Date().toISOString() });
+    return { ok: true, versione: ultimaPC().versione, completo: KP.condizioniComplete(valori) };
+  },
   async crea(s, q) {
     direzione(s);
     const L = ultimoL('professionista'), c = KP.controlla(q, { piste: DEMO_PISTE_PRO.map(p => p.id), lancioFirmati: lancioFirmati(), listino: L.valori });
     if (!c.ok) return { ok: false, motivo: Object.values(c.errori)[0] };
     const anno = +c.dati.decorrenza.slice(0, 4), n = DP.contatore[anno] = (DP.contatore[anno] || 0) + 1;
     const k = { id: 'p' + anno + n, codice: KP.codiceContratto(anno, n), anno, numero: n, dati: c.dati, ruoli: c.dati.ruoli, piste: c.dati.piste, piano: c.dati.piano,
-      importo: Number(L.valori[c.dati.piano]), listino_versione: L.versione, decorrenza: c.dati.decorrenza, stato: 'bozza', creato_il: new Date().toISOString(), inviato_il: null, firmato_il: null };
+      importo: c.dati.prezzo != null ? Number(c.dati.prezzo) : Number(L.valori[c.dati.piano]), listino_versione: L.versione, decorrenza: c.dati.decorrenza, stato: 'Bozza',
+      revisione: 0, data_revisione: oggiPro(), condizioni_versione: ultimaPC().versione, creato_il: new Date().toISOString(), approvato_il: null, per_firma_il: null };
     DP.contratti.unshift(k); return { ok: true, contratto: conPiste(k) };
+  },
+  async modifica(s, id, q) {
+    direzione(s);
+    const k = DP.contratti.find(x => x.id === id); if (!k) return { ok: false, motivo: 'Contratto non trovato' };
+    if (k.stato !== 'Bozza') return { ok: false, motivo: 'Si modificano solo le bozze' };
+    const L = ultimoL('professionista'), c = KP.controlla(q, { piste: DEMO_PISTE_PRO.map(p => p.id), lancioFirmati: lancioFirmati(), listino: L.valori });
+    if (!c.ok) return { ok: false, motivo: Object.values(c.errori)[0] };
+    Object.assign(k, { dati: c.dati, ruoli: c.dati.ruoli, piste: c.dati.piste, piano: c.dati.piano, importo: c.dati.prezzo != null ? Number(c.dati.prezzo) : Number(L.valori[c.dati.piano]),
+      decorrenza: c.dati.decorrenza, listino_versione: L.versione, condizioni_versione: ultimaPC().versione, revisione: k.revisione + 1, data_revisione: oggiPro() });
+    return { ok: true, contratto: conPiste(k) };
   },
   async stato(s, id, st, motivo) {
     direzione(s);
     const k = DP.contratti.find(x => x.id === id); if (!k) return { ok: false, motivo: 'Contratto non trovato' };
-    if (st === 'inviato') {
-      if (k.stato !== 'bozza') return { ok: false, motivo: 'Si segna inviata solo una bozza' };
-      Object.assign(k, { stato: 'inviato', inviato_il: new Date().toISOString() });
-    } else if (st === 'firmato') {
+    if (st === 'Approvato') {
       if (s.interno !== 'dir') negato();
-      if (k.stato !== 'inviato') return { ok: false, motivo: 'Prima il contratto va segnato come inviato' };
+      if (k.stato !== 'Bozza') return { ok: false, motivo: 'Si approvano solo le bozze' };
+      if (!KP.condizioniComplete(valoriPC(k.condizioni_versione))) return { ok: false, motivo: 'Condizioni del testo non complete: si generano solo bozze.' };
       const L = ultimoL('professionista').valori;
-      if (k.piano === 'lancio' && !KP.lancioAperto(lancioFirmati(), L)) return { ok: false, motivo: 'Piano lancio esaurito: già ' + L.lancio_max + ' contratti lancio firmati. Rigenera il contratto con un altro piano.' };
-      Object.assign(k, { stato: 'firmato', firmato_il: new Date().toISOString() });
-    } else if (st === 'bozza') {
-      if (k.stato !== 'inviato') return { ok: false, motivo: 'Torna bozza solo un contratto inviato e non firmato' };
+      if (k.piano === 'lancio' && !KP.lancioAperto(lancioFirmati(), L)) return { ok: false, motivo: 'Piano lancio esaurito: già ' + L.lancio_max + ' contratti lancio approvati. Fai una nuova revisione con un altro piano.' };
+      Object.assign(k, { stato: 'Approvato', approvato_il: new Date().toISOString() });
+    } else if (st === 'Per la firma') {
+      if (k.stato !== 'Approvato') return { ok: false, motivo: 'Prima serve l\'approvazione di Salvo' };
+      Object.assign(k, { stato: 'Per la firma', per_firma_il: new Date().toISOString() });
+    } else if (st === 'Bozza') {
+      if (s.interno !== 'dir') negato();
+      if (k.stato === 'Bozza') return { ok: false, motivo: 'È già una bozza' };
       if (!String(motivo || '').trim()) return { ok: false, motivo: 'Scrivi il motivo' };
-      Object.assign(k, { stato: 'bozza', inviato_il: null });
+      Object.assign(k, { stato: 'Bozza', approvato_il: null, per_firma_il: null });
     } else return { ok: false, motivo: 'Stato non valido' };
     return { ok: true, contratto: conPiste(k) };
   },
@@ -153,6 +186,9 @@ const veroPro = {
   lancio: () => RM.rpc('contratti_pro_lancio'),
   elenco: () => RM.rpc('contratti_pro_elenco'),
   crea: (s, q) => RM.rpc('contratto_pro_crea', { p_dati: q }),
+  modifica: (s, id, q) => RM.rpc('contratto_pro_modifica', { p_id: id, p_dati: q }),
+  condizioni: () => RM.rpc('contratti_pro_condizioni_attuali'),
+  salvaCondizioni: (s, v, n) => RM.rpc('contratti_pro_condizioni_salva', { p_valori: v, p_nota: n }),
   stato: (s, id, st, motivo) => RM.rpc('contratto_pro_stato', { p_id: id, p_stato: st, p_motivo: motivo || null }),
 };
 const FP = () => (reale() ? veroPro : demoPro);
@@ -161,6 +197,9 @@ export const pro = {
   lancio: (s) => FP().lancio(s),
   elenco: (s) => FP().elenco(s),
   crea: (s, q) => FP().crea(s, q).catch(rifiuto),
+  modifica: (s, id, q) => FP().modifica(s, id, q).catch(rifiuto),
+  condizioni: (s) => FP().condizioni(s),
+  salvaCondizioni: (s, v, n) => FP().salvaCondizioni(s, v, n).catch(rifiuto),
   stato: (s, id, st, m) => FP().stato(s, id, st, m).catch(rifiuto),
 };
 

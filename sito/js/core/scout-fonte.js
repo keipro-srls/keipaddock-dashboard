@@ -2,7 +2,7 @@
 // che ricontrollano tutto e decidono i permessi); senza, una copia dimostrativa in memoria con le stesse regole.
 import * as RM from './remoto.js';
 import { CONFIG } from '../config.js';
-import { condizioniBase, condizioniComplete, controllaScout, datiMancanti, codiceContratto } from './accordo-scout.js';
+import { condizioniBase, condizioniComplete, controllaScout, datiMancanti, codiceContratto, condizioniDi, erroreCommissioni, erroreTermini } from './accordo-scout.js';
 
 export const reale = () => CONFIG.modo === 'reale';
 
@@ -16,7 +16,10 @@ const negato = () => { throw Object.assign(new Error('permesso negato'), { code:
 const direzione = (s) => { if (!s || !['dir', 'adm'].includes(s.interno)) negato(); };
 const conScout = (x) => ({ ...copia(x), mancanti: datiMancanti({ ...x.dati, codice_scout: x.codice_scout }), accordi: D.accordi.filter(a => a.scout_id === x.id).length });
 const conAcc = (a) => { const v = D.versioni.find(x => x.versione === a.condizioni_versione).valori, s = D.scout.find(x => x.id === a.scout_id);
-  return { ...copia(a), scout: { id: s.id, codice_scout: s.codice_scout, nome: s.dati.nome, rimosso: s.rimosso }, condizioni: copia(v), condizioni_complete: condizioniComplete(v), mancanti: datiMancanti(a.dati) }; };
+  return { ...copia(a), scout: { id: s.id, codice_scout: s.codice_scout, nome: s.dati.nome, rimosso: s.rimosso }, condizioni: copia(condizioniDi(v, a.commissioni, a.termini)), commissioni_listino: copia(v.commissioni || null), termini_standard: copia(v.termini), condizioni_complete: condizioniComplete(v), mancanti: datiMancanti(a.dati) }; };
+/** Come il database: commissioni uguali a quelle del listino = null (l'accordo segue il listino). */
+const diverse = (c) => (!c || JSON.stringify(Object.entries(c).sort()) === JSON.stringify(Object.entries(ultima().valori.commissioni || {}).sort()) ? null : copia(c));
+const diversiT = (t) => (!t || JSON.stringify(Object.entries(t).sort()) === JSON.stringify(Object.entries(ultima().valori.termini || {}).sort()) ? null : copia(t));
 const vivo = (id) => D.scout.find(x => x.id === id && !x.rimosso);
 const demo = {
   async condizioni(s) {
@@ -56,18 +59,20 @@ const demo = {
     const x = vivo(id); if (!x) return { ok: false, motivo: 'Scout non trovato' }; x.rimosso = true; return { ok: true };
   },
   async accordi(s, scout) { direzione(s); return D.accordi.filter(a => !scout || a.scout_id === scout).map(conAcc); },
-  async creaAccordo(s, scout) {
+  async creaAccordo(s, scout, comm, termini) {
     direzione(s); const x = vivo(scout); if (!x) return { ok: false, motivo: 'Scout non trovato' };
+    const err = (comm ? erroreCommissioni(comm) : null) || (termini ? erroreTermini(termini) : null); if (err) return { ok: false, motivo: err };
     const anno = +oggiRoma().slice(0, 4), n = D.contAcc[anno] = (D.contAcc[anno] || 0) + 1;
     const a = { id: 'sa' + anno + n, codice: codiceContratto(anno, n), anno, numero: n, scout_id: x.id, dati: { ...copia(x.dati), codice_scout: x.codice_scout }, keipro: { ...D.keipro },
-      condizioni_versione: ultima().versione, revisione: 0, data_revisione: oggiRoma(), stato: 'Bozza', creato_il: new Date().toISOString(), approvato_il: null, per_firma_il: null };
+      condizioni_versione: ultima().versione, commissioni: diverse(comm), termini: diversiT(termini), revisione: 0, data_revisione: oggiRoma(), stato: 'Bozza', creato_il: new Date().toISOString(), approvato_il: null, per_firma_il: null };
     D.accordi.unshift(a); return { ok: true, accordo: conAcc(a) };
   },
-  async aggiornaAccordo(s, id) {
+  async aggiornaAccordo(s, id, comm, termini) {
     direzione(s); const a = D.accordi.find(x => x.id === id); if (!a) return { ok: false, motivo: 'Accordo non trovato' };
+    const err = (comm ? erroreCommissioni(comm) : null) || (termini ? erroreTermini(termini) : null); if (err) return { ok: false, motivo: err };
     if (a.stato !== 'Bozza') return { ok: false, motivo: 'Si aggiornano solo le bozze' };
     const x = vivo(a.scout_id); if (!x) return { ok: false, motivo: 'Lo Scout è stato rimosso' };
-    Object.assign(a, { dati: { ...copia(x.dati), codice_scout: x.codice_scout }, keipro: { ...D.keipro }, condizioni_versione: ultima().versione, revisione: a.revisione + 1, data_revisione: oggiRoma() });
+    Object.assign(a, { dati: { ...copia(x.dati), codice_scout: x.codice_scout }, keipro: { ...D.keipro }, condizioni_versione: ultima().versione, commissioni: diverse(comm || a.commissioni), termini: diversiT(termini || a.termini), revisione: a.revisione + 1, data_revisione: oggiRoma() });
     return { ok: true, accordo: conAcc(a) };
   },
   async statoAccordo(s, id, st, motivo) {
@@ -103,8 +108,8 @@ const vero = {
   stato: (s, id, st, motivo) => RM.rpc('scout_stato', { p_id: id, p_stato: st, p_motivo: motivo || null }),
   rimuovi: (s, id, motivo) => RM.rpc('scout_rimuovi', { p_id: id, p_motivo: motivo }),
   accordi: (s, scout) => RM.rpc('scout_accordi_elenco', { p_scout: scout || null }),
-  creaAccordo: (s, scout) => RM.rpc('scout_accordo_crea', { p_scout: scout }),
-  aggiornaAccordo: (s, id) => RM.rpc('scout_accordo_aggiorna', { p_id: id }),
+  creaAccordo: (s, scout, comm, termini) => RM.rpc('scout_accordo_crea', { p_scout: scout, p_commissioni: comm || null, p_termini: termini || null }),
+  aggiornaAccordo: (s, id, comm, termini) => RM.rpc('scout_accordo_aggiorna', { p_id: id, p_commissioni: comm || null, p_termini: termini || null }),
   statoAccordo: (s, id, st, motivo) => RM.rpc('scout_accordo_stato', { p_id: id, p_stato: st, p_motivo: motivo || null }),
 };
 
@@ -118,6 +123,6 @@ export const modifica = (s, id, q) => F().modifica(s, id, q).catch(rifiuto);
 export const cambiaStato = (s, id, st, m) => F().stato(s, id, st, m).catch(rifiuto);
 export const rimuovi = (s, id, m) => F().rimuovi(s, id, m).catch(rifiuto);
 export const accordi = (s, scout) => F().accordi(s, scout);
-export const creaAccordo = (s, scout) => F().creaAccordo(s, scout).catch(rifiuto);
-export const aggiornaAccordo = (s, id) => F().aggiornaAccordo(s, id).catch(rifiuto);
+export const creaAccordo = (s, scout, comm, termini) => F().creaAccordo(s, scout, comm, termini).catch(rifiuto);
+export const aggiornaAccordo = (s, id, comm, termini) => F().aggiornaAccordo(s, id, comm, termini).catch(rifiuto);
 export const statoAccordo = (s, id, st, m) => F().statoAccordo(s, id, st, m).catch(rifiuto);

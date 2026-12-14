@@ -1,7 +1,8 @@
 // CONTRATTI-PADDOCKER-01 (Salvo, 13/12/2026) · Partner e Commerciale › Contratti Paddocker.
 // Tre schede: «Nuovo contratto» (questionario: solo dati della pista, piano, quota, attivazione, accordi dell'art. 19.3),
 // «Archivio» (stati Bozza → Approvato da Salvo → Per la firma, PDF da scaricare) e «Condizioni e listino» (configurazione
-// versionata: la modifica solo la Direzione). Il PDF si compone dal modello approvato (core/contratto-paddocker.js) con la
+// versionata: la modifica solo la Direzione). PREZZI-SARTORIALI-01: i prezzi standard sono in Listini › Piste; ogni contratto può
+// avere il suo canone (dati.canone), oltre a quota, sconto, QR e termini. Il PDF si compone dal modello approvato (core/contratto-paddocker.js) con la
 // versione delle condizioni salvata nel contratto. Nessun invio e nessuna firma elettronica: si scarica e si firma in Direzione.
 import { h, stato, conferma } from '../../core/ui.js';
 import { puoAdmin } from '../../core/permessi.js';
@@ -12,7 +13,7 @@ import { testa } from './_kp.js';
 
 const ICONA = 'M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6M10 9h2';
 const VUOTO = () => ({ circuito: '', ragione_sociale: '', nome_circuito: '', piva: '', cf: '', sede_legale: '', indirizzo_circuito: '', rappresentante: '', carica: '',
-  pec: '', email: '', telefono: '', sdi: '', piano: '', periodo: 'mensile', quota: null, sconto: '', sconto_mesi: '', attivazione: '', accordi_nessuno: false, accordi: '', termini: null,
+  pec: '', email: '', telefono: '', sdi: '', piano: '', periodo: 'mensile', canone: '', quota: null, sconto: '', sconto_mesi: '', attivazione: '', accordi_nessuno: false, accordi: '', termini: null,
   pct_pass: '', qr_rental: '', qr_privato: '', qrDa: null });
 const st = { scheda: 'nuovo', q: VUOTO(), errori: {}, modifica: null, esito: '', errore: '', cond: undefined, elenco: undefined, piste: undefined, invio: false,
   bozzaCond: null, filtro: '' };
@@ -58,13 +59,26 @@ function campo(c, k, et, extra = {}) {
 }
 /** Riga «Canone scontato»: si aggiorna mentre si scrive, senza ridisegnare il modulo. */
 function testoScontato() {
-  const sc = Number(String(st.q.sconto || 0).replace(',', '.')), can = st.q.piano && st.valori ? K.canone(st.valori, st.q.piano, st.q.periodo) : null;
+  const sc = Number(String(st.q.sconto || 0).replace(',', '.')), can = canoneQui();
   if (!(sc > 0 && sc <= 100) || !can) return '';
   return 'Canone scontato: ' + K.euro(K.scontato(can, sc)) + ' + IVA ' + (st.q.periodo === 'annuale' ? 'l’anno' : 'al mese') + ' invece di ' + K.euro(can) + (String(st.q.sconto_mesi || '').trim() ? ', per ' + st.q.sconto_mesi + ' mesi' : ', per tutta la durata');
+}
+/** PREZZI-SARTORIALI-01: canone di questa pista (campo «Canone per questa pista») o, se vuoto, quello del listino. */
+function canoneQui() {
+  if (!st.q.piano || !st.valori) return null;
+  const v = String(st.q.canone ?? '').trim(), n = Number(v.replace(',', '.'));
+  return v !== '' && n > 0 ? n : K.canone(st.valori, st.q.piano, st.q.periodo);
+}
+function testoCanone() {
+  if (!st.q.piano || !st.valori) return 'Scegli il piano: il canone parte da quello del listino.';
+  const L = K.canone(st.valori, st.q.piano, st.q.periodo), per = st.q.periodo === 'annuale' ? 'l’anno' : 'al mese', v = String(st.q.canone ?? '').trim();
+  if (v === '' || Number(v.replace(',', '.')) === L) return 'Listino: ' + K.euro(L) + ' + IVA ' + per + ' · per questa pista vale il listino.';
+  return 'Listino: ' + K.euro(L) + ' + IVA ' + per + ' · per questa pista: ' + K.euro(Number(v.replace(',', '.'))) + ' + IVA ' + per + ' (diverso dal listino).';
 }
 const NOTA_QR = ' Senza percentuale sui pass il contratto resta «[X]%» e non si approva.';
 function aggiornaScontato() {
   const el = document.querySelector('[data-scontato]'); if (el) el.textContent = testoScontato();
+  const ca = document.querySelector('[data-canone-nota]'); if (ca) ca.textContent = testoCanone();
   const nq = document.querySelector('[data-qr-nota]'); if (nq) nq.textContent = notaQr() + NOTA_QR;
 }
 /** Campo numerico del questionario (quota, sconto). */
@@ -128,6 +142,8 @@ function questionario(c) {
     // nuova revisione o bozza: i termini viaggiano con i dati del contratto
     st.invio = true; c.ridisegna();
     const dati = { ...r.dati };
+    // PREZZI-SARTORIALI-01: un canone uguale a quello del listino non si salva (il contratto segue il listino)
+    if (dati.canone !== null && dati.canone === K.canone(cond.valori, dati.piano, dati.periodo)) dati.canone = null;
     const e = st.modifica ? await FC.modifica(c.sessione, st.modifica, dati) : await FC.crea(c.sessione, st.q.circuito, dati);
     st.invio = false;
     if (e && e.ok) { st.ultimo = e.contratto; st.esito = (st.modifica ? 'Nuova revisione: ' : 'Bozza generata: ') + e.contratto.codice + ' · Rev. ' + e.contratto.revisione;
@@ -160,12 +176,16 @@ function questionario(c) {
       h('div', { role: 'radiogroup', 'aria-label': 'Periodicità del canone', stile: 'display:flex;gap:16px' },
         K.PERIODI.map(x => radio('periodo', x.id, h('span', null, x.nome)))),
       st.errori.periodo ? h('span', { class: 'nota-ruolo', role: 'alert' }, st.errori.periodo) : null,
-      h('p', { class: 'piccolo', stile: 'margin:0' }, 'Il listino non si cambia da qui: per questa pista puoi applicare uno sconto sul canone (art. 7.3).'),
+      h('p', { class: 'piccolo', stile: 'margin:0' }, 'I prezzi standard vengono da ', h('a', { href: '#/admin/listini', 'data-vai-listino': 'piste' }, 'Listini › Piste'),
+        '. Per questa pista puoi scrivere un canone diverso e, sopra, uno sconto (art. 7.3).'),
+      griglia(numCampo('canone', 'Canone per questa pista (+ IVA)', '€', { min: 0.01, max: 100000, step: 0.01, placeholder: st.q.piano ? String(K.canone(cond.valori, st.q.piano, st.q.periodo)).replace('.', ',') : 'listino' })),
+      h('p', { 'data-canone-nota': '1', 'aria-live': 'polite', class: 'piccolo', stile: 'margin:0' }, testoCanone(),
+        String(st.q.canone ?? '').trim() !== '' ? h('button', { class: 'btn', type: 'button', 'data-canone-listino': '1', stile: 'margin-left:8px', onClick: () => { st.q.canone = ''; c.ridisegna(); } }, 'Torna al listino') : null),
       griglia(numCampo('sconto', 'Sconto sul canone', '%', { min: 0, max: 100, step: 0.5, placeholder: '0' }),
         numCampo('sconto_mesi', 'Per quanti mesi', 'mesi', { min: 1, max: 120, step: 1, placeholder: 'tutta la durata' })),
       h('p', { 'data-scontato': '1', 'aria-live': 'polite', stile: 'margin:0;font-weight:600' }, testoScontato())),
     sez('3 · Quota KeiPRO',
-      numCampo('quota', 'Quota sul prezzo pagato dal pilota', '%', { min: 0, max: 50, step: 0.5, dopo: 'Proposta: ' + K.pct(cond.valori.quote.standard) + ' (Condizioni e listino)' })),
+      numCampo('quota', 'Quota sul prezzo pagato dal pilota', '%', { min: 0, max: 50, step: 0.5, dopo: 'Listino: ' + K.pct(cond.valori.quote.standard) + ' (Listini › Piste)' })),
     sez('4 · Alla pista dal suo QR (artt. 6.6 e 6.7)',
       griglia(numCampo('pct_pass', 'Percentuale sui pass 24 ore', '%', { min: 0, max: 100, step: 0.5, placeholder: 'da impostare' }),
         numCampo('qr_rental', 'Per ogni abbonamento Rental nuovo', '€', { min: 0, max: 1000, step: 0.01 }),
@@ -183,7 +203,7 @@ function questionario(c) {
     (() => { const std = K.terminiProposti(cond.valori), diversi = K.TERMINI.filter(([k]) => String(st.q.termini[k] ?? '') !== String(std[k] ?? '')).length,
         vuoti = K.TERMINI.filter(([k]) => st.q.termini[k] === null || st.q.termini[k] === undefined || st.q.termini[k] === '').length;
       return sez('6 · Termini del contratto',
-      h('p', { class: 'piccolo', stile: 'margin:0', 'data-termini-stato': '1' }, (diversi ? diversi + ' cambiati per questa pista' : 'Termini standard di «Condizioni e listino»')
+      h('p', { class: 'piccolo', stile: 'margin:0', 'data-termini-stato': '1' }, (diversi ? diversi + ' cambiati per questa pista' : 'Termini standard di «Condizioni del testo»')
         + (vuoti ? ' · ' + vuoti + ' ancora da decidere (restano «[X]» e il contratto non si approva)' : '')),
       h('details', { open: st.terminiAperti || vuoti ? true : null, onToggle: (e) => { st.terminiAperti = e.target.open; } },
         h('summary', { 'data-termini-modifica': '1' }, 'Modifica i termini per questa pista'),
@@ -215,7 +235,7 @@ function azioniContratto(c, k) {
     st.q = { ...VUOTO(), ...Object.fromEntries(Object.entries(k.dati).map(([a, b]) => [a, typeof b === 'number' ? String(b) : b])), circuito: k.circuito_id,
       termini: k.dati.termini ? { ...k.dati.termini } : K.terminiProposti(k.condizioni),
       pct_pass: k.dati.pct_pass == null ? '' : String(k.dati.pct_pass), qr_rental: k.dati.qr_rental_cent == null ? '' : String(k.dati.qr_rental_cent / 100),
-      qr_privato: k.dati.qr_privato_cent == null ? '' : String(k.dati.qr_privato_cent / 100), qrDa: null };
+      qr_privato: k.dati.qr_privato_cent == null ? '' : String(k.dati.qr_privato_cent / 100), canone: k.dati.canone == null ? '' : String(k.dati.canone), qrDa: null };
     caricaQr(c); c.ridisegna(); } }, 'Nuova revisione'));
   if (k.stato === 'Bozza' && puoAdmin(s, 'contratti.approva')) out.push(h('button', { class: K.approvabile(k) ? 'btn pieno' : 'btn', type: 'button', 'data-approva': k.codice,
     disabled: K.approvabile(k) ? null : true, title: K.approvabile(k) ? null : 'Mancano condizioni, termini o percentuale sui pass: solo bozza',
@@ -235,7 +255,7 @@ export function schedaContratto(c, k) {
     h('div', { stile: 'display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center' },
       h('b', { stile: 'font-size:16px' }, k.codice + ' · Rev. ' + k.revisione), stato(sk, sp)),
     h('span', null, ((k.circuito || {}).nome || '') + ' · ' + (k.dati.ragione_sociale || '')),
-    h('span', { class: 'testo2' }, K.nomePiano(k.piano) + ' · ' + (k.dati.sconto > 0 ? K.euro(K.scontato(K.canone(k.condizioni, k.piano, k.dati.periodo), k.dati.sconto)) + ' + IVA ' + (k.dati.periodo === 'annuale' ? 'l’anno' : 'al mese') + ' (sconto ' + K.pct(k.dati.sconto) + (k.dati.sconto_mesi ? ' per ' + k.dati.sconto_mesi + ' mesi' : '') + ')' : K.euro(K.canone(k.condizioni, k.piano, k.dati.periodo)) + ' + IVA ' + (k.dati.periodo === 'annuale' ? 'l’anno' : 'al mese'))
+    h('span', { class: 'testo2' }, K.nomePiano(k.piano) + ' · ' + (k.dati.sconto > 0 ? K.euro(K.scontato(K.canone(K.condizioniDi(k.condizioni, k.dati), k.piano, k.dati.periodo), k.dati.sconto)) + ' + IVA ' + (k.dati.periodo === 'annuale' ? 'l’anno' : 'al mese') + ' (sconto ' + K.pct(k.dati.sconto) + (k.dati.sconto_mesi ? ' per ' + k.dati.sconto_mesi + ' mesi' : '') + ')' : K.euro(K.canone(K.condizioniDi(k.condizioni, k.dati), k.piano, k.dati.periodo)) + ' + IVA ' + (k.dati.periodo === 'annuale' ? 'l’anno' : 'al mese'))
       + ' · quota ' + K.pct(Number(k.quota)) + ' · attivazione ' + K.dataIt(k.dati.attivazione)),
     h('span', { class: 'piccolo' }, 'Revisione del ' + K.dataIt(k.data_revisione) + ' · condizioni v' + k.condizioni_versione + (k.condizioni_complete ? '' : ' (incomplete: solo bozza)')
       + ' · termini [X] da scrivere: ' + K.terminiMancanti((k.dati || {}).termini).length
@@ -281,11 +301,8 @@ function condizioniVista(c) {
     dir ? null : h('p', { class: 'nota-ruolo' }, 'Le condizioni le cambia solo la Direzione: qui le vedi in lettura.'),
     manca.length ? h('details', { 'data-mancanti': manca.length }, h('summary', null, 'Blocchi prima del rilascio · ' + manca.length),
       h('ul', null, manca.map(m => h('li', null, m.dove + ' · ' + m.cosa)))) : null,
-    sez('Canoni + IVA', ...K.pianiDi(v).map(p => num(p.nome + ' · al mese', () => v.listino[p.id], x => { v.listino[p.id] = x; }, '€', { step: '0.01', id: 'listino-' + p.id })),
-      ...(v.listino_annuale ? K.pianiDi(v).map(p => num(p.nome + ' · l’anno', () => v.listino_annuale[p.id], x => { v.listino_annuale[p.id] = x; }, '€', { step: '0.01', id: 'listino-annuale-' + p.id })) : [])),
-    sez('Quote e extra', num('Quota proposta (si cambia in ogni contratto)', () => v.quote.standard, x => { v.quote.standard = x; }, '%'),
-      num('Video on-board grezzo', () => v.extra.grezzo, x => { v.extra.grezzo = x; }, '€ IVA inclusa', { step: '0.01' }), num('Video montato', () => v.extra.montato, x => { v.extra.montato = x; }, '€ IVA inclusa', { step: '0.01' }),
-      num('Abbonamento dal QR, al Paddocker', () => v.qr_abbonamento, x => { v.qr_abbonamento = x; }, '€', { step: '0.01' }), num('No-show registrato entro', () => v.no_show_ore, x => { v.no_show_ore = x; }, 'ore')),
+    h('p', { class: 'testo2', stile: 'margin:0', 'data-prezzi-in-listini': '1' }, 'Canoni, quote, extra e importi del QR sono in ',
+      h('a', { href: '#/admin/listini', 'data-vai-listino': 'piste' }, 'Listini › Piste'), ': qui restano termini, durata, foro, scelte del testo, dati di KeiPRO e punti da verificare.'),
     sez('Termini [X] proposti per i nuovi contratti (si scrivono in ogni contratto)', ...K.TERMINI.map(([k, dove, cosa, unita]) => num(dove + ' · ' + cosa, () => v.termini[k], x => { v.termini[k] = x; }, unita === '%' ? '%' : unita, { vuoto: true, id: 'termine-' + k }))),
     sez('Durata, rinnovo e foro', num('Durata iniziale', () => v.durata_mesi, x => { v.durata_mesi = x; }, 'mesi', { vuoto: true, id: 'durata' }), num('Rinnovo tacito', () => v.rinnovo_mesi, x => { v.rinnovo_mesi = x; }, 'mesi', { vuoto: true, id: 'rinnovo' }),
       testo('Foro competente (art. 20.2)', () => v.foro, x => { v.foro = x; }, 'foro')),
@@ -324,7 +341,7 @@ export default {
   id: 'contratti-paddocker', titolo: 'Contratti Paddocker', icona: ICONA, gruppo: 'Persone',
   render(c) {
     carica(c);
-    const schede = [['nuovo', st.modifica ? 'Nuova revisione' : 'Nuovo contratto'], ['archivio', 'Archivio' + (st.elenco ? ' · ' + st.elenco.length : '')], ['condizioni', 'Condizioni e listino']];
+    const schede = [['nuovo', st.modifica ? 'Nuova revisione' : 'Nuovo contratto'], ['archivio', 'Archivio' + (st.elenco ? ' · ' + st.elenco.length : '')], ['condizioni', 'Condizioni del testo']];
     return h('div', { class: 'kp', stile: 'display:flex;flex-direction:column;gap:12px' },
       testa('Partner e Commerciale', 'Contratti Paddocker', 'Contratto di adesione a KeiPaddock dal modello approvato: compili la pista, il piano, la quota e l\'attivazione; il testo delle clausole non cambia. Il PDF si scarica e si firma in Direzione.'),
       FC.reale() ? null : h('p', { class: 'piccolo' }, 'Dati dimostrativi: i contratti veri si generano su dashboard.keipaddock.com.'),

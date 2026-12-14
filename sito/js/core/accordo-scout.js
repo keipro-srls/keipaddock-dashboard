@@ -41,6 +41,33 @@ export const VOCI_COMMISSIONI = [['pista', 'Canone e quote della pista portata',
   ['pro', 'KartLab Pro venduto con il codice Scout', '%'], ['team', 'Team', '%'], ['factory', 'Factory', '%'], ['broadcast', 'KLP Broadcast per campionati ed eventi', '%'],
   ['professionisti', 'Professionisti su KeiPaddock', '%'], ['premio', 'Premio di risultato', '€ una volta per pista'], ['premio_abbonati', 'Abbonati Rental paganti per il premio', 'abbonati'],
   ['premio_attivi_mesi', 'Attivi da almeno', 'mesi']];
+/** PREZZI-SARTORIALI-01: condizioni con le commissioni scelte per questo accordo (null = quelle di Listini › Scout). */
+export const condizioniDi = (cond, commissioni, termini) => {
+  if (!cond) return cond;
+  let c = commissioni ? { ...cond, commissioni: { ...COMMISSIONI_BASE(), ...(cond.commissioni || {}), ...commissioni } } : cond;
+  // CONTRATTI-ALLINEATI-01: termini scritti nel singolo accordo (null = quelli delle condizioni)
+  if (termini) c = { ...c, termini: { ...termini } };
+  return c;
+};
+/** Controllo dei termini di un accordo, stesse regole di keipaddock._scout_termini_accordo. Restituisce il messaggio o null. */
+export function erroreTermini(t) {
+  for (const [k, dove] of TERMINI) {
+    const x = t ? t[k] : undefined;
+    if (x === null) continue;
+    if (typeof x !== 'number' || !Number.isInteger(x) || x < 1 || x > 3650 || (k === 'riepilogo_giorno' && x > 28)) return dove + ': numero intero da 1 a ' + (k === 'riepilogo_giorno' ? 28 : 3650);
+  }
+  return null;
+}
+/** Controllo delle commissioni di un accordo, stesse regole di Listini › Scout. Restituisce il messaggio o null. */
+export function erroreCommissioni(v) {
+  for (const [k] of VOCI_COMMISSIONI) {
+    const x = v && v[k];
+    if (typeof x !== 'number' || !(x > 0)) return 'Valore non valido: ' + k;
+    if (PERCENTUALI.includes(k) && x >= 100) return 'Percentuale sotto il 100%: ' + k;
+    if ((k === 'premio_abbonati' || k === 'premio_attivi_mesi') && !Number.isInteger(x)) return 'Numero intero: ' + k;
+  }
+  return null;
+}
 export const condizioniBase = () => ({ termini: Object.fromEntries(TERMINI.map(([k]) => [k, null])), foro: null, punti: PUNTI.map(([n]) => ({ n, chiuso: false })), commissioni: COMMISSIONI_BASE() });
 export const condizioniComplete = (c) => !!c && TERMINI.every(([k]) => c.termini && c.termini[k] != null) && !!(c.foro && String(c.foro).trim())
   && (c.punti || []).every(p => p.chiuso);
@@ -149,7 +176,7 @@ export function componi(x) {
     Q("a) KeiPRO sviluppa e gestisce un ecosistema di servizi per il karting: KeiPaddock (portale keipaddock.com e gestionale KeiPaddock Manager per le piste), KLP Broadcast, KartLab Rental, KartLab Pro, Team, Factory e i servizi per i professionisti su KeiPaddock."),
     Q("b) Gli abbonamenti KartLab Rental nascono dalle piste dove KeiPRO è presente con i propri QR e materiali: per questo KeiPRO cerca persone che conoscono le piste e possono presentarle a KeiPRO."),
     Q("c) Lo Scout conosce il mondo del karting e intende segnalare a KeiPRO piste e altri clienti, alle condizioni che seguono."),
-    Q("d) Le condizioni del presente Accordo sono uguali per tutti gli Scout di KeiPRO e non si negoziano singolarmente."),
+    Q("d) Le commissioni dello Scout sono quelle indicate nell'Allegato A del presente Accordo."),
     Q("e) Le premesse e l'allegato sono parte integrante dell'Accordo."),
     { k: 'art', t: "Art. 1 · Definizioni" },
     P("1.1 Cliente: la pista (Paddocker) o la persona, il team o l'impresa che sottoscrive un servizio di KeiPRO a seguito della segnalazione dello Scout, attribuito allo Scout secondo l'art. 5."),
@@ -195,7 +222,7 @@ export function componi(x) {
         P("d) KLP Broadcast per campionati ed eventi: " + q('broadcast') + "primo contratto (prima stagione o primo evento); i rinnovi restano a KeiPRO;"),
         P("e) piani per i professionisti su KeiPaddock: " + q('professionisti') + "primi 12 mesi.")]; })(),
     P("6.4 Non generano commissione: i servizi extra di KeiPRO (video on-board), KartStore e KeiTiming. Per KeiTiming le Parti definiranno la commissione per iscritto quando il prodotto avrà un prezzo."),
-    P("6.5 Le commissioni sono quelle dell'Allegato A e valgono allo stesso modo per tutti gli Scout. KeiPRO può modificarle per il futuro con preavviso scritto di " + N('preavviso_giorni', '[60]') + " giorni; le modifiche non toccano i Clienti già attribuiti."),
+    P("6.5 Le commissioni sono quelle dell'Allegato A del presente Accordo. KeiPRO può modificarle per il futuro con preavviso scritto di " + N('preavviso_giorni', '[60]') + " giorni; le modifiche non toccano i Clienti già attribuiti."),
     { k: 'art', t: "Art. 7 · Premio di risultato" },
     P("7.1 Per ogni Pista portata KeiPRO riconosce allo Scout un premio di " + eu(C.premio) + ", una sola volta, quando la pista raggiunge " + C.premio_abbonati + " abbonati KartLab Rental paganti attivi da almeno " + C.premio_attivi_mesi + " mesi e i relativi abbonamenti sono stati incassati da KeiPRO."),
     P("7.2 Non contano per il premio gli abbonamenti rimborsati, stornati, omaggio o attivati dallo Scout o da persone a lui collegate. Non è previsto alcun premio per la sola firma della pista."),
@@ -267,7 +294,7 @@ export function componi(x) {
     { k: 'linee', sopra: ['Per KeiPRO S.r.l.s. · Salvatore Patinella', 'Lo Scout · ' + V(firmatario, '[nome e cognome]')], h: 39.1, didascalia: 'Firma' },
     { k: 'pagina' }, { k: 'occhiello', t: '— Allegato A · Parte integrante dell\'Accordo' },
     { k: 'titoloAll', t: 'Commissioni e premio' },
-    P('Percentuali sul Netto incassato da KeiPRO (art. 1.4), uguali per tutti gli Scout. Pagamento mensile, solo sull\'incassato.'),
+    P('Percentuali sul Netto incassato da KeiPRO (art. 1.4) previste dal presente Accordo. Pagamento mensile, solo sull\'incassato.'),
     { k: 'tab', col: [160, 170, 151.9], testa: true, destra: [1], righe: [['Prodotto', 'Commissione', 'Per quanto tempo'],
       ['Canone KeiPaddock della Pista portata (Paddock 49 € · Paddock Live 99 € + IVA al mese)', pc(C.pista), 'Per tutta la durata dell\'Accordo'],
       ['Quota sulle prenotazioni KeiPaddock della Pista portata (15% · 10% Triscina)', pc(C.pista), 'Per tutta la durata dell\'Accordo'],

@@ -1,8 +1,9 @@
 // SCOUT-01 (Salvo, 14/12/2026 07:19: «crea una sezione scout su dashboard e admin come per le piste e professionisti»).
 // Partner e Commerciale › Scout: chi segnala piste e clienti a KeiPRO con l'Accordo Scout (GRA-SCOUT-01, KP-ACC-2026 Rev. 0).
-// Tre schede: «Scout» (anagrafica con Codice Scout, stati In prova → Attivo → Sospeso / Cessato, creare, modificare, rimuovere
-// e generare l'accordo), «Accordi» (Bozza → Approvato da Salvo → Per la firma, PDF da scaricare) e «Condizioni» (termini tra
-// parentesi, foro e punti aperti del modello, in versioni: le cambia solo la Direzione). Il testo dell'accordo non cambia qui.
+// CONTRATTI-ALLINEATI-01 (Salvo 14/12): lavora come Contratti Paddocker. Quattro schede: «Nuovo accordo» / «Nuova revisione»
+// (Scout dall'elenco, commissioni da Listini › Scout e termini dalle condizioni, tutti modificabili per l'accordo), «Archivio»
+// (Bozza → Approvato da Salvo → Per la firma, filtro per Scout, PDF), «Scout» (anagrafica con Codice Scout e stati) e
+// «Condizioni del testo» (termini standard, foro e punti aperti, in versioni: le cambia solo la Direzione).
 // Nessun invio e nessuna firma elettronica: il PDF si scarica e si firma in Direzione.
 import { h, stato, conferma } from '../../core/ui.js';
 import { puoAdmin } from '../../core/permessi.js';
@@ -13,7 +14,8 @@ import { testa } from './_kp.js';
 
 const ICONA = 'M11 4a7 7 0 1 0 4.9 12L20 20M8 11h6M11 8v6';
 const VUOTO = () => ({ nome: '', forma: '', piva: '', cf: '', sede: '', rappresentante: '', carica: '', pec: '', email: '', telefono: '', zona: '', iban: '', inizio_prova: '' });
-const st = { scheda: 'scout', elenco: undefined, accordi: undefined, cond: undefined, form: null, errori: {}, esito: '', errore: '', ultimo: null, bozzaCond: null };
+const NUOVO = () => ({ scout: '', comm: null, termini: null });
+const st = { scheda: 'nuovo', q: NUOVO(), modifica: null, filtro: '', erroriAcc: {}, invio: false, elenco: undefined, accordi: undefined, cond: undefined, form: null, errori: {}, esito: '', errore: '', ultimo: null, bozzaCond: null };
 const STATO_A = { Bozza: ['dec', 'Bozza'], Approvato: ['ok', 'Approvato da Salvo'], 'Per la firma': ['ok', 'Per la firma'] };
 const STATO_S = { 'In prova': ['dec', 'In prova'], Attivo: ['ok', 'Attivo'], Sospeso: ['ko', 'Sospeso'], Cessato: ['neu', 'Cessato'] };
 const box = 'display:flex;flex-direction:column;gap:6px;padding:14px 16px;border-radius:14px;background:var(--card,#fff);box-shadow:0 1px 3px rgba(0,0,0,.06)';
@@ -58,7 +60,8 @@ function modulo(c) {
     const chk = A.controllaScout(q);
     st.errori = chk.errori; if (!chk.ok) { c.ridisegna(); return; }
     const r = f.id ? await FS.modifica(c.sessione, f.id, q) : await FS.crea(c.sessione, q);
-    if (r && r.ok) { st.form = null; st.errori = {}; esito(c, r, '«' + chk.dati.nome + '»: ' + (f.id ? 'scheda aggiornata' : 'creato con il Codice Scout ' + r.scout.codice_scout)); }
+    if (r && r.ok) { st.form = null; st.errori = {}; if (!f.id && st.scheda === 'nuovo' && !st.modifica) st.q.scout = r.scout.id;
+      esito(c, r, '«' + chk.dati.nome + '»: ' + (f.id ? 'scheda aggiornata' : 'creato con il Codice Scout ' + r.scout.codice_scout)); }
     else { st.errore = 'Non salvato: ' + ((r && r.motivo) || 'errore'); c.ridisegna(); }
   };
   return h('section', { 'data-modulo-scout': f.id || 'nuovo', stile: box + ';gap:10px;max-width:900px' },
@@ -84,10 +87,9 @@ function azioniScout(c, x) {
   const s = c.sessione, out = [];
   const passa = (nuovo, opz) => conferma(opz).then(async r => { if (!r) return; esito(c, await FS.cambiaStato(s, x.id, nuovo, r.motivo), '«' + x.dati.nome + '»: ' + nuovo.toLowerCase()); });
   out.push(h('button', { class: 'btn', type: 'button', 'data-modifica-scout': x.codice_scout, onClick: () => { st.form = { id: x.id, q: { ...VUOTO(), ...x.dati } }; st.errori = {}; st.esito = ''; c.ridisegna(); } }, 'Modifica'));
-  out.push(h('button', { class: 'btn pieno', type: 'button', 'data-genera-accordo': x.codice_scout, onClick: async () => {
-    const r = await FS.creaAccordo(s, x.id);
-    esito(c, r, r && r.ok ? r.accordo.codice + ': bozza dell\'Accordo Scout di «' + x.dati.nome + '»' : '', r && r.ok ? r.accordo : null);
-  } }, 'Genera l\'accordo'));
+  out.push(h('button', { class: 'btn pieno', type: 'button', 'data-genera-accordo': x.codice_scout, onClick: () => {
+    st.scheda = 'nuovo'; st.modifica = null; st.q = { ...NUOVO(), scout: x.id }; st.erroriAcc = {}; st.esito = ''; c.ridisegna();
+  } }, 'Nuovo accordo'));
   const voce = (nuovo, t, motivo) => h('button', { class: 'btn', type: 'button', 'data-stato-scout': nuovo, onClick: () => passa(nuovo, { titolo: t + ' «' + x.dati.nome + '»?', etichetta: t,
     azione: x.codice_scout + ' · ' + x.dati.nome, perimetro: 'KeiPaddock · Scout', conseguenze: ['Lo stato resta nel registro con il tuo nome.'], responsabilita: 'Direzione', campoMotivo: motivo ? 'Motivo' : null }) }, t);
   if (x.stato === 'In prova' || x.stato === 'Sospeso') out.push(voce('Attivo', x.stato === 'Sospeso' ? 'Riattiva' : 'Attiva'));
@@ -129,8 +131,10 @@ function elencoVista(c) {
 function azioniAccordo(c, k) {
   const s = c.sessione, out = [pdf(c, k)], nome = (k.scout || {}).nome || '';
   const cambia = (nuovo, opz) => conferma(opz).then(async r => { if (!r) return; esito(c, await FS.statoAccordo(s, k.id, nuovo, r.motivo), k.codice + ': ' + A.STATI_ACCORDO[nuovo].toLowerCase()); });
-  if (k.stato === 'Bozza' && puoAdmin(s, 'scout.gestisci')) out.push(h('button', { class: 'btn', type: 'button', 'data-aggiorna-accordo': k.codice, onClick: async () => {
-    esito(c, await FS.aggiornaAccordo(s, k.id), k.codice + ': nuova revisione con i dati e le condizioni di oggi'); } }, 'Nuova revisione'));
+  if (k.stato === 'Bozza' && puoAdmin(s, 'scout.gestisci')) out.push(h('button', { class: 'btn', type: 'button', 'data-aggiorna-accordo': k.codice, onClick: () => {
+    st.scheda = 'nuovo'; st.modifica = k.id; st.erroriAcc = {}; st.esito = '';
+    st.q = { scout: k.scout_id, comm: { ...((k.condizioni && k.condizioni.commissioni) || {}) }, termini: { ...((k.condizioni && k.condizioni.termini) || {}) } };
+    c.ridisegna(); } }, 'Nuova revisione'));
   if (k.stato === 'Bozza' && puoAdmin(s, 'scout.approva')) out.push(h('button', { class: approvabile(k) ? 'btn pieno' : 'btn', type: 'button', 'data-approva-accordo': k.codice,
     disabled: approvabile(k) ? null : true, title: approvabile(k) ? null : 'Mancano condizioni, dati dello Scout o REA e PEC di KeiPRO: solo bozza',
     onClick: () => cambia('Approvato', { titolo: 'Approvare ' + k.codice + '?', etichetta: 'Approva', azione: 'approvare l\'Accordo Scout Rev. ' + k.revisione, perimetro: nome,
@@ -147,14 +151,88 @@ function accordiVista(c) {
   const l = st.accordi;
   if (l === null || l === undefined) return h('p', { class: 'testo2', role: 'status' }, 'Carico gli accordi…');
   if (l === false) return h('p', { class: 'nota-ruolo' }, 'Archivio non letto dal database.');
+  const f = st.filtro, vis = l.filter(k => !f || k.scout_id === f);
   return h('div', { stile: 'display:flex;flex-direction:column;gap:10px;max-width:900px', 'data-archivio-scout': '1' },
-    l.length ? l.map(k => h('article', { class: 'kp-scheda', 'data-accordo': k.codice, stile: box },
+    h('label', { stile: 'display:flex;gap:8px;align-items:center;align-self:flex-start' }, h('span', null, 'Scout'),
+      h('select', { 'data-filtro': '1', onChange: (e) => { st.filtro = e.target.value; c.ridisegna(); } }, h('option', { value: '' }, 'Tutti'),
+        (st.elenco || []).map(x => h('option', { value: x.id, selected: f === x.id ? true : null }, x.codice_scout + ' · ' + x.dati.nome)))),
+    vis.length ? vis.map(k => h('article', { class: 'kp-scheda', 'data-accordo': k.codice, stile: box },
       h('div', { stile: 'display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center' },
         h('b', { stile: 'font-size:16px' }, k.codice + ' · Rev. ' + k.revisione), stato(...(STATO_A[k.stato] || ['neu', k.stato]))),
       h('span', null, ((k.scout || {}).codice_scout || '') + ' · ' + ((k.dati || {}).nome || '') + ((k.scout || {}).rimosso ? ' (rimosso)' : '')),
       h('span', { class: 'piccolo' }, 'Revisione del ' + A.dataIt(k.data_revisione) + ' · condizioni v' + k.condizioni_versione + (k.condizioni_complete ? '' : ' (incomplete: solo bozza)')
-        + ((k.mancanti || []).length ? ' · mancano: ' + k.mancanti.join(', ') : '') + (k.keipro && k.keipro.rea && k.keipro.pec ? '' : ' · REA e PEC di KeiPRO da scrivere')),
+        + ((k.mancanti || []).length ? ' · mancano: ' + k.mancanti.join(', ') : '') + (k.termini ? ' · termini scritti per questo accordo' : '') + (k.commissioni ? ' · commissioni diverse dal listino' : '') + (k.keipro && k.keipro.rea && k.keipro.pec ? '' : ' · REA e PEC di KeiPRO da scrivere')),
       h('div', { stile: 'display:flex;gap:8px;flex-wrap:wrap' }, azioniAccordo(c, k)))) : h('p', { class: 'kp-vuoto' }, 'Nessun accordo generato.'));
+}
+
+// ───────── Nuovo accordo (CONTRATTI-ALLINEATI-01: come il questionario di Contratti Paddocker)
+// 1 · lo Scout dall'elenco · 2 · commissioni (da Listini › Scout, si cambiano per questo accordo) · 3 · termini tra parentesi (dalle
+// Condizioni del testo, si cambiano per questo accordo). Bozza → Approvato da Salvo → Per la firma nell'Archivio.
+function nuovoVista(c) {
+  const s = c.sessione;
+  if (!puoAdmin(s, 'scout.gestisci')) return h('p', { class: 'testo2' }, 'Generano gli accordi la Direzione e l\'Amministratore.');
+  const cond = st.cond, l = st.elenco;
+  if (!cond || !l) return h('p', { class: 'testo2', role: 'status' }, cond === false || l === false ? 'Dati non letti dal database. Ricarica la pagina.' : 'Carico Scout e condizioni…');
+  const q = st.q, LC = { ...A.COMMISSIONI_BASE(), ...(cond.valori.commissioni || {}) }, LT = { ...cond.valori.termini };
+  if (!q.comm) q.comm = { ...LC };
+  if (!q.termini) q.termini = { ...LT };
+  const vivi = l.filter(x => !x.rimosso), x = vivi.find(v => v.id === q.scout), err = st.erroriAcc;
+  const sez = (t, ...y) => h('fieldset', { stile: 'border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px;margin:0' }, h('legend', { stile: 'padding:0 6px;font-weight:600' }, t), ...y);
+  const griglia = (...y) => h('div', { stile: 'display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px' }, ...y);
+  const numero = (t) => { t = t.trim(); return t === '' ? null : Number(t.replace(',', '.')); };
+  const commDiv = A.VOCI_COMMISSIONI.filter(([k]) => Number(q.comm[k]) !== Number(LC[k])).length;
+  const termDiv = A.TERMINI.filter(([k]) => String(q.termini[k] ?? '') !== String(LT[k] ?? '')).length, termVuoti = A.TERMINI.filter(([k]) => q.termini[k] === null || q.termini[k] === undefined).length;
+  const kp = cond.keipro || {};
+  const invia = async () => {
+    const e = {};
+    if (!x) e.scout = 'Scegli lo Scout';
+    const ec = A.erroreCommissioni(q.comm); if (ec) e.comm = ec;
+    const et = A.erroreTermini(q.termini); if (et) e.termini = et;
+    st.erroriAcc = e; if (Object.keys(e).length) { c.ridisegna(); return; }
+    st.invio = true; c.ridisegna();
+    const r = st.modifica ? await FS.aggiornaAccordo(s, st.modifica, q.comm, q.termini) : await FS.creaAccordo(s, q.scout, q.comm, q.termini);
+    st.invio = false;
+    if (!(r && r.ok)) { st.erroriAcc = { invio: (r && r.motivo) || 'Non generato' }; c.ridisegna(); return; }
+    const testo = st.modifica ? 'Nuova revisione: ' + r.accordo.codice + ' · Rev. ' + r.accordo.revisione : r.accordo.codice + ': bozza dell\'Accordo Scout di «' + x.dati.nome + '»';
+    st.modifica = null; st.q = NUOVO(); st.erroriAcc = {};
+    esito(c, r, testo, r.accordo);
+  };
+  const avviso = (k) => (err[k] ? h('p', { class: 'nota-ruolo', role: 'alert', stile: 'margin:0' }, err[k]) : null);
+  return h('div', { 'data-nuovo-accordo': '1', stile: 'display:flex;flex-direction:column;gap:14px;max-width:900px' },
+    st.modifica ? h('p', { class: 'avviso' }, 'Stai preparando una nuova revisione di ' + ((st.accordi || []).find(k => k.id === st.modifica) || {}).codice + '. ',
+      h('button', { class: 'btn', type: 'button', onClick: () => { st.modifica = null; st.q = NUOVO(); st.erroriAcc = {}; c.ridisegna(); } }, 'Annulla')) : null,
+    sez('1 · Scout (scheda nell\'elenco)',
+      h('div', { stile: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap' },
+        h('select', { 'data-scegli-scout': '1', disabled: st.modifica ? true : null, 'aria-invalid': err.scout ? 'true' : null,
+          onChange: (e) => { q.scout = e.target.value; delete err.scout; c.ridisegna(); } },
+          h('option', { value: '' }, 'Scegli…'), vivi.map(v => h('option', { value: v.id, selected: q.scout === v.id ? true : null }, v.codice_scout + ' · ' + v.dati.nome))),
+        st.modifica ? null : h('button', { class: 'btn', type: 'button', 'data-nuovo-scout': '1', onClick: () => { st.form = { id: null, q: VUOTO() }; st.errori = {}; st.esito = ''; c.ridisegna(); } }, 'Nuovo Scout')),
+      x ? h('span', { class: 'testo2' }, [A.FORME[x.dati.forma], x.dati.zona, x.stato].filter(Boolean).join(' · ')
+        + ((x.mancanti || []).length ? ' · per approvare mancano: ' + x.mancanti.join(', ') : ' · scheda completa')) : null,
+      avviso('scout')),
+    sez('2 · Commissioni di questo accordo',
+      h('p', { class: 'piccolo', stile: 'margin:0', 'data-commissioni-stato': '1' }, (commDiv ? commDiv + ' diverse da ' : 'Uguali a ') + 'Listini › Scout. Valgono solo per questo accordo.'),
+      griglia(A.VOCI_COMMISSIONI.map(([k, et, u]) => h('label', { class: 'campo', stile: 'display:flex;flex-direction:column;gap:4px' }, h('span', null, et),
+        h('span', { stile: 'display:flex;gap:6px;align-items:center' },
+          h('input', { type: 'number', min: '0', step: 'any', value: q.comm[k] ?? '', 'data-commissione': k, stile: 'max-width:120px',
+            onChange: (e) => { q.comm[k] = numero(e.target.value); delete err.comm; c.ridisegna(); } }), h('span', { class: 'piccolo' }, u)),
+        Number(q.comm[k]) !== Number(LC[k]) ? h('span', { class: 'piccolo' }, 'Listino: ' + String(LC[k]).replace('.', ',') + ' ' + u) : null))),
+      commDiv ? h('button', { class: 'btn', type: 'button', 'data-commissioni-listino': '1', stile: 'align-self:flex-start', onClick: () => { q.comm = { ...LC }; delete err.comm; c.ridisegna(); } }, 'Torna al listino') : null,
+      avviso('comm')),
+    sez('3 · Termini dell\'accordo',
+      h('p', { class: 'piccolo', stile: 'margin:0', 'data-termini-stato': '1' }, (termDiv ? termDiv + ' cambiati per questo accordo' : 'Termini standard di «Condizioni del testo»')
+        + (termVuoti ? ' · ' + termVuoti + ' ancora da decidere (restano tra parentesi e l\'accordo non si approva)' : '')),
+      griglia(A.TERMINI.map(([k, dove, cosa, u, prop]) => h('label', { class: 'campo', stile: 'display:flex;flex-direction:column;gap:4px' }, h('span', null, dove + ' · ' + cosa),
+        h('span', { stile: 'display:flex;gap:6px;align-items:center' },
+          h('input', { type: 'number', min: '1', step: '1', value: q.termini[k] ?? '', placeholder: prop, 'data-termine': k, stile: 'max-width:120px',
+            onChange: (e) => { q.termini[k] = numero(e.target.value); delete err.termini; c.ridisegna(); } }), h('span', { class: 'piccolo' }, u))))),
+      termDiv ? h('button', { class: 'btn', type: 'button', 'data-termini-standard': '1', stile: 'align-self:flex-start', onClick: () => { q.termini = { ...LT }; delete err.termini; c.ridisegna(); } }, 'Torna ai termini standard') : null,
+      avviso('termini')),
+    !cond.completo || !(kp.rea && kp.pec) ? h('p', { class: 'avviso', 'data-solo-bozze': '1' }, 'Condizioni del testo v' + cond.versione + (cond.completo ? '' : ' non complete') + (kp.rea && kp.pec ? '' : (cond.completo ? '' : ',') + ' REA e PEC di KeiPRO da scrivere')
+      + ': l\'accordo nasce in Bozza con la filigrana e non si può approvare finché non sono chiusi.') : null,
+    avviso('invio'),
+    h('div', null, h('button', { class: 'btn pieno', type: 'button', 'data-conferma-accordo': '1', disabled: st.invio ? true : null, onClick: invia },
+      st.invio ? 'Genero…' : st.modifica ? 'Genera la revisione' : 'Genera la bozza')));
 }
 
 // ───────── Condizioni (versionate)
@@ -167,9 +245,10 @@ function condizioniVista(c) {
   const salva = async () => { esito(c, await FS.salvaCondizioni(c.sessione, v, st.bozzaCond.nota), 'Condizioni degli Scout salvate in una versione nuova'); st.bozzaCond = null; };
   const kp = cond.keipro || {};
   return h('div', { stile: 'display:flex;flex-direction:column;gap:12px;max-width:900px', 'data-condizioni-scout': '1' },
-    h('p', { class: 'testo2', stile: 'margin:0' }, 'Versione ' + cond.versione + ' · ' + (cond.completo ? 'completa: gli accordi si possono approvare' : 'incompleta: si generano solo bozze') + '. Valgono uguali per tutti gli Scout; una versione nuova vale per le bozze e le revisioni successive.'),
+    h('p', { class: 'testo2', stile: 'margin:0' }, 'Versione ' + cond.versione + ' · ' + (cond.completo ? 'completa: gli accordi si possono approvare' : 'incompleta: si generano solo bozze') + '. Una versione nuova vale per le bozze e le revisioni successive.'),
+    h('p', { class: 'testo2', stile: 'margin:0', 'data-prezzi-in-listini': '1' }, 'Le commissioni standard sono in ', h('a', { href: '#/admin/listini', 'data-vai-listino': 'scout' }, 'Listini › Scout'), ': si cambiano per ogni accordo quando lo generi.'),
     h('fieldset', { stile: 'border:1px solid var(--line);border-radius:12px;padding:14px;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;margin:0' },
-      h('legend', { stile: 'padding:0 6px;font-weight:600' }, 'Termini tra parentesi nel modello'),
+      h('legend', { stile: 'padding:0 6px;font-weight:600' }, 'Termini standard proposti nei nuovi accordi (si cambiano in ogni accordo)'),
       A.TERMINI.map(([k, dove, cosa, unita, prop]) => h('label', { class: 'campo', stile: 'display:flex;flex-direction:column;gap:4px' }, h('span', null, dove + ' · ' + cosa + ' (' + unita + ')'),
         h('input', { type: 'number', min: 1, step: 1, disabled: dis, value: v.termini[k] ?? '', placeholder: prop, 'data-termine-scout': k,
           onInput: (e) => { v.termini[k] = e.target.value === '' ? null : Number(e.target.value); } }))),
@@ -192,14 +271,15 @@ export default {
   id: 'scout', titolo: 'Scout', icona: ICONA, gruppo: 'Persone',
   render(c) {
     carica(c);
-    const schede = [['scout', 'Scout' + (st.elenco ? ' · ' + st.elenco.length : '')], ['accordi', 'Accordi' + (st.accordi ? ' · ' + st.accordi.length : '')], ['condizioni', 'Condizioni']];
+    const schede = [['nuovo', st.modifica ? 'Nuova revisione' : 'Nuovo accordo'], ['accordi', 'Archivio' + (st.accordi ? ' · ' + st.accordi.length : '')],
+      ['scout', 'Scout' + (st.elenco ? ' · ' + st.elenco.length : '')], ['condizioni', 'Condizioni del testo']];
     return h('div', { class: 'kp', stile: 'display:flex;flex-direction:column;gap:12px' },
-      testa('Partner e Commerciale', 'Scout', 'Chi segnala piste e clienti a KeiPRO con l\'Accordo Scout: commissioni sul netto incassato, uguali per tutti. Qui la scheda di ogni Scout, gli accordi dal modello approvato e le condizioni. Il PDF si scarica e si firma in Direzione.'),
+      testa('Partner e Commerciale', 'Scout', 'Chi segnala piste e clienti a KeiPRO con l\'Accordo Scout: commissioni sul netto incassato, standard da Listini e modificabili per ogni accordo. Qui la scheda di ogni Scout, gli accordi dal modello approvato e le condizioni. Il PDF si scarica e si firma in Direzione.'),
       FS.reale() ? null : h('p', { class: 'piccolo' }, 'Dati dimostrativi: gli Scout veri si gestiscono su dashboard.keipaddock.com.'),
       st.esito ? h('div', { class: 'esito', role: 'status', stile: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap' }, st.esito, st.ultimo ? pdf(c, st.ultimo) : null) : null,
       st.errore ? h('div', { class: 'avviso', role: 'alert' }, st.errore) : null,
       h('nav', { class: 'kp-area', 'aria-label': 'Schede degli Scout' }, schede.map(([id, t]) => h('a', { href: '#/admin/scout', 'data-scheda-scout': id, 'aria-current': st.scheda === id ? 'page' : null,
-        onClick: (e) => { e.preventDefault(); st.scheda = id; st.esito = ''; st.errore = ''; st.ultimo = null; c.ridisegna(); } }, t))),
-      st.scheda === 'scout' ? elencoVista(c) : st.scheda === 'accordi' ? accordiVista(c) : condizioniVista(c));
+        onClick: (e) => { e.preventDefault(); st.scheda = id; st.form = null; st.esito = ''; st.errore = ''; st.ultimo = null; c.ridisegna(); } }, t))),
+      st.form ? modulo(c) : st.scheda === 'nuovo' ? nuovoVista(c) : st.scheda === 'scout' ? elencoVista(c) : st.scheda === 'accordi' ? accordiVista(c) : condizioniVista(c));
   },
 };
