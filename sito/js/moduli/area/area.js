@@ -5,10 +5,11 @@
 import { h, icona, ICONE } from '../../core/ui.js';
 import * as RM from '../../core/remoto.js';
 import { CONFIG } from '../../config.js';
+import { vSchedaPro, azzeraScheda } from './scheda-pro.js';
 
 const reale = () => CONFIG.modo === 'reale';
 const ST = { mia: undefined, elenco: undefined, dati: {}, err: '', seg: { pista: '', citta: '', referente: '', contatto: '', nota: '' }, segEsito: '', segFatto: false, invio: false };
-export function azzeraArea() { ST.mia = undefined; ST.elenco = undefined; ST.dati = {}; ST.err = ''; }
+export function azzeraArea() { azzeraScheda(); ST.mia = undefined; ST.elenco = undefined; ST.dati = {}; ST.err = ''; }
 
 /* ---------- dati dimostrativi (stesse forme delle funzioni del database) ---------- */
 const MESI6 = (() => { const o = new Date(), l = []; for (let i = 5; i >= 0; i--) { const d = new Date(o.getFullYear(), o.getMonth() - i, 1); l.push(d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0')); } return l; })();
@@ -105,7 +106,7 @@ function vPro(d) {
   const stato = { 'In attesa': 'Affiliazione in verifica', Approvato: 'Affiliato a KeiPaddock', Rifiutato: 'Affiliazione non accettata', Sospeso: 'Affiliazione sospesa' }[sc.stato] || sc.stato;
   return [
     h('p', { class: 'ar-stato' }, stato || '', sc.stato === 'Approvato' && sc.slug ? [' · ', h('a', { href: 'https://keipaddock.com/#/professionisti/' + sc.slug, target: '_blank', rel: 'noopener' }, 'La tua pagina pubblica')] : null,
-      ' · ', h('a', { href: 'https://keipaddock.com/#/area-pro', target: '_blank', rel: 'noopener' }, 'Modifica la scheda')),
+      ' · ', h('a', { href: '#/area/pro' }, 'Modifica la tua pagina')),
     h('div', { class: 'ar-tiles' }, tile(String(v.ultimi_30 ?? '—'), 'visite alla pagina in 30 giorni', v.dal ? 'contate dal ' + giorno(v.dal) : ''), tile(String(mOra.servizi), 'servizi prenotati questo mese'),
       tile(euroE(mOra.euro), 'guadagno di questo mese', 'lo incassi tu in pista'), tile(cal[0] ? giorno(cal[0].data) : '—', 'prossima prenotazione', cal[0] ? cal[0].pista : '')),
     sez('Quanto hai guadagnato', 'Ultimi 12 mesi', h('div', { class: 'ar-carta' }, barre(per12, x => x.euro, x => Math.round(x) + '€', 'Guadagno per mese'))),
@@ -201,6 +202,8 @@ function vTutti(parti, c) {
     !d ? h('p', { role: 'status' }, 'Carico…') : d.errore ? h('p', { class: 'errore', role: 'alert' }, 'Area non letta: ' + d.errore) : fn[2](d)];
 }
 
+const sottoPro = (att) => h('nav', { class: 'ar-sotto', 'aria-label': 'Professionista' }, [['scheda', 'La tua pagina', '#/area/pro'], ['risultati', 'I tuoi risultati', '#/area/pro/risultati']]
+  .map(([k, t, href]) => h('a', { href, 'aria-current': k === att ? 'page' : null, 'data-sotto-pro': k }, t)));
 /** #/area[/pista/<id>|/pro|/scout|/kartlabber|/tutti/<tipo>/<id>] */
 export function renderArea({ parti, sessione, ridisegna, esci, logo, dir }) {
   const c = { ridisegna };
@@ -228,16 +231,22 @@ export function renderArea({ parti, sessione, ridisegna, esci, logo, dir }) {
               carta('#/area/pista/' + piste[0].id, 'Risultati delle piste', 'andamento, contratto e fatture, pista per pista')] : null,
             !dir && piste.length <= 2 ? piste.map(p => carta('#/p/' + p.id + '/oggi', p.nome, 'Manager della pista')) : null,
             !dir && piste.length <= 2 ? piste.map(p => carta('#/area/pista/' + p.id, p.nome, 'Risultati della pista')) : null,
-            altri.map(x => carta('#/area/' + x.id, x.id === 'tutti' ? 'Vedi tutto' : x.t, x.id === 'tutti' ? 'Risultati di piste, professionisti, Scout e KartLabber' : x.sub.replace(/^Scout .*/, 'Scout') + ' · i tuoi risultati')),
+            altri.map(x => carta('#/area/' + x.id, x.id === 'tutti' ? 'Vedi tutto' : x.t, x.id === 'tutti' ? 'Risultati di piste, professionisti, Scout e KartLabber' : (x.id === 'pro' ? 'Professionista · la tua pagina e i tuoi risultati' : x.sub.replace(/^Scout .*/, 'Scout') + ' · i tuoi risultati'))),
             dir ? carta('https://dashboard.keipaddock.com/', 'Dashboard', 'Direzione KeiPRO', true) : null)];
         return [testa, h('main', { class: 'ar-pagina', id: 'contenuto', tabindex: '-1' }, corpo)];
       }
     }
+    // SCHEDA-PRO-01: #/area/pro apre anche chi non è ancora professionista (affiliazione)
+    if (parti[1] === 'pro' && !l.some(x => x.id === 'pro')) l.push({ id: 'pro', t: 'Affiliati a KeiPaddock', sub: 'Professionista', nuovo: true });
     if (!l.length) corpo = [h('h1', null, 'Non hai ancora un’area'), h('p', null, 'L’account ' + (sessione.nome || '') + ' non risulta legato a una pista, a un professionista, a uno Scout o a un KartLabber. Se pensi sia un errore scrivi alla Direzione KeiPRO.')];
     else {
       const sel = (parti[1] === 'tutti' && l.find(s => s.id === 'tutti')) || l.find(s => s.id === parti.slice(1, parti[1] === 'pista' ? 3 : 2).join('/')) || l[0];
       let vista;
       if (sel.id === 'tutti') vista = vTutti(parti.slice(1), c);
+      else if (sel.id === 'pro' && (sel.nuovo || parti[2] !== 'risultati')) {   // «La tua pagina»: quella di keipaddock.com/#/area-pro
+        vista = [sel.nuovo ? null : sottoPro('scheda'), ...vSchedaPro({ ridisegna, cambiata: () => { delete ST.dati.pro; ST.mia = undefined; } }, sessione.nome)]; }
+      else if (sel.id === 'pro') { carica(sel.k, sel.fn, sel.arg, c); const d = ST.dati[sel.k];
+        vista = [sottoPro('risultati'), ...(!d ? [h('p', { role: 'status' }, 'Carico…')] : d.errore ? [h('p', { class: 'errore', role: 'alert' }, 'Sezione non letta: ' + d.errore)] : sel.v(d, c))]; }
       else { carica(sel.k, sel.fn, sel.arg, c); const d = ST.dati[sel.k];
         vista = !d ? [h('p', { role: 'status' }, 'Carico…')] : d.errore ? [h('p', { class: 'errore', role: 'alert' }, 'Sezione non letta: ' + d.errore)] : sel.v(d, c); }
       corpo = [h('p', { class: 'ar-occ' }, 'I tuoi risultati · ' + (sessione.nome || '')), h('h1', null, sel.t), h('p', { class: 'ar-ruolo' }, sel.sub),

@@ -62,3 +62,18 @@
 .ar-scelta b{font-size:20px}
 .ar-scelta span{font-size:14px;opacity:.7}
 .ar-prova{padding:10px 14px;border-radius:12px;background:var(--card2,#f3f4f6);font-size:14px;margin:0 0 12px}
+.ar-sotto{display:flex;gap:6px;margin:0 0 16px;border-bottom:1px solid var(--line,#e5e7eb)}
+.ar-sotto a{padding:10px 14px;text-decoration:none;color:inherit;opacity:.7;border-bottom:2px solid transparent;margin-bottom:-1px}
+.ar-sotto a[aria-current="page"]{opacity:1;border-color:currentColor;font-weight:600}
+.ar-chips{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}
+.ar-due{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media (max-width:600px){.ar-due{grid-template-columns:1fr}}
+.ar-serv{display:grid;gap:10px;margin:0 0 12px}
+.ar-pal{display:grid;grid-template-columns:90px 1fr auto;gap:8px;margin:0 0 8px}
+.ar-foto{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}
+.ar-foto figure{position:relative;margin:0}
+.ar-foto img{width:120px;height:90px;object-fit:cover;border-radius:10px;display:block}
+.ar-foto button{position:absolute;top:4px;right:4px;border:0;border-radius:50%;width:26px;height:26px;background:rgba(0,0,0,.6);color:#fff;cursor:pointer}
+.ar-logo-pro{height:44px;border-radius:8px}
+.ar-consenso{display:flex;gap:8px;align-items:flex-start;margin:12px 0}
+.ar-form .campo input,.ar-serv input,.ar-pal input{width:100%}

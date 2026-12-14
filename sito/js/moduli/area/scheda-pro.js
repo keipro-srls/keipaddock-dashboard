@@ -1,0 +1,128 @@
+// SCHEDA-PRO-01 (Salvo 14/12/2026 21:43): «https://keipaddock.com/#/area-pro questa deve essere la pagina che si apre da Manager».
+// manager.keipaddock.com/#/area/pro/scheda: il professionista crea e modifica la sua pagina pubblica (stesse funzioni del database di
+// keipaddock.com: professionista_mio, professionista_salva_mio; foto e logo nel bucket «professionisti»). Senza scheda è l'affiliazione.
+import { h } from '../../core/ui.js';
+import * as RM from '../../core/remoto.js';
+import { CONFIG } from '../../config.js';
+
+const reale = () => CONFIG.modo === 'reale';
+const TIPI = { meccanico: 'Meccanico', team: 'Team con kart da competizione', coach: 'Coach di guida', foto: 'Foto e video' };
+const STATI = { 'In attesa': ['Affiliazione in verifica', 'La Direzione KeiPaddock controlla la tua scheda. Quando ti approva compari nelle piste che hai scelto.'],
+  Approvato: ['Affiliato a KeiPaddock', 'I piloti ti trovano nelle tue piste e ti aggiungono alla prenotazione.'], Rifiutato: ['Affiliazione non accettata', ''], Sospeso: ['Affiliazione sospesa', ''] };
+const servVuoto = () => ({ id: '', nome: '', descrizione: '', prezzo: '', unita: 'a prenotazione', per: 'tutti', capacitaGiorno: '3' });
+const vuoto = (email) => ({ tipo: 'meccanico', nome: '', telefono: '', email: email || '', zona: '', regione: 'Sicilia', descrizione: '', sito: '', instagram: '', consenso: false, piste: [], servizi: [servVuoto()], palmares: [], foto: [], logo: null });
+const daPro = (p) => ({ tipo: p.tipo, nome: p.nome, telefono: p.telefono || '', email: p.email || '', zona: p.zona || '', regione: p.regione || '', descrizione: p.descrizione || '', sito: p.sito || '', instagram: p.instagram || '', consenso: true,
+  piste: (p.piste || []).slice(), servizi: (p.servizi || []).map(s => ({ ...s, prezzo: String(s.prezzo ?? '').replace('.', ','), capacitaGiorno: String(s.capacitaGiorno ?? '') })),
+  palmares: (p.palmares || []).map(x => ({ anno: x.anno ? String(x.anno) : '', titolo: x.titolo })), foto: (p.foto || []).slice(), logo: p.logo || null });
+const DEMO_PRO = { id: 'pr1', tipo: 'meccanico', nome: 'Officina Rossi', telefono: '3330000000', email: 'officina@demo.it', zona: 'Trapani', regione: 'Sicilia', descrizione: 'Assistenza in pista per kart a noleggio e privati.',
+  sito: null, instagram: null, stato: 'Approvato', slug: 'officina-rossi', piste: ['p13'], piste_dettaglio: [{ id: 'p13', nome: 'Circuito Internazionale Triscina' }],
+  servizi: [{ id: 's1', nome: 'Assistenza meccanica', descrizione: '', prezzo: 70, unita: 'a prenotazione', per: 'tutti', capacitaGiorno: 3 }], palmares: [], foto: [], logo: null };
+
+const S = { carico: false, pro: null, f: null, piste: null, esito: '', ok: false, invio: false, foto: '' };
+export function azzeraScheda() { S.carico = false; S.pro = null; S.f = null; S.piste = null; S.esito = ''; }
+async function rpc(nome, arg = {}) {
+  if (reale()) return RM.rpc(nome, arg, { schema: 'keipaddock' });
+  if (nome === 'professionista_mio') return S.demoSalvato || JSON.parse(JSON.stringify(DEMO_PRO));
+  if (nome === 'professionista_salva_mio') { S.demoSalvato = { ...JSON.parse(JSON.stringify(DEMO_PRO)), ...arg.d }; return { ok: true }; }
+  if (nome === 'circuiti_pubblici') return ['triscina'];
+  if (nome === 'pubblico_sede') return { id: 'p13', nome: 'Circuito Internazionale Triscina' };
+  return null;
+}
+async function carica(c, email) {
+  S.carico = true;
+  try { S.pro = await rpc('professionista_mio'); } catch (e) { S.esito = e.message; S.pro = null; }
+  S.f = S.pro ? daPro(S.pro) : vuoto(email);
+  // piste in cui si può lavorare: quelle pubblicate su keipaddock.com, più quelle che la scheda ha già
+  try {
+    const slugs = ((await rpc('circuiti_pubblici')) || []).map(x => typeof x === 'string' ? x : Object.values(x)[0]).filter(s => /^[a-z0-9-]+$/.test(s));
+    const sedi = await Promise.all(slugs.map(s => rpc('pubblico_sede', { p_slug: s }).catch(() => null)));
+    const l = sedi.filter(Boolean).map(d => ({ id: d.id || d.circuito_id, nome: (d.cfg && d.cfg.generali && d.cfg.generali.nomeCommerciale) || d.nome })).filter(x => x.id);
+    (S.pro && S.pro.piste_dettaglio || []).forEach(p => { const id = p.id || p.circuito_id; if (id && !l.some(x => x.id === id)) l.push({ id, nome: p.nome }); });
+    S.piste = l;
+  } catch { S.piste = []; }
+  c.ridisegna();
+}
+async function salva(c) {
+  const f = S.f; S.ok = false;
+  const err = (t) => { S.esito = t; c.ridisegna(); };
+  if (!f.nome.trim()) return err('Scrivi il nome.');
+  if (f.telefono.replace(/\D/g, '').length < 6) return err('Scrivi il telefono: lo vede solo KeiPaddock.');
+  if (!f.consenso) return err('Serve il consenso al trattamento dei dati.');
+  const servizi = f.servizi.filter(s => String(s.nome).trim() || String(s.prezzo).trim());
+  if (servizi.some(s => !String(s.nome).trim() || !/^\d{1,4}([.,]\d{1,2})?$/.test(String(s.prezzo).trim()))) return err('Ogni servizio ha un nome e un prezzo (0 se è compreso).');
+  if (S.invio) return; S.invio = true; S.esito = 'Salvo…'; c.ridisegna();
+  const d = { ...f, servizi: servizi.map(s => ({ ...s, prezzo: String(s.prezzo).trim() })), palmares: f.palmares.filter(x => String(x.titolo).trim()) };
+  let r; try { r = await rpc('professionista_salva_mio', { d }); } catch (e) { r = { ok: false, motivo: e.message }; }
+  S.invio = false;
+  if (!r || !r.ok) return err((r && r.motivo) || 'Salvataggio non riuscito');
+  S.ok = true; S.esito = r.nuovo ? 'Affiliazione inviata: la Direzione KeiPaddock la controlla. Intanto carica foto e logo.' : 'Salvato: la tua pagina pubblica è già aggiornata.';
+  try { S.pro = await rpc('professionista_mio'); S.f = daPro(S.pro); } catch { /* resta il modulo */ }
+  c.ridisegna(); c.cambiata && c.cambiata();
+}
+async function riduci(file) {
+  const img = await createImageBitmap(file), k = Math.min(1, 1600 / Math.max(img.width, img.height));
+  const cv = document.createElement('canvas'); cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
+  cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+  return new Promise(ok => cv.toBlob(ok, 'image/jpeg', 0.85));
+}
+async function caricaFoto(c, files, logo) {
+  S.foto = 'Carico…'; c.ridisegna();
+  try {
+    if (!reale()) throw new Error('Nella demo le foto non si caricano');
+    const t = await RM.tokenFresco(); if (!t || !S.pro) throw new Error('Accedi di nuovo');
+    for (const fl of [...files].slice(0, logo ? 1 : 10 - S.f.foto.length)) {
+      const nome = S.pro.id + '/' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + '.jpg';
+      const r = await fetch(CONFIG.supabase.url + '/storage/v1/object/professionisti/' + nome, { method: 'POST', headers: { apikey: CONFIG.supabase.chiave, Authorization: 'Bearer ' + t, 'Content-Type': 'image/jpeg', 'x-upsert': 'true' }, body: await riduci(fl) });
+      if (!r.ok) throw new Error('Foto non caricata (' + r.status + ')');
+      const u = CONFIG.supabase.url + '/storage/v1/object/public/professionisti/' + nome; if (logo) S.f.logo = u; else S.f.foto.push(u);
+    }
+    S.foto = ''; await salva(c);
+  } catch (e) { S.foto = e.message; c.ridisegna(); }
+}
+
+/** La pagina «La tua pagina»: la stessa di keipaddock.com/#/area-pro, nel Manager. */
+export function vSchedaPro(c, email) {
+  if (!S.carico) carica(c, email);
+  if (!S.f) return [h('p', { role: 'status' }, 'Carico la tua scheda…')];
+  const f = S.f, p = S.pro, st = p && STATI[p.stato], rd = () => c.ridisegna();
+  const campo = (k, et, tipo, ac) => h('div', { class: 'campo' }, h('label', { for: 'sp-' + k }, et), h('input', { id: 'sp-' + k, type: tipo || 'text', autocomplete: ac || null, value: f[k] || '', onInput: e => { f[k] = e.target.value; } }));
+  const chip = (on, t, fn, extra) => h('button', { type: 'button', class: on ? 'btn pieno' : 'btn', 'aria-pressed': String(on), onClick: fn, ...(extra || {}) }, t);
+  const due = (...x) => h('div', { class: 'ar-due' }, ...x);
+  const servizio = (s, i) => h('div', { class: 'ar-carta ar-serv', 'data-servizio': String(i) },
+    due(h('div', { class: 'campo' }, h('label', { for: 'sps-n' + i }, 'Servizio'), h('input', { id: 'sps-n' + i, value: s.nome, placeholder: 'es. Assistenza per la giornata', onInput: e => { s.nome = e.target.value; } })),
+      h('div', { class: 'campo' }, h('label', { for: 'sps-p' + i }, 'Prezzo in euro (0 se compreso)'), h('input', { id: 'sps-p' + i, inputmode: 'decimal', value: s.prezzo, onInput: e => { s.prezzo = e.target.value; } }))),
+    h('div', { class: 'campo' }, h('label', { for: 'sps-d' + i }, 'Cosa comprende (facoltativo)'), h('input', { id: 'sps-d' + i, value: s.descrizione || '', onInput: e => { s.descrizione = e.target.value; } })),
+    due(h('div', { class: 'campo' }, h('label', { for: 'sps-c' + i }, 'Quanti al giorno'), h('input', { id: 'sps-c' + i, inputmode: 'numeric', value: s.capacitaGiorno, onInput: e => { s.capacitaGiorno = e.target.value; } })), h('span')),
+    h('div', { class: 'ar-chips' }, [['a prenotazione', 'Per prenotazione'], ['a pilota', 'Per pilota']].map(([v, t]) => chip(s.unita === v, t, () => { s.unita = v; rd(); }))),
+    h('div', { class: 'ar-chips' }, [['tutti', 'Per tutti'], ['kart-proprio', 'Chi ha il suo kart'], ['noleggio', 'Chi noleggia']].map(([v, t]) => chip(s.per === v, t, () => { s.per = v; rd(); }))),
+    f.servizi.length > 1 ? h('button', { type: 'button', class: 'btn-testo', onClick: () => { f.servizi.splice(i, 1); rd(); } }, 'Togli il servizio') : null);
+  return [
+    st ? h('div', { class: 'ar-carta', 'data-stato-pro': p.stato }, h('b', null, st[0]), h('p', { class: 'piccolo' }, p.motivo ? 'Motivo: ' + p.motivo : st[1]),
+      p.stato === 'Approvato' && p.slug ? h('a', { href: 'https://keipaddock.com/#/professionisti/' + p.slug, target: '_blank', rel: 'noopener', 'data-pagina-pubblica': '' }, 'Guarda la tua pagina pubblica') : null)
+      : h('p', { class: 'ar-stato' }, 'Affiliarsi non costa nulla: i piloti ti aggiungono quando prenotano un turno nelle tue piste e ti pagano in pista.'),
+    h('section', { class: 'ar-sez' }, h('div', { class: 'ar-sez-tit' }, h('h2', null, 'Che cosa fai')), h('div', { class: 'ar-chips' }, Object.entries(TIPI).map(([k, t]) => chip(f.tipo === k, t, () => { f.tipo = k; rd(); })))),
+    h('section', { class: 'ar-sez' }, h('div', { class: 'ar-sez-tit' }, h('h2', null, 'Chi sei')), h('div', { class: 'ar-form' }, campo('nome', 'Nome o nome del team', '', 'organization'),
+      due(campo('telefono', 'Telefono (lo vede solo KeiPaddock)', 'tel', 'tel'), campo('email', 'Email (facoltativa)', 'email', 'email')),
+      due(campo('zona', 'Città o zona'), campo('regione', 'Regione')), campo('descrizione', 'Due righe per i piloti'),
+      due(campo('sito', 'Sito (https://…)', 'url'), campo('instagram', 'Instagram, es. teambianchi')))),
+    h('section', { class: 'ar-sez' }, h('div', { class: 'ar-sez-tit' }, h('h2', null, 'Dove lavori')),
+      S.piste === null ? h('p', { role: 'status' }, 'Carico le piste…') : h('div', { class: 'ar-chips', 'data-piste-pro': '' }, S.piste.map(x => chip(f.piste.includes(x.id), x.nome, () => { const i = f.piste.indexOf(x.id); i < 0 ? f.piste.push(x.id) : f.piste.splice(i, 1); rd(); })))),
+    h('section', { class: 'ar-sez' }, h('div', { class: 'ar-sez-tit' }, h('h2', null, 'I tuoi servizi')), f.servizi.map(servizio),
+      f.servizi.length < 12 ? h('button', { type: 'button', class: 'btn', onClick: () => { f.servizi.push(servVuoto()); rd(); } }, '+ Un altro servizio') : null),
+    h('section', { class: 'ar-sez' }, h('div', { class: 'ar-sez-tit' }, h('h2', null, 'Palmarès'), h('span', null, 'facoltativo')),
+      f.palmares.map((x, i) => h('div', { class: 'ar-pal' }, h('input', { inputmode: 'numeric', placeholder: 'Anno', 'aria-label': 'Anno', value: x.anno, onInput: e => { x.anno = e.target.value; } }),
+        h('input', { placeholder: 'es. Campione regionale KZ2', 'aria-label': 'Risultato', value: x.titolo, onInput: e => { x.titolo = e.target.value; } }),
+        h('button', { type: 'button', class: 'btn-testo', onClick: () => { f.palmares.splice(i, 1); rd(); } }, 'Togli'))),
+      f.palmares.length < 30 ? h('button', { type: 'button', class: 'btn', onClick: () => { f.palmares.push({ anno: '', titolo: '' }); rd(); } }, '+ Un risultato') : null),
+    h('section', { class: 'ar-sez' }, h('div', { class: 'ar-sez-tit' }, h('h2', null, 'Foto e logo')), p ? [
+      h('div', { class: 'ar-foto' }, f.foto.map((u, i) => h('figure', null, h('img', { src: u, alt: '' }), h('button', { type: 'button', 'aria-label': 'Togli la foto', onClick: () => { f.foto.splice(i, 1); salva(c); } }, '✕')))),
+      h('div', { class: 'ar-chips' }, h('label', { class: 'btn' }, '+ Foto', h('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true, onChange: e => e.target.files.length && caricaFoto(c, e.target.files, false) })),
+        h('label', { class: 'btn' }, f.logo ? 'Cambia il logo' : '+ Logo', h('input', { type: 'file', accept: 'image/*', hidden: true, onChange: e => e.target.files.length && caricaFoto(c, e.target.files, true) })),
+        f.logo ? h('img', { src: f.logo, alt: 'Il tuo logo', class: 'ar-logo-pro' }) : null),
+      S.foto ? h('p', { class: 'piccolo', role: 'status' }, S.foto) : null] : h('p', { class: 'piccolo' }, 'Le carichi dopo aver inviato l’affiliazione.')),
+    p ? null : h('label', { class: 'ar-consenso' }, h('input', { type: 'checkbox', checked: f.consenso ? true : null, onChange: e => { f.consenso = e.target.checked; } }),
+      h('span', null, 'Acconsento al trattamento dei dati per l’affiliazione (', h('a', { href: 'https://keipaddock.com/privacy/', target: '_blank', rel: 'noopener' }, 'informativa'), ')')),
+    S.esito ? h('p', { class: S.ok ? 'esito' : 'errore', role: S.ok ? 'status' : 'alert' }, S.esito) : null,
+    h('p', null, h('button', { type: 'button', class: 'btn pieno', 'data-salva-pro': '', onClick: () => salva(c) }, p ? 'Salva' : 'Invia l’affiliazione')),
+  ];
+}
