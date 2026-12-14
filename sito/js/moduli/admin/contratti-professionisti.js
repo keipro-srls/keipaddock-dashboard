@@ -11,7 +11,7 @@ import { scaricaPdf } from '../../core/contratto-pdf.js';
 import { testa } from './_kp.js';
 
 const ICONA = 'M7 3h7l5 5v13H7zM14 3v5h5M12 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM9 17c.5-2 1.6-3 3-3s2.5 1 3 3';
-const VUOTO = () => ({ nome: '', codice_fiscale: '', indirizzo: '', contatto: '', telefono: '', ruoli: [], piste: [], piano: '', prezzo: '', decorrenza: '', maggiorenne: false });
+const VUOTO = () => ({ nome: '', codice_fiscale: '', indirizzo: '', contatto: '', telefono: '', ruoli: [], piste: [], piano: '', prezzo: '', sconto: '', sconto_mesi: '', decorrenza: '', maggiorenne: false });
 const st = { scheda: 'nuovo', q: VUOTO(), errori: {}, esito: '', errore: '', elenco: undefined, piste: undefined, lancio: undefined, listino: undefined, cond: undefined,
   invio: false, ultimo: null, modifica: null, filtro: '', bozzaCond: null };
 const STATO_K = { Bozza: ['dec', 'Bozza'], Approvato: ['ok', 'Approvato da Salvo'], 'Per la firma': ['ok', 'Per la firma'] };
@@ -56,6 +56,17 @@ function prezzoQui() {
   if (!st.q.piano || v === '' || !(n > 0) || !st.listino || n === Number(st.listino.valori[st.q.piano])) return null;
   return { piano: st.q.piano, prezzo: n };
 }
+const scontoQui = () => { const n = Number(String(st.q.sconto || 0).replace(',', '.')); return n > 0 && n <= 100 ? n : 0; };
+/** Campo numerico del questionario: si ridisegna al cambio (riepilogo e prezzo scontato). */
+function numPro(c, k, et, unita, o = {}) {
+  return h('label', { class: 'campo', stile: 'display:flex;flex-direction:column;gap:4px' }, h('span', null, et),
+    h('span', { stile: 'display:flex;gap:6px;align-items:center' },
+      h('input', { type: 'number', min: String(o.min), max: String(o.max), step: String(o.step), inputmode: 'decimal', placeholder: o.placeholder || null, stile: 'max-width:120px',
+        value: st.q[k] ?? '', 'data-campo': k, 'aria-invalid': st.errori[k] ? 'true' : null,
+        onChange: (e) => { st.q[k] = e.target.value.trim(); delete st.errori[k]; c.ridisegna(); } }),
+      h('span', { class: 'piccolo' }, unita)),
+    errore(k));
+}
 function questionario(c) {
   if (!puoAdmin(c.sessione, 'contratti.genera')) return h('p', { class: 'testo2' }, 'Generano i contratti la Direzione e l\'Amministratore.');
   if (!st.piste || !st.lancio || !st.listino) return h('p', { class: 'testo2', role: 'status' }, st.piste === false || st.lancio === false || st.listino === false ? 'Dati non letti dal database. Ricarica la pagina.' : 'Carico piste, listino e contatore del piano lancio…');
@@ -98,7 +109,7 @@ function questionario(c) {
         K.pianiDi(LV).map(p => { const dis = p.id === 'lancio' && lancioChiuso;
           return h('label', { stile: 'display:flex;gap:8px;align-items:center' + (dis ? ';opacity:.5' : '') },
             h('input', { type: 'radio', name: 'piano', value: p.id, checked: st.q.piano === p.id ? true : null, disabled: dis ? true : null, 'data-scelta': 'piano-' + p.id,
-              onChange: () => { st.q.piano = p.id; delete st.errori.piano; c.ridisegna(); } }),
+              onChange: () => { st.q.piano = p.id; if (p.id !== 'mensile') st.q.sconto_mesi = ''; delete st.errori.piano; c.ridisegna(); } }),
             h('span', null, h('b', null, p.nome), ' · ' + K.euro(p.importo) + ' + IVA/' + p.periodo)); })),
       h('p', { 'data-lancio': L.firmati + '/' + L.limite, class: lancioChiuso ? 'avviso' : 'piccolo', stile: 'margin:0' },
         'Piano lancio: ' + L.firmati + ' di ' + L.limite + ' contratti lancio approvati' + (lancioChiuso ? ' · esaurito, non si sceglie più' : ' · restano ' + (L.limite - L.firmati))),
@@ -113,6 +124,12 @@ function questionario(c) {
         h('span', { class: 'piccolo', 'data-prezzo-nota': '1' }, 'Listino: ' + K.euro(LV[st.q.piano]) + (prezzoQui() ? ' · per questo professionista: ' + K.euro(prezzoQui().prezzo) + ' (diverso dal listino)' : ' · vuoto = listino')),
         prezzoQui() ? h('button', { class: 'btn', type: 'button', 'data-prezzo-listino': '1', stile: 'align-self:flex-start', onClick: () => { st.q.prezzo = ''; c.ridisegna(); } }, 'Torna al listino') : null,
         errore('prezzo')) : null,
+      // PRO-SCONTO-01 (Salvo 14/12): sconto sul prezzo del piano, come l'art. 7.3 del Contratto Paddocker
+      st.q.piano ? h('div', { stile: 'display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px' },
+        numPro(c, 'sconto', 'Sconto sul prezzo del piano', '%', { min: 0, max: 100, step: 0.5, placeholder: '0' }),
+        st.q.piano === 'mensile' ? numPro(c, 'sconto_mesi', 'Per quanti mesi', 'mesi', { min: 1, max: 120, step: 1, placeholder: 'tutta la durata' }) : null) : null,
+      r && scontoQui() > 0 ? h('p', { 'data-scontato': '1', stile: 'margin:0;font-weight:600' }, 'Prezzo scontato: ' + K.euro(K.scontato(r.importo, scontoQui())) + ' + IVA per ' + r.periodo + ' invece di ' + K.euro(r.importo)
+        + (st.q.piano === 'mensile' && String(st.q.sconto_mesi || '').trim() ? ', per ' + st.q.sconto_mesi + ' mesi' : ', per tutta la durata')) : null,
       h('p', { class: 'piccolo', stile: 'margin:0' }, 'I prezzi standard vengono da ', h('a', { href: '#/admin/listini', 'data-vai-listino': 'professionista' }, 'Listini › Professionisti'), '; qui puoi cambiare quello di questo contratto.')),
     sez('5 · Decorrenza',
       h('label', { class: 'campo', stile: 'display:flex;flex-direction:column;gap:4px;max-width:240px' }, h('span', null, 'Data di decorrenza'),
@@ -138,7 +155,7 @@ function azioni(c, k) {
   });
   if (k.stato === 'Bozza' && puoAdmin(s, 'contratti.genera')) out.push(h('button', { class: 'btn', type: 'button', 'data-modifica': k.codice, onClick: () => {
     st.scheda = 'nuovo'; st.modifica = k.id; st.errori = {}; st.esito = '';
-    st.q = { ...VUOTO(), ...k.dati, ruoli: [...(k.dati.ruoli || [])], piste: [...(k.dati.piste || []).map(String)], prezzo: k.dati.prezzo == null ? '' : String(k.dati.prezzo), maggiorenne: !!k.dati.maggiorenne };
+    st.q = { ...VUOTO(), ...k.dati, ruoli: [...(k.dati.ruoli || [])], piste: [...(k.dati.piste || []).map(String)], prezzo: k.dati.prezzo == null ? '' : String(k.dati.prezzo), sconto: k.dati.sconto ? String(k.dati.sconto) : '', sconto_mesi: k.dati.sconto_mesi == null ? '' : String(k.dati.sconto_mesi), maggiorenne: !!k.dati.maggiorenne };
     c.ridisegna(); } }, 'Nuova revisione'));
   if (k.stato === 'Bozza' && puoAdmin(s, 'contratti.approva')) out.push(h('button', { class: K.approvabile(k) ? 'btn pieno' : 'btn', type: 'button', 'data-approva': k.codice,
     disabled: K.approvabile(k) ? null : true, title: K.approvabile(k) ? null : 'Condizioni del testo non complete: solo bozza',
@@ -157,7 +174,7 @@ function scheda(c, k) {
   return h('article', { class: 'kp-scheda', 'data-contratto-pro': k.codice, stile: 'display:flex;flex-direction:column;gap:6px;padding:14px 16px;border-radius:14px;background:var(--card,#fff);box-shadow:0 1px 3px rgba(0,0,0,.06)' },
     h('div', { stile: 'display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center' }, h('b', { stile: 'font-size:16px' }, k.codice + ' · Rev. ' + (k.revisione || 0)), stato(sk, sp)),
     h('span', null, k.dati.nome + ' · ' + k.ruoli.map(K.nomeRuolo).join(', ')),
-    h('span', { class: 'testo2' }, K.nomePiano(k.piano) + ' · ' + K.euro(Number(k.importo)) + ' + IVA/' + (r ? r.periodo : '') + ' · decorrenza ' + K.dataIt(k.decorrenza) + (k.listino_versione ? ' · listino v' + k.listino_versione : '')),
+    h('span', { class: 'testo2' }, K.nomePiano(k.piano) + ' · ' + (k.dati.sconto > 0 ? K.euro(K.scontato(Number(k.importo), k.dati.sconto)) + ' + IVA/' + (r ? r.periodo : '') + ' (' + K.testoSconto(k.dati) + ')' : K.euro(Number(k.importo)) + ' + IVA/' + (r ? r.periodo : '')) + ' · decorrenza ' + K.dataIt(k.decorrenza) + (k.listino_versione ? ' · listino v' + k.listino_versione : '')),
     h('span', { class: 'piccolo' }, (k.piste_nomi || []).map(p => p.nome).join(' · ')),
     h('span', { class: 'piccolo' }, 'Revisione del ' + K.dataIt(k.data_revisione || k.decorrenza) + ' · condizioni v' + k.condizioni_versione + (k.condizioni_complete ? '' : ' (incomplete: solo bozza)')
       + (k.stato === 'Bozza' && !K.approvabile(k) ? ' · si approva con una nuova revisione dopo le condizioni complete' : '')),

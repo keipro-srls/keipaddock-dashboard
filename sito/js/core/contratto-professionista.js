@@ -57,6 +57,11 @@ export const condizioniComplete = (c) => mancanti(c).length === 0;
 /** Si approva solo con le condizioni del testo complete (stesso controllo di keipaddock.contratto_pro_stato). */
 export const approvabile = (k) => !!k && condizioniComplete(k.condizioni);
 const cent = (v) => Math.round(v * 100) / 100;
+/** PRO-SCONTO-01: prezzo scontato, arrotondato al centesimo. */
+export const scontato = (importo, sconto) => Math.round(importo * (100 - (sconto || 0))) / 100;
+export const pct = (v) => String(v).replace('.', ',') + '%';
+/** Descrizione dello sconto di un contratto (vuota senza sconto). */
+export const testoSconto = (d) => (d && d.sconto > 0 ? 'sconto del ' + pct(d.sconto) + ' ' + (d.sconto_mesi ? 'per i primi ' + d.sconto_mesi + (d.sconto_mesi === 1 ? ' mese' : ' mesi') : 'per tutta la durata del Contratto') : '');
 export const riepilogo = (piano, L = LISTINO_BASE()) => { const p = pianiDi(L).find(x => x.id === piano); if (!p) return null;
   const iva = cent(p.importo * Number(L.iva) / 100); return { ...p, aliquota: Number(L.iva), iva, totale: cent(p.importo + iva) }; };
 
@@ -86,6 +91,13 @@ export function controlla(q, { piste = [], lancioFirmati = 0, listino = LISTINO_
   const pz = q && q.prezzo !== undefined && q.prezzo !== null && String(q.prezzo).trim() !== '' ? Number(String(q.prezzo).replace(',', '.')) : null;
   d.prezzo = pz;
   if (pz !== null && (!(pz > 0 && pz <= 100000) || Math.abs(pz * 100 - Math.round(pz * 100)) > 1e-6)) e.prezzo = 'Prezzo da 0,01 a 100.000 €, al massimo due decimali';
+  // PRO-SCONTO-01 (Salvo 14/12): sconto sul prezzo del piano, come l'art. 7.3 del Contratto Paddocker (mesi solo sul piano mensile)
+  const num = (v) => (v === null || v === undefined || String(v).trim() === '' ? null : Number(String(v).replace(',', '.')));
+  d.sconto = num(q && q.sconto); if (d.sconto === null) d.sconto = 0;
+  if (!Number.isFinite(d.sconto) || d.sconto < 0 || d.sconto > 100 || Math.round(d.sconto * 10) !== d.sconto * 10) e.sconto = 'Sconto tra 0 e 100%, al massimo un decimale';
+  d.sconto_mesi = d.sconto > 0 ? num(q && q.sconto_mesi) : null;
+  if (d.sconto_mesi !== null && (!Number.isInteger(d.sconto_mesi) || d.sconto_mesi < 1 || d.sconto_mesi > 120)) e.sconto_mesi = 'Mesi da 1 a 120, o vuoto per tutta la durata';
+  else if (d.sconto_mesi !== null && d.piano && d.piano !== 'mensile') e.sconto_mesi = 'Con un piano annuale lo sconto vale per tutta la durata: lascia vuoti i mesi';
   d.decorrenza = String((q && q.decorrenza) || '');
   if (!dataValida(d.decorrenza)) e.decorrenza = 'Scegli la data di decorrenza';
   d.maggiorenne = !!(q && q.maggiorenne === true);
@@ -101,7 +113,7 @@ export function controlla(q, { piste = [], lancioFirmati = 0, listino = LISTINO_
 /** PREZZI-SARTORIALI-01: listino con il prezzo scelto per questo contratto (dati.prezzo) al posto di quello del suo piano. */
 export const listinoDi = (L, dati) => (dati && dati.prezzo !== null && dati.prezzo !== undefined && dati.piano ? { ...L, [dati.piano]: Number(dati.prezzo) } : L);
 export function componi(x) {
-  const d = x.dati || {}, L = listinoDi({ ...LISTINO_BASE(), ...(x.listino || {}) }, d), sart = d.prezzo !== null && d.prezzo !== undefined, V = (v, seg) => (v === null || v === undefined || v === '' ? seg : String(v));
+  const d = x.dati || {}, L = listinoDi({ ...LISTINO_BASE(), ...(x.listino || {}) }, d), sart = d.prezzo !== null && d.prezzo !== undefined, sc = d.sconto > 0 ? d.sconto : 0, V = (v, seg) => (v === null || v === undefined || v === '' ? seg : String(v));
   const nome = V(d.nome, '[ragione sociale o nome e cognome]');
   const nomiPiste = (d.piste || []).map(id => ((x.piste || []).find(p => String(p.id) === String(id)) || {}).nome || id);
   const r = d.piano ? riepilogo(d.piano, L) : null, piani = pianiDi(L);
@@ -121,7 +133,7 @@ export function componi(x) {
       ['PEC o email · telefono', d.contatto ? d.contatto + ' · ' + V(d.telefono, '[_____]') : '[_____]'],
       ['Ruoli', d.ruoli && d.ruoli.length ? d.ruoli.map(nomeRuolo).join(' · ') : RUOLI.map(([, n]) => '☐ ' + n).join('  ')],
       ['Piste in cui lavora', nomiPiste.length ? nomiPiste.join(' · ') : '[piste affiliate scelte]'],
-      ['Piano', r ? r.nome + ' · ' + euro(r.importo) + ' + IVA per ' + r.periodo : '[Mensile / Annuale / Annuale lancio]'],
+      ['Piano', r ? r.nome + ' · ' + euro(r.importo) + ' + IVA per ' + r.periodo + (sc ? ' · ' + testoSconto(d) + ': ' + euro(scontato(r.importo, sc)) + ' + IVA per ' + r.periodo : '') : '[Mensile / Annuale / Annuale lancio]'],
       ['Decorrenza', d.decorrenza ? dataIt(d.decorrenza) : '[GG/MM/AAAA]'],
       ['Maggiore età', d.maggiorenne ? '☒ Confermata dal Professionista' : '☐ Da confermare']] },
     { k: 'sez', t: '— Le parti' },
@@ -134,11 +146,13 @@ export function componi(x) {
     P('1.2 Il profilo è visibile ai piloti delle piste indicate nei Dati del contratto.'),
     { k: 'art', t: 'Art. 2 · Regole uguali per tutti' },
     P('2.1 Le condizioni di questo Contratto sono stabilite da KeiPaddock e sono le stesse per tutti i professionisti: non si negoziano singolarmente'
-      + (sart ? ', salvo il prezzo del Piano indicato nell\'Allegato A.' : '.')),
+      + (sart || sc ? ', salvo il prezzo' + (sc ? ' e lo sconto' : '') + ' del Piano indicati nell\'Allegato A.' : '.')),
     { k: 'art', t: 'Art. 3 · Corrispettivo e pagamento' },
     P('3.1 Per il profilo il Professionista paga a KeiPRO l\'importo del Piano scelto, più IVA, secondo l\'Allegato A.'),
     P('3.2 Il pagamento è anticipato: per il Piano mensile prima di ogni mese, per i Piani annuali prima di ogni anno.'),
-    sart ? P('3.3 Il prezzo del Piano scelto è quello concordato e indicato nell\'Allegato A. Non sono previsti periodi gratuiti.')
+    sc && r ? P('3.3 Al Professionista è riconosciuto uno sconto del ' + pct(sc) + ' sul prezzo del Piano scelto, ' + (d.sconto_mesi ? 'per i primi ' + d.sconto_mesi + (d.sconto_mesi === 1 ? ' mese' : ' mesi') + ' dalla decorrenza' : 'per tutta la durata del Contratto, rinnovi compresi')
+        + ': il prezzo scontato è di ' + euro(scontato(r.importo, sc)) + ' per ' + r.periodo + ', oltre all\'IVA di legge, come indicato nell\'Allegato A' + (d.sconto_mesi ? '; finito il periodo si applica il prezzo dell\'Allegato A' : '') + '. Non sono previsti periodi gratuiti.')
+      : sart ? P('3.3 Il prezzo del Piano scelto è quello concordato e indicato nell\'Allegato A. Non sono previsti periodi gratuiti.')
       : P('3.3 Non sono previsti periodi gratuiti né sconti, salvo il Piano Annuale lancio, riservato ai primi ' + L.lancio_max + ' contratti lancio firmati.'),
     { k: 'art', t: 'Art. 4 · Nessuna commissione' },
     P('4.1 KeiPRO non trattiene commissioni sul lavoro del Professionista.'),
@@ -161,7 +175,8 @@ export function componi(x) {
       { ruolo: 'Il Professionista', nome, qualifica: d.ruoli && d.ruoli.length ? d.ruoli.map(nomeRuolo).join(' · ') : '[ruolo]' }] });
   B.push({ k: 'pagina' }, { k: 'occhiello', t: '— Allegato A · Parte integrante del Contratto' },
     { k: 'titoloAll', t: 'Piani e prezzi', primo: true },
-    P('Importi IVA esclusa, pagati in anticipo. Aliquota IVA ' + L.iva + '%. Listino KeiPaddock per i professionisti, versione ' + V(x.versione, '[N]') + '.'),
+    P('Importi IVA esclusa, pagati in anticipo. Aliquota IVA ' + L.iva + '%. Listino KeiPaddock per i professionisti, versione ' + V(x.versione, '[N]') + '.'
+      + (sc && r ? ' Per questo Contratto: ' + testoSconto(d) + ' sul Piano ' + r.nome + ', prezzo scontato ' + euro(scontato(r.importo, sc)) + ' + IVA (' + euro(scontato(r.importo, sc) + Math.round(scontato(r.importo, sc) * Number(L.iva)) / 100) + ') per ' + r.periodo + ' (art. 3.3).' : '')),
     { k: 'tab', col: [150, 80, 90, 90, 71.9], testa: true, destra: [2, 3], centro: [4], righe: [['Piano', 'Periodo', 'Imponibile', 'Totale con IVA', 'Scelta'],
       ...piani.map(p => { const q = riepilogo(p.id, L); return [q.nome + (p.id === 'lancio' ? '\nprimi ' + L.lancio_max + ' contratti' : ''), 'per ' + q.periodo, euro(q.importo), euro(q.totale), d.piano === p.id ? '☒' : '☐']; })] },
     { k: 'linee', sotto: ['Firma KeiPRO', 'Firma del Professionista'] });
