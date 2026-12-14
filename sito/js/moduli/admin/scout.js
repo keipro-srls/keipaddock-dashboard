@@ -25,6 +25,8 @@ function carica(c) {
   if (st.cond === undefined) { st.cond = null; FS.condizioni(s).then(r => { st.cond = r; c.ridisegna(); }, e => { st.cond = false; st.errore = e.message; c.ridisegna(); }); }
 }
 const ricarica = (c) => { st.elenco = undefined; st.accordi = undefined; st.cond = undefined; carica(c); c.ridisegna(); };
+/** LISTINI-01: chiamata da Listini dopo un salvataggio delle condizioni Scout. */
+export const dimenticaCondizioni = () => { st.cond = undefined; };
 const esito = (c, r, ok, ultimo = null) => { st.ultimo = r && r.ok ? ultimo : null; if (r && r.ok) { st.esito = ok; st.errore = ''; } else { st.esito = ''; st.errore = 'Non salvato: ' + ((r && r.motivo) || 'errore'); } ricarica(c); };
 
 // ───────── PDF

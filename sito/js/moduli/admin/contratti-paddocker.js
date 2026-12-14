@@ -7,7 +7,7 @@ import { h, stato, conferma } from '../../core/ui.js';
 import { puoAdmin } from '../../core/permessi.js';
 import * as K from '../../core/contratto-paddocker.js';
 import * as FC from '../../core/contratti-fonte.js';
-import { pdfBlob } from '../../core/contratto-pdf.js';
+import { scaricaPdf as scarica } from '../../core/contratto-pdf.js';
 import { testa } from './_kp.js';
 
 const ICONA = 'M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6M10 9h2';
@@ -25,6 +25,8 @@ function carica(c) {
   if (st.piste === undefined) { st.piste = null; FC.piste().then(r => { st.piste = r || []; c.ridisegna(); }, () => { st.piste = false; c.ridisegna(); }); }
 }
 const ricarica = (c) => { st.cond = undefined; st.elenco = undefined; carica(c); };
+/** LISTINI-01: chiamata da Listini dopo un salvataggio, perché il generatore rilegga le condizioni. */
+export const dimenticaCondizioni = () => { st.cond = undefined; };
 /** Apre il questionario già sulla pista (dalla scheda della pista). */
 export function nuovoPerPista(id) { st.scheda = 'nuovo'; st.modifica = null; st.q = { ...VUOTO(), circuito: id }; st.errori = {}; st.esito = ''; }
 
@@ -35,11 +37,7 @@ export function documento(k) {
   return K.componi({ dati: k.dati, cond: k.condizioni, codice: k.codice, revisione: k.revisione, data: k.data_revisione, stato: k.stato,
     approvato_il: k.approvato_il, mandato: k.codice });
 }
-async function scaricaPdf(k, nome) {
-  const blob = await pdfBlob(k.codice ? documento(k) : k);
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nome || nomeFile(k);
-  document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
-}
+const scaricaPdf = (k, nome) => scarica(k.codice ? documento(k) : k, nome || nomeFile(k));
 const pdf = (c, k, etichetta = 'Scarica PDF', nome) => h('button', { class: 'btn', type: 'button', 'data-pdf': k.codice || 'modello',
   onClick: async (e) => { const b = e.currentTarget; b.setAttribute('aria-busy', 'true'); b.textContent = 'Preparo il PDF…';
     try { await scaricaPdf(k, nome); st.errore = ''; } catch (x) { st.errore = 'PDF non creato: ' + x.message; }

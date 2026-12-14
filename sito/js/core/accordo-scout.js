@@ -34,7 +34,14 @@ export const STATI_SCOUT = ['In prova', 'Attivo', 'Sospeso', 'Cessato'];
 export const STATI_ACCORDO = { Bozza: 'Bozza', Approvato: 'Approvato da Salvo', 'Per la firma': 'Per la firma' };
 
 /** Condizioni degli Scout della versione 0 (null = ancora tra parentesi nel modello). */
-export const condizioniBase = () => ({ termini: Object.fromEntries(TERMINI.map(([k]) => [k, null])), foro: null, punti: PUNTI.map(([n]) => ({ n, chiuso: false })) });
+/** LISTINI-01 (Salvo 14/12/2026): commissioni e premio nelle condizioni, modificabili in Listini › Scout. Valori del Programma Scout 2027. */
+export const COMMISSIONI_BASE = () => ({ pista: 15, qr: 20, pro: 20, team: 20, factory: 20, broadcast: 20, professionisti: 20, premio: 250, premio_abbonati: 50, premio_attivi_mesi: 2 });
+export const PERCENTUALI = ['pista', 'qr', 'pro', 'team', 'factory', 'broadcast', 'professionisti'];
+export const VOCI_COMMISSIONI = [['pista', 'Canone e quote della pista portata', '%'], ['qr', 'Abbonamenti e pass dal QR della pista portata', '%'],
+  ['pro', 'KartLab Pro venduto con il codice Scout', '%'], ['team', 'Team', '%'], ['factory', 'Factory', '%'], ['broadcast', 'KLP Broadcast per campionati ed eventi', '%'],
+  ['professionisti', 'Professionisti su KeiPaddock', '%'], ['premio', 'Premio di risultato', '€ una volta per pista'], ['premio_abbonati', 'Abbonati Rental paganti per il premio', 'abbonati'],
+  ['premio_attivi_mesi', 'Attivi da almeno', 'mesi']];
+export const condizioniBase = () => ({ termini: Object.fromEntries(TERMINI.map(([k]) => [k, null])), foro: null, punti: PUNTI.map(([n]) => ({ n, chiuso: false })), commissioni: COMMISSIONI_BASE() });
 export const condizioniComplete = (c) => !!c && TERMINI.every(([k]) => c.termini && c.termini[k] != null) && !!(c.foro && String(c.foro).trim())
   && (c.punti || []).every(p => p.chiuso);
 
@@ -96,6 +103,7 @@ export function componi(x) {
   const N = (k, seg) => V((c.termini || {})[k], seg);
   const aperto = (n) => !((c.punti || []).find(p => p.n === n) || {}).chiuso;
   const foro = V(c.foro, '[da confermare]');
+  const C = { ...COMMISSIONI_BASE(), ...(c.commissioni || {}) }, pc = (v) => String(v).replace('.', ',') + '%', eu = (v) => Number(v).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
   const codice = x.codice || 'KP-ACC-' + String(x.data || '').slice(0, 4) + '-[da assegnare]';
   const soc = d.forma === 'societa', pers = d.forma === 'persona';
   const nome = V(d.nome, '[nome o ragione sociale dello Scout]'), nomeT = V(d.nome, '[Nome e cognome o ragione sociale dello Scout]');
@@ -177,18 +185,19 @@ export function componi(x) {
     P("5.3 Gli abbonamenti e i pass sono attribuiti alla Pista portata, e quindi allo Scout, quando il pilota usa il QR di quella pista prima dell'acquisto, con le stesse regole del Contratto Paddocker. Gli acquisti fatti con il Codice Scout sono attribuiti allo Scout."),
     P("5.4 Ogni Cliente è attribuito a un solo Scout. In caso di dubbio decide KeiPRO sulla base dei dati registrati nei propri sistemi."),
     { k: 'art', t: "Art. 6 · Commissioni" },
-    P("6.1 Su canone e quote della Pista portata (canone KeiPaddock e quota sulle prenotazioni KeiPaddock): 15% del Netto incassato, per tutta la durata dell'Accordo."),
-    P("6.2 Sugli abbonamenti e sui pass KartLab Rental e KartLab Pro nati dal QR della Pista portata: 20% del Netto incassato nei primi 12 mesi dalla Data di firma della pista."),
-    P("6.3 Sugli altri Prodotti venduti con il Codice Scout: 20% del Netto incassato, per i periodi seguenti:"),
-    P("a) KartLab Pro venduto a un pilota: primi 12 mesi dell'abbonato;"),
-    P("b) Team: primi 12 mesi di canone;"),
-    P("c) Factory: primo anno;"),
-    P("d) KLP Broadcast per campionati ed eventi: primo contratto (prima stagione o primo evento); i rinnovi restano a KeiPRO;"),
-    P("e) piani per i professionisti su KeiPaddock: primi 12 mesi."),
+    P("6.1 Su canone e quote della Pista portata (canone KeiPaddock e quota sulle prenotazioni KeiPaddock): " + pc(C.pista) + " del Netto incassato, per tutta la durata dell'Accordo."),
+    P("6.2 Sugli abbonamenti e sui pass KartLab Rental e KartLab Pro nati dal QR della Pista portata: " + pc(C.qr) + " del Netto incassato nei primi 12 mesi dalla Data di firma della pista."),
+    ...(() => { const uguali = ['team', 'factory', 'broadcast', 'professionisti'].every(k => C[k] === C.pro), q = (k) => (uguali ? '' : pc(C[k]) + ', ');
+      return [P("6.3 Sugli altri Prodotti venduti con il Codice Scout: " + (uguali ? pc(C.pro) + " del Netto incassato, per i periodi seguenti:" : "sul Netto incassato, le percentuali e i periodi seguenti:")),
+        P("a) KartLab Pro venduto a un pilota: " + q('pro') + "primi 12 mesi dell'abbonato;"),
+        P("b) Team: " + q('team') + "primi 12 mesi di canone;"),
+        P("c) Factory: " + q('factory') + "primo anno;"),
+        P("d) KLP Broadcast per campionati ed eventi: " + q('broadcast') + "primo contratto (prima stagione o primo evento); i rinnovi restano a KeiPRO;"),
+        P("e) piani per i professionisti su KeiPaddock: " + q('professionisti') + "primi 12 mesi.")]; })(),
     P("6.4 Non generano commissione: i servizi extra di KeiPRO (video on-board), KartStore e KeiTiming. Per KeiTiming le Parti definiranno la commissione per iscritto quando il prodotto avrà un prezzo."),
     P("6.5 Le commissioni sono quelle dell'Allegato A e valgono allo stesso modo per tutti gli Scout. KeiPRO può modificarle per il futuro con preavviso scritto di " + N('preavviso_giorni', '[60]') + " giorni; le modifiche non toccano i Clienti già attribuiti."),
     { k: 'art', t: "Art. 7 · Premio di risultato" },
-    P("7.1 Per ogni Pista portata KeiPRO riconosce allo Scout un premio di 250,00 €, una sola volta, quando la pista raggiunge 50 abbonati KartLab Rental paganti attivi da almeno 2 mesi e i relativi abbonamenti sono stati incassati da KeiPRO."),
+    P("7.1 Per ogni Pista portata KeiPRO riconosce allo Scout un premio di " + eu(C.premio) + ", una sola volta, quando la pista raggiunge " + C.premio_abbonati + " abbonati KartLab Rental paganti attivi da almeno " + C.premio_attivi_mesi + " mesi e i relativi abbonamenti sono stati incassati da KeiPRO."),
     P("7.2 Non contano per il premio gli abbonamenti rimborsati, stornati, omaggio o attivati dallo Scout o da persone a lui collegate. Non è previsto alcun premio per la sola firma della pista."),
     { k: 'art', t: "Art. 8 · Base di calcolo, riepilogo e pagamento ◆" },
     P("8.1 Le commissioni si calcolano solo sul Netto incassato. Nessuna commissione è dovuta su importi non incassati, anche se fatturati."),
@@ -260,16 +269,16 @@ export function componi(x) {
     { k: 'titoloAll', t: 'Commissioni e premio' },
     P('Percentuali sul Netto incassato da KeiPRO (art. 1.4), uguali per tutti gli Scout. Pagamento mensile, solo sull\'incassato.'),
     { k: 'tab', col: [160, 170, 151.9], testa: true, destra: [1], righe: [['Prodotto', 'Commissione', 'Per quanto tempo'],
-      ['Canone KeiPaddock della Pista portata (Paddock 49 € · Paddock Live 99 € + IVA al mese)', '15%', 'Per tutta la durata dell\'Accordo'],
-      ['Quota sulle prenotazioni KeiPaddock della Pista portata (15% · 10% Triscina)', '15%', 'Per tutta la durata dell\'Accordo'],
-      ['Abbonamenti e pass KartLab Rental e KartLab Pro dal QR della Pista portata', '20%', 'Primi 12 mesi dalla firma della pista'],
-      ['KartLab Pro venduto con il Codice Scout', '20%', 'Primi 12 mesi dell\'abbonato'],
-      ['Team', '20%', 'Primi 12 mesi'],
-      ['Factory', '20%', 'Primo anno'],
-      ['KLP Broadcast per campionati ed eventi', '20%', 'Primo contratto'],
-      ['Professionisti su KeiPaddock', '20%', 'Primi 12 mesi'],
+      ['Canone KeiPaddock della Pista portata (Paddock 49 € · Paddock Live 99 € + IVA al mese)', pc(C.pista), 'Per tutta la durata dell\'Accordo'],
+      ['Quota sulle prenotazioni KeiPaddock della Pista portata (15% · 10% Triscina)', pc(C.pista), 'Per tutta la durata dell\'Accordo'],
+      ['Abbonamenti e pass KartLab Rental e KartLab Pro dal QR della Pista portata', pc(C.qr), 'Primi 12 mesi dalla firma della pista'],
+      ['KartLab Pro venduto con il Codice Scout', pc(C.pro), 'Primi 12 mesi dell\'abbonato'],
+      ['Team', pc(C.team), 'Primi 12 mesi'],
+      ['Factory', pc(C.factory), 'Primo anno'],
+      ['KLP Broadcast per campionati ed eventi', pc(C.broadcast), 'Primo contratto'],
+      ['Professionisti su KeiPaddock', pc(C.professionisti), 'Primi 12 mesi'],
       ['Video on-board, KartStore, KeiTiming', '—', 'Nessuna commissione (KeiTiming da definire)'],
-      ['Premio di risultato', '250,00 €', 'Una volta per pista, a 50 abbonati Rental paganti attivi da 2 mesi']] },
+      ['Premio di risultato', eu(C.premio), 'Una volta per pista, a ' + C.premio_abbonati + ' abbonati Rental paganti attivi da ' + C.premio_attivi_mesi + ' mesi']] },
     { k: 'linee', sotto: ['Firma KeiPRO', 'Firma dello Scout'] },
   ];
   if (conPunti) {

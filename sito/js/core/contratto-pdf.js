@@ -64,7 +64,7 @@ function disegna(J, fonti, d, totale) {
   const S = STILI[d.stile] || STILI.paddocker, LH = S.lh;
   const doc = new J({ unit: 'pt', format: 'a4', compress: true, putOnlyUsedFonts: true });
   FONTI.forEach(([file, nome]) => { doc.addFileToVFS(file, fonti[file]); doc.addFont(file, nome, 'normal'); });
-  doc.setProperties({ title: d.titoloPdf, subject: 'Contratto Paddocker – Adesione a KeiPaddock', author: 'KeiPRO S.r.l.s.', creator: 'KeiPaddock Dashboard' });
+  doc.setProperties({ title: d.titoloPdf, subject: d.soggetto || 'Contratto Paddocker – Adesione a KeiPaddock', author: 'KeiPRO S.r.l.s.', creator: 'KeiPaddock Dashboard' });
   if (doc.setLanguage) doc.setLanguage('it-IT');
   doc.setLineHeightFactor(1);
   let y = 0, ultimo = 'inizio';
@@ -417,3 +417,9 @@ export function caricaStrumenti() {
   return pronti;
 }
 export async function pdfBlob(d) { const { J, fonti } = await caricaStrumenti(); return creaPdf(J, fonti, d).output('blob'); }
+/** LISTINI-01: scarica il PDF nel browser (nessun invio: lo scarica chi lo genera). Usato dai tre generatori. */
+export async function scaricaPdf(d, nome) {
+  const blob = await pdfBlob(d);
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nome;
+  document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+}

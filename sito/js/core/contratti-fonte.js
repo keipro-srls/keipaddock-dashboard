@@ -3,6 +3,7 @@
 import * as L from './kartlab-lettura.js';
 import * as RM from './remoto.js';
 import { CONFIG } from '../config.js';
+import * as KP from './contratto-professionista.js';
 import { condizioniBase, condizioniComplete, controlla, codiceContratto, approvabile } from './contratto-paddocker.js';
 
 // Sul sito vero sempre il database (mai i dati dimostrativi), come main.js con CONFIG.modo
@@ -103,3 +104,95 @@ export const crea = (s, circuito, q) => F().crea(s, circuito, q).catch(rifiuto);
 export const modifica = (s, id, q) => F().modifica(s, id, q).catch(rifiuto);
 export const cambiaStato = (s, id, st, m) => F().stato(s, id, st, m).catch(rifiuto);
 export const piste = () => F().piste();
+
+// ───────── CONTRATTI-PRO-01 · Contratti Professionista KeiPaddock (stesse regole di keipaddock.contratto_pro_*)
+const DEMO_PISTE_PRO = [{ id: 'demo-1', slug: 'triscina', nome: 'Circuito di esempio' }, { id: 'demo-3', slug: 'pista-due', nome: 'Seconda pista di esempio' }];
+const DP = { contratti: [], contatore: {} };
+const lancioFirmati = () => DP.contratti.filter(k => k.piano === 'lancio' && k.stato === 'firmato').length;
+// LISTINI-01: listini versionati (demo in memoria, uguali alla versione 1 del database)
+const DL = { professionista: [{ versione: 1, valori: KP.LISTINO_BASE(), nota: 'Prezzi decisi da Salvo il 12/12/2026', creato_il: '2026-12-14T08:00:00Z' }] };
+const ultimoL = (t) => DL[t][DL[t].length - 1];
+const valoriL = (t, v) => copia((DL[t].find(x => x.versione === v) || ultimoL(t)).valori);
+const conPiste = (k) => ({ ...copia(k), piste_nomi: DEMO_PISTE_PRO.filter(p => k.piste.includes(p.id)).map(p => ({ id: p.id, nome: p.nome })), listino: valoriL('professionista', k.listino_versione) });
+const direzione = (s) => { if (!['dir', 'adm'].includes(s.interno)) negato(); };
+const demoPro = {
+  async piste(s) { direzione(s); return DEMO_PISTE_PRO.map(p => ({ ...p })); },
+  async lancio(s) { direzione(s); const n = lancioFirmati(), L = ultimoL('professionista').valori; return { firmati: n, limite: L.lancio_max, aperto: KP.lancioAperto(n, L) }; },
+  async elenco(s) { direzione(s); return DP.contratti.map(conPiste); },
+  async crea(s, q) {
+    direzione(s);
+    const L = ultimoL('professionista'), c = KP.controlla(q, { piste: DEMO_PISTE_PRO.map(p => p.id), lancioFirmati: lancioFirmati(), listino: L.valori });
+    if (!c.ok) return { ok: false, motivo: Object.values(c.errori)[0] };
+    const anno = +c.dati.decorrenza.slice(0, 4), n = DP.contatore[anno] = (DP.contatore[anno] || 0) + 1;
+    const k = { id: 'p' + anno + n, codice: KP.codiceContratto(anno, n), anno, numero: n, dati: c.dati, ruoli: c.dati.ruoli, piste: c.dati.piste, piano: c.dati.piano,
+      importo: Number(L.valori[c.dati.piano]), listino_versione: L.versione, decorrenza: c.dati.decorrenza, stato: 'bozza', creato_il: new Date().toISOString(), inviato_il: null, firmato_il: null };
+    DP.contratti.unshift(k); return { ok: true, contratto: conPiste(k) };
+  },
+  async stato(s, id, st, motivo) {
+    direzione(s);
+    const k = DP.contratti.find(x => x.id === id); if (!k) return { ok: false, motivo: 'Contratto non trovato' };
+    if (st === 'inviato') {
+      if (k.stato !== 'bozza') return { ok: false, motivo: 'Si segna inviata solo una bozza' };
+      Object.assign(k, { stato: 'inviato', inviato_il: new Date().toISOString() });
+    } else if (st === 'firmato') {
+      if (s.interno !== 'dir') negato();
+      if (k.stato !== 'inviato') return { ok: false, motivo: 'Prima il contratto va segnato come inviato' };
+      const L = ultimoL('professionista').valori;
+      if (k.piano === 'lancio' && !KP.lancioAperto(lancioFirmati(), L)) return { ok: false, motivo: 'Piano lancio esaurito: già ' + L.lancio_max + ' contratti lancio firmati. Rigenera il contratto con un altro piano.' };
+      Object.assign(k, { stato: 'firmato', firmato_il: new Date().toISOString() });
+    } else if (st === 'bozza') {
+      if (k.stato !== 'inviato') return { ok: false, motivo: 'Torna bozza solo un contratto inviato e non firmato' };
+      if (!String(motivo || '').trim()) return { ok: false, motivo: 'Scrivi il motivo' };
+      Object.assign(k, { stato: 'bozza', inviato_il: null });
+    } else return { ok: false, motivo: 'Stato non valido' };
+    return { ok: true, contratto: conPiste(k) };
+  },
+};
+const veroPro = {
+  piste: () => RM.rpc('contratti_pro_piste'),
+  lancio: () => RM.rpc('contratti_pro_lancio'),
+  elenco: () => RM.rpc('contratti_pro_elenco'),
+  crea: (s, q) => RM.rpc('contratto_pro_crea', { p_dati: q }),
+  stato: (s, id, st, motivo) => RM.rpc('contratto_pro_stato', { p_id: id, p_stato: st, p_motivo: motivo || null }),
+};
+const FP = () => (reale() ? veroPro : demoPro);
+export const pro = {
+  piste: (s) => FP().piste(s),
+  lancio: (s) => FP().lancio(s),
+  elenco: (s) => FP().elenco(s),
+  crea: (s, q) => FP().crea(s, q).catch(rifiuto),
+  stato: (s, id, st, m) => FP().stato(s, id, st, m).catch(rifiuto),
+};
+
+// ───────── LISTINI-01 · listino versionato dei Professionisti (keipaddock.listino_*); lo Scout ha le condizioni di SCOUT-01: leggono Direzione e Amministratore, salva Salvo
+const demoListini = {
+  async attuale(s, tipo) { direzione(s); const u = ultimoL(tipo);
+    return { tipo, versione: u.versione, valori: copia(u.valori), nota: u.nota, creato_il: u.creato_il, versioni: DL[tipo].slice().reverse().map(v => ({ versione: v.versione, nota: v.nota, creato_il: v.creato_il })) }; },
+  async salva(s, tipo, valori, nota) {
+    if (s.interno !== 'dir') negato();
+    if (!String(nota || '').trim()) return { ok: false, motivo: 'Scrivi che cosa cambia' };
+    const e = erroreListino(tipo, valori); if (e) return { ok: false, motivo: e };
+    if (JSON.stringify(valori) === JSON.stringify(ultimoL(tipo).valori)) return { ok: false, motivo: 'Nessuna modifica' };
+    const v = { versione: ultimoL(tipo).versione + 1, valori: copia(valori), nota: nota.trim(), creato_il: new Date().toISOString() };
+    DL[tipo].push(v); return { ok: true, versione: v.versione };
+  },
+};
+/** Stesse regole di keipaddock._listino_errore (Professionisti): numeri > 0, IVA sotto 100, posti di lancio interi. */
+export function erroreListino(tipo, v) {
+  for (const k of Object.keys(KP.LISTINO_BASE())) {
+    const x = v[k];
+    if (typeof x !== 'number' || !(x > 0)) return 'Valore non valido: ' + k;
+    if (k === 'iva' && x >= 100) return 'Percentuale sotto il 100%: ' + k;
+    if (k === 'lancio_max' && !Number.isInteger(x)) return 'Numero intero: ' + k;
+  }
+  return null;
+}
+const veroListini = {
+  attuale: (s, tipo) => RM.rpc('listino_attuale', { p_tipo: tipo }),
+  salva: (s, tipo, valori, nota) => RM.rpc('listino_salva', { p_tipo: tipo, p_valori: valori, p_nota: nota }),
+};
+const FL = () => (reale() ? veroListini : demoListini);
+export const listini = {
+  attuale: (s, tipo) => FL().attuale(s, tipo),
+  salva: (s, tipo, v, n) => FL().salva(s, tipo, v, n).catch(rifiuto),
+};
