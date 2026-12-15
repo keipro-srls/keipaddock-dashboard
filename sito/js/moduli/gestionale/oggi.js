@@ -2,7 +2,8 @@
 // Modalità Pista, Cassa, Ufficio: suggerite, cambiabili, senza effetto sulle autorizzazioni (§4.1).
 // 0.2: legge dal motore delle prenotazioni; la Dashboard statistica resta distinta (Gestione › Dashboard).
 import { h, ICONE, riga, sezione, conferma } from '../../core/ui.js';
-import { puoPartner } from '../../core/permessi.js';
+import { puoPartner, vedeVoceGestionale } from '../../core/permessi.js';
+import { icona } from '../../core/ui.js';
 import * as M from '../../core/motore.js';
 import { testata, nessunDato, agisci } from './_voce.js';
 import { apriPrenotazione } from './viste/dettaglio.js';
@@ -131,11 +132,7 @@ export default {
         h('div', null, h('span', { class: 'piccolo' }, 'Prossimo turno'), h('span', { class: 'v' }, prossimoTurno && !(op && op.stato === 'chiusa') ? M.hhmm(prossimoTurno.m) : '—'), h('span', { class: 'piccolo' }, 'secondo il calendario')),
         h('div', null, h('span', { class: 'piccolo' }, 'Vendibili ora'), h('span', { class: 'v' }, op && op.stato === 'chiusa' ? '0' : String(vend)), h('span', { class: 'piccolo' }, 'posti nei turni di oggi')),
         h('div', null, h('span', { class: 'piccolo' }, 'Prenotazioni di oggi'), h('span', { class: 'v' }, String(giorno.filter(b => M.VALIDE.includes(b.stato) || b.stato === 'In attesa').length)), h('span', { class: 'piccolo' }, rimaste.length + ' ancora da fare'))),
-      h('div', { class: 'azioni-rapide' },
-        h('a', { class: 'btn pieno grande', href: '#/p/' + c.pid + '/nuova' }, '+ Nuova prenotazione'),
-        h('a', { class: 'btn grande', href: '#/p/' + c.pid + '/prenotazioni' }, 'Prenotazioni'),
-        h('a', { class: 'btn grande', href: '#/p/' + c.pid + '/mezzi' }, 'Mezzi e prezzi'),
-        c.ctx.tipo !== 'delega' ? h('a', { class: 'btn grande', href: '#/p/' + c.pid + '/sicurezza' }, 'Sicurezza e imprevisti') : null),
+      comandiRapidi(c),
       prossima && !(op && op.stato === 'chiusa') ? h('button', { class: 'riga prossima', onClick: () => apriPrenotazione(c, prossima.id) },
         h('span', { class: 'c' }, h('span', { class: 'tipo' }, 'Prossimo in pista'), h('span', { class: 'tt' }, prossima.ora + ' · ' + c.F.nomeCliente(sede, prossima)),
           h('span', { class: 'st' }, prossima.piloti + ' piloti · ' + nomeMezzo(sede, prossima) + ' · ' + M.servizio(sede, prossima.servizio).nome))) : null,
@@ -156,4 +153,25 @@ export function consegneDiOggi(c) {
   return sezione('Consegne e restituzioni di oggi', lista.map(b => { const e = b.extra.filter(x => ['camera', 'mentoniera'].includes(x.id));
     return riga({ tipo: b.ora + ' · ' + c.F.nomeCliente(sede, b), titolo: e.map(x => (x.id === 'camera' ? 'Action camera' : 'Mentoniera') + ' · ' + x.stato).join(' · '), sotto: b.stato === 'In attesa' ? 'Prima conferma la prenotazione' : 'Consegna con l’unità scansionata, ritiro con il controllo dello stato',
       azione: 'Apri', onAzione: () => apriPrenotazione(c, b.id), attr: { 'data-consegna': b.id } }); }), lista.length);
+}
+
+// COMANDI-01 (Salvo 15/12/2026 07:50): «qui dobbiamo creare una sezione tipo comandi rapidi dove mettiamo questo» (Turni e Mini GP).
+// In Oggi, tutto quello che il banco fa più spesso, a un tocco: i due grandi (Nuovo turno, Mini GP) e le tessere. Ogni comando compare
+// solo se la voce che apre è permessa a chi è entrato (stesse regole del Menu).
+function comandiRapidi(c) {
+  const p = '#/p/' + c.pid + '/', ok = (v) => vedeVoceGestionale(c.ctx, v);
+  const grande = (id, href, tit, sotto, pieno) => h('a', { id, href, class: 'cr-grande' + (pieno ? ' pieno' : '') }, h('b', null, tit), h('span', null, sotto));
+  const tessera = (id, href, ic, tit, sotto) => h('a', { id, href, class: 'ikm-tessera' }, icona(ic, 22), h('span', null, h('b', null, tit), h('span', null, sotto)));
+  const tessere = [
+    ok('nuova') && tessera('cr-nuova', p + 'nuova', ICONE.nuova, 'Nuova prenotazione', 'Per telefono o al banco'),
+    ok('prenotazioni') && tessera('cr-prenotazioni', p + 'prenotazioni', ICONE.prenotazioni || ICONE.calendario, 'Prenotazioni', 'Da confermare, di oggi e dei prossimi giorni'),
+    ok('corse') && tessera('cr-clienti', p + 'corse/clienti', ICONE.clienti, 'Clienti della pista', 'Cerca per nome, storico e giro migliore'),
+    ok('corse') && tessera('cr-listino', p + 'corse/listino', ICONE.mezzi, 'Listino', 'Kart, durate e prezzi · si paga alla cassa'),
+    ok('mezzi') && tessera('cr-mezzi', p + 'mezzi', ICONE.mezzi, 'Mezzi e prezzi', 'Kart, attrezzature e tariffe'),
+    ok('sicurezza') && tessera('cr-sicurezza', p + 'sicurezza', ICONE.sicurezza || ICONE.mezzi, 'Sicurezza e imprevisti', 'Ferma la pista, riduci i posti'),
+  ].filter(Boolean);
+  return h('section', { class: 'comandi-rapidi', 'aria-labelledby': 'tit-comandi' }, h('h2', { id: 'tit-comandi', class: 'h-blk' }, 'Comandi rapidi'),
+    ok('corse') ? h('div', { class: 'cr-due' }, grande('corse-nuovo-turno', p + 'corse/turno', 'Nuovo turno', 'Un cliente, un kart, un codice', true),
+      grande('corse-nuovo-gp', p + 'corse/minigp', 'Mini GP', 'Gara fra amici, un codice per tutti', false)) : null,
+    tessere.length ? h('div', { class: 'cr-tessere' }, tessere) : null);
 }

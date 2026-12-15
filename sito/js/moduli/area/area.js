@@ -213,7 +213,9 @@ const sottoPro = (att) => h('nav', { class: 'ar-sotto', 'aria-label': 'Professio
 /** #/area[/pista/<id>|/pro|/scout|/kartlabber|/tutti/<tipo>/<id>] */
 export function renderArea({ parti, sessione, ridisegna, esci, logo, dir }) {
   const c = { ridisegna };
-  if (ST.mia === undefined) { ST.mia = null; rpc('area_mia').then(r => { ST.mia = r || {}; ridisegna(); }, e => { ST.mia = { errore: e.message }; ridisegna(); }); }
+  if (ST.mia === undefined) { ST.mia = null; rpc('area_mia').then(r => { ST.mia = r || {};
+    if (!reale()) ST.mia.piste = (sessione.membri || []).map(m => ({ id: m.partnerId, nome: { p13: 'Circuito Internazionale Triscina', p14: 'Kartodromo Gilles Villeneuve' }[m.partnerId] || m.partnerId, ruolo: m.ruolo }));   // demo: le piste del profilo scelto
+    ridisegna(); }, e => { ST.mia = { errore: e.message }; ridisegna(); }); }
   const testa = h('header', { class: 'ar-testa' }, h('a', { class: 'ar-logo', href: '#/area' }, h('img', { src: logo, alt: 'KeiPaddock', width: 153, height: 22 }), h('span', null, 'Manager')),
     (sessione.membri || []).length ? h('a', { class: 'btn', href: '#/p/' + sessione.membri[0].partnerId + '/oggi', 'data-gestisci-piste': '' }, 'Gestisci le piste') : null,
     h('a', { class: 'btn', href: '#/area' }, 'Cambia'),
