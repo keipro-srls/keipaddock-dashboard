@@ -139,12 +139,29 @@ export const stato = (id) => REALE ? C('stato_corsa', { p_gara: id }) : Promise.
 export async function bandieraVerde(id) {
   if (REALE) return C('bandiera_verde', { p_gara: id });
   const g = trova(id); if (g.corsa !== 'attesa') throw new Error('La gara non è in attesa del via');
-  g.corsa = 'verde'; g.verde_il = new Date().toISOString(); g.eventi.push({ id: demo.ev++, tipo: 'libera', numero: null });
+  g.corsa = 'verde'; g.verde_il = new Date().toISOString(); g.eventi.push({ id: demo.ev++, tipo: 'libera', numero: null, il: g.verde_il, chi: 'Tu (demo)' });
 }
 export async function bandiera(id, tipo) {
   if (REALE) return C('bandiera', { p_gara: id, p_tipo: tipo });
-  trova(id).eventi.push({ id: demo.ev++, tipo, numero: null });
+  trova(id).eventi.push({ id: demo.ev++, tipo, numero: null, il: new Date().toISOString(), chi: 'Tu (demo)' });
 }
+// PISTA-BANDIERE-TURNO (Salvo, 15/12/2026): «Su tutta la pista» e registro (migrazione 20261215180000 di karting-lab-sicilia).
+/* corse in pista adesso: turni partiti, Mini GP con la verde o in gara, Mini GP in allineamento con qualcuno dentro (come _corse_in_pista) */
+const inPistaDemo = (slug) => demo.corse.filter(g => g.slug === slug && (avanza(g), ['in_pista', 'verde', 'in_gara'].includes(g.corsa)
+  || (g.tipo === 'minigp' && g.corsa === 'attesa' && g.piloti.some(p => p.connesso))));
+export const corseInPista = (slug) => REALE ? C('corse_in_pista', { p_slug: slug }) : Promise.resolve(inPistaDemo(slug).length);
+/** La stessa bandiera a tutti i turni e Mini GP in pista sul circuito (es. incidente). Torna { corse: quante l'hanno ricevuta }. */
+export async function bandieraPista(slug, tipo) {
+  if (REALE) return C('bandiera_pista', { p_slug: slug, p_tipo: tipo });
+  if (!['gialla', 'rossa', 'scacchi', 'libera'].includes(tipo)) throw new Error('bandiera non valida');
+  const l = inPistaDemo(slug), lotto = nuovoId(), il = new Date().toISOString();
+  l.forEach(g => g.eventi.push({ id: demo.ev++, tipo, numero: null, il, chi: 'Tu (demo)', lotto }));
+  return { corse: l.length, lotto: l.length ? lotto : null };
+}
+/** Registro delle bandiere della corsa, dalla più recente: tipo, il, chi, su_tutta_pista. */
+export const registroBandiere = (id) => REALE ? C('registro_bandiere', { p_gara: id })
+  : Promise.resolve(trova(id).eventi.filter(e => e.numero == null && ['gialla', 'rossa', 'scacchi', 'libera'].includes(e.tipo)).slice().reverse()
+    .map(e => ({ id: e.id, tipo: e.tipo, il: e.il || null, annullato: !!e.annullato, su_tutta_pista: !!e.lotto, chi: e.chi || 'Tu (demo)' })));
 export async function penalita(id, numero, tipo, valore, motivo) {
   if (REALE) return C('penalita', { p_gara: id, p_numero: numero, p_tipo: tipo, p_valore: valore ?? null, p_motivo: motivo || null });
   trova(id).eventi.push({ id: demo.ev++, tipo, numero, valore: ['secondi', 'giro'].includes(tipo) ? (valore || 1) : null, motivo: motivo || null });

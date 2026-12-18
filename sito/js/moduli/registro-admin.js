@@ -115,7 +115,8 @@ export function vociAree(vede, cont) {
     const ok = a.sezioni.filter(([id]) => MODULI_ADMIN.some(m => m.id === id) && vede(id));
     if (!ok.length) return null;
     const n = ok.reduce((t, [id]) => t + (cont[id] ? cont[id].n : 0), 0), lvl = Math.max(0, ...ok.map(([id]) => cont[id] ? cont[id].lvl : 0));
-    return { m: { id: a.id, n: a.n, titolo: a.titolo, breve: a.breve, icona: a.icona }, href: '#/admin/' + ok[0][0], conta: n ? { n, lvl } : null };
+    return { m: { id: a.id, n: a.n, titolo: a.titolo, breve: a.breve, icona: a.icona }, href: '#/admin/' + ok[0][0], conta: n ? { n, lvl } : null,
+      sezioni: ok.map(([id, t]) => ({ id, titolo: t, href: '#/admin/' + id, conta: cont[id] && cont[id].n ? cont[id] : null })) };
   }).filter(Boolean);
 }
 

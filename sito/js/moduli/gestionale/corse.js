@@ -8,7 +8,7 @@ import * as K from '../../core/corse.js';
 import { analizza, tempo as tempoA, delta } from '../../core/analisi.js';
 import { testata } from './_voce.js';
 
-const st = { timer: null, pen: null, ignora: {}, messaggio: '', sel: {} };
+const st = { timer: null, pen: null, ignora: {}, messaggio: '', sel: {}, pista: null, esitoPista: null };
 const slugDi = (c) => (c.dati && c.dati.slug) || c.pid;
 const vai = (c, x) => c.vai('#/p/' + c.pid + '/corse' + (x ? '/' + x : ''));
 const ora = (iso) => { try { return new Date(iso).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Rome' }); } catch { return '—'; } };
@@ -41,33 +41,51 @@ async function fai(c, azione, poi) {
 }
 const avviso = () => null; // gli errori li mostra paginaCorse in cima alla pagina
 
+// ───────── In pista ora, anche nella home del Manager ─────────
+// HOME-IN-PISTA (Salvo 16/12/2026 19:25): «se ho un cliente che sta facendo un turno e torno nella home per aprire un altro turno,
+// devo vedere i turni che ci sono in essere in quel momento». Stessi dati e stesso aggiornamento di Turni e Mini GP › Oggi.
+function bloccoDaConfermare(c, x) {
+  return h('section', { 'data-da-confermare': x.id, stile: 'background:var(--ok-bg);border-radius:20px;padding:18px 22px;display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap' },
+    h('div', { stile: 'display:flex;align-items:center;gap:14px' }, icona(ICONE.bandiera, 30, { colore: 'var(--ok)', spessore: '2' }),
+      h('div', null,
+        h('div', { stile: 'font-size:21px;font-weight:700' }, x.tipo === 'turno' ? 'Turno finito · ' + (x.piloti > 1 ? x.piloti + ' amici' : (x.nome || 'Cliente')) + (x.kart ? ' · kart ' + x.kart : '') : 'Mini GP finito · ' + x.piloti + ' piloti'),
+        h('div', { stile: 'font-size:16px;color:var(--ok)' }, x.tipo === 'turno'
+          ? (x.piloti > 1 ? 'migliore del gruppo ' + K.tempo(x.best_ms) : x.arrivo ? (x.arrivo.giri || 0) + ' giri · migliore ' + K.tempo(x.arrivo.best_ms) : 'tempo scaduto') + ' · ' + K.euro(x.prezzo_cent) + (x.piloti > 1 ? ' a testa · ' + K.euro(x.prezzo_cent * x.piloti) + ' in tutto' : '')
+          : 'classifica da guardare e confermare' + (x.prezzo_cent != null ? ' · ' + K.euro(x.prezzo_cent) + ' a pilota' : '')))),
+    x.tipo === 'turno'
+      ? btn('Confermi?', () => fai(c, () => K.conferma(x.id), () => vai(c, x.id)), { pieno: true, attr: { 'data-conferma': x.id }, stile: 'min-width:180px;font-weight:700' })
+      : btn('Apri la classifica', () => vai(c, x.id), { pieno: true }));
+}
+const pannelloInPista = (c, inCorso) => pannello([etichetta('In pista ora'),
+  inCorso.length ? inCorso.map(x => rigaCorsa(c, x)) : h('p', { class: 'testo2', stile: 'margin:4px 0' }, 'Nessun turno in pista.')]);
+const IN_CORSO = ['attesa', 'in_pista', 'verde', 'in_gara'];
+/** Per la home (Pista): turni da confermare e turni in pista ora, aggiornati ogni 3 secondi. */
+export function inPistaOra(c) {
+  const box = h('div', { id: 'home-in-pista', stile: 'display:flex;flex-direction:column;gap:14px', 'aria-live': 'polite' }, h('p', { class: 'testo2' }, 'Carico i turni…'));
+  ripeti(box, 3000, async () => {
+    const l = await K.oggi(slugDi(c));
+    metti(box, l.filter(x => x.corsa === 'da_confermare').map(x => bloccoDaConfermare(c, x)), pannelloInPista(c, l.filter(x => IN_CORSO.includes(x.corsa))));
+  });
+  return box;
+}
+
 // ───────── Oggi ─────────
 function oggi(c) {
   const box = h('div', { id: 'corse-oggi', stile: 'display:flex;flex-direction:column;gap:20px', 'aria-live': 'polite' }, h('p', { class: 'testo2' }, 'Carico…'));
   ripeti(box, 3000, async () => {
     const l = await K.oggi(slugDi(c));
     const daConf = l.filter(x => x.corsa === 'da_confermare');
-    const inCorso = l.filter(x => ['attesa', 'in_pista', 'verde', 'in_gara'].includes(x.corsa));
+    const inCorso = l.filter(x => IN_CORSO.includes(x.corsa));
     const fatti = l.filter(x => x.corsa === 'confermata');
     metti(box, 
       avviso(),
-      daConf.map(x => h('section', { 'data-da-confermare': x.id, stile: 'background:var(--ok-bg);border-radius:20px;padding:18px 22px;display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap' },
-        h('div', { stile: 'display:flex;align-items:center;gap:14px' }, icona(ICONE.bandiera, 30, { colore: 'var(--ok)', spessore: '2' }),
-          h('div', null,
-            h('div', { stile: 'font-size:21px;font-weight:700' }, x.tipo === 'turno' ? 'Turno finito · ' + (x.piloti > 1 ? x.piloti + ' amici' : (x.nome || 'Cliente')) + (x.kart ? ' · kart ' + x.kart : '') : 'Mini GP finito · ' + x.piloti + ' piloti'),
-            h('div', { stile: 'font-size:16px;color:var(--ok)' }, x.tipo === 'turno'
-              ? (x.piloti > 1 ? 'migliore del gruppo ' + K.tempo(x.best_ms) : x.arrivo ? (x.arrivo.giri || 0) + ' giri · migliore ' + K.tempo(x.arrivo.best_ms) : 'tempo scaduto') + ' · ' + K.euro(x.prezzo_cent) + (x.piloti > 1 ? ' a testa · ' + K.euro(x.prezzo_cent * x.piloti) + ' in tutto' : '')
-              : 'classifica da guardare e confermare' + (x.prezzo_cent != null ? ' · ' + K.euro(x.prezzo_cent) + ' a pilota' : '')))),
-        x.tipo === 'turno'
-          ? btn('Confermi?', () => fai(c, () => K.conferma(x.id), () => vai(c, x.id)), { pieno: true, attr: { 'data-conferma': x.id }, stile: 'min-width:180px;font-weight:700' })
-          : btn('Apri la classifica', () => vai(c, x.id), { pieno: true }))),
+      daConf.map(x => bloccoDaConfermare(c, x)),
       h('div', { stile: 'display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px' },
         h('a', { id: 'corse-nuovo-turno', href: '#/p/' + c.pid + '/corse/turno', stile: 'text-decoration:none;min-height:130px;border-radius:24px;background:var(--ink);color:var(--on-ink);display:flex;flex-direction:column;justify-content:center;padding:0 28px;gap:4px' },
           h('span', { stile: 'font-size:32px;font-weight:700;letter-spacing:-.02em' }, 'Nuovo turno'), h('span', { stile: 'font-size:16px;opacity:.75' }, 'Un cliente, un kart, un codice')),
         h('a', { id: 'corse-nuovo-gp', href: '#/p/' + c.pid + '/corse/minigp', stile: 'text-decoration:none;min-height:130px;border-radius:24px;background:var(--bg);color:var(--ink);border:2px solid var(--ink);display:flex;flex-direction:column;justify-content:center;padding:0 28px;gap:4px' },
           h('span', { stile: 'font-size:32px;font-weight:700;letter-spacing:-.02em' }, 'Mini GP'), h('span', { stile: 'font-size:16px;color:var(--ink2)' }, 'Gara fra amici, un codice per tutti'))),
-      pannello([etichetta('In pista ora'),
-        inCorso.length ? inCorso.map(x => rigaCorsa(c, x)) : h('p', { class: 'testo2', stile: 'margin:4px 0' }, 'Nessun turno in pista.')]),
+      pannelloInPista(c, inCorso),
       fatti.length ? pannello([etichetta('Fatti oggi'), fatti.map(x => h('a', { href: '#/p/' + c.pid + '/corse/' + x.id, stile: 'display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--line);color:var(--ink);text-decoration:none' },
         h('span', null, (x.tipo === 'turno' ? 'Turno · ' + (x.nome || 'Cliente') + (x.kart ? ' · kart ' + x.kart : '') : 'Mini GP · ' + x.piloti + ' piloti')),
         h('span', { class: 'testo2' }, ora(x.finita_il) + ' · riepilogo')))]) : null,
@@ -270,7 +288,8 @@ function nuovoGP(c) {
             ? h('div', { stile: 'margin-top:14px' },
                 h('label', { for: 'gp-nomi', stile: 'display:block;margin-bottom:6px;font-weight:600' }, 'Nomi, uno per riga'),
                 h('textarea', { id: 'gp-nomi', rows: String(Math.min(Math.max(n + 1, 4), 10)), placeholder: 'Mario Rossi\nGiulia Neri',
-                  onInput: e => { const prima = nomi().length > 0; s.nomi = e.target.value; if ((nomi().length > 0) !== prima) { disegna(); const t = document.getElementById('gp-nomi'); if (t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); } } },
+                  /* COLLAUDO-PERGUSA D9 (15/12/2026): il conteggio dei piloti si aggiorna a ogni nome, non solo passando da 0 a 1 */
+                  onInput: e => { const prima = nomi().length; s.nomi = e.target.value; if (nomi().length !== prima) { const pos = e.target.selectionStart; disegna(); const t = document.getElementById('gp-nomi'); if (t) { t.focus(); const p = Math.min(pos == null ? t.value.length : pos, t.value.length); t.setSelectionRange(p, p); } } },
                   stile: 'width:100%;box-sizing:border-box;border:1px solid var(--line2);border-radius:14px;padding:12px 14px;font:inherit;font-size:19px;line-height:1.5' }, s.nomi || ''),
                 h('p', { class: 'testo2', stile: 'margin:6px 0 0' }, 'Sul telefono ognuno tocca il suo nome.'))
             : h('p', { stile: 'margin:12px 0 0' }, h('button', { type: 'button', id: 'gp-nomi-apri', class: 'btn', onClick: () => { s.nomiAperti = true; disegna(); const t = document.getElementById('gp-nomi'); if (t) t.focus(); },
@@ -337,11 +356,17 @@ function codiceGrande(g) {
       qrCodice(g.codice)),
     h('ol', { stile: 'margin:6px 0 0;padding-left:22px;text-align:left;font-size:18px;line-height:1.6' },
       h('li', null, 'Apri KartLab Rental ed entra con il tuo account'), h('li', null, 'Tocca «Ho un codice» e scrivi ' + g.codice),
-      g.tipo === 'minigp' ? h('li', null, 'Tocca il tuo nome') : null, h('li', null, 'Premi VIA · telefono sul volante')));
+      /* senza nomi scritti dal banco il pilota entra con il nome del suo account, senza scegliere (15/12/2026) */
+      g.piloti.some(p => !p.connesso && !/^Pilota \d+$/.test(p.nome || '')) && g.piloti.length > 1 ? h('li', null, 'Tocca il tuo nome') : null, h('li', null, 'Premi VIA · telefono sul volante')));
 }
 function corsa(c) {
   const box = h('div', { id: 'corsa', stile: 'display:flex;flex-direction:column;gap:18px', 'aria-live': 'polite' }, h('p', { class: 'testo2' }, 'Carico…'));
-  ripeti(box, 1500, async () => { const g = await K.stato(c.id); metti(box, ...[avviso(), ...(g.tipo === 'turno' ? vistaTurno(c, g) : vistaGP(c, g)),
+  ripeti(box, 1500, async () => {
+    /* registro e «su tutta la pista» vengono da una migrazione a parte (20261215180000): se manca, il Manager resta com'era */
+    const [g, reg, nPista] = await Promise.all([K.stato(c.id), K.registroBandiere(c.id).catch(() => null),
+      st.pista === c.id ? K.corseInPista(slugDi(c)).catch(() => null) : null]);
+    g._reg = reg; g._nPista = nPista;
+    metti(box, ...[avviso(), ...(g.tipo === 'turno' ? vistaTurno(c, g) : vistaGP(c, g)),
     g.corsa === 'confermata' || g.corsa === 'da_confermare' ? h('a', { id: 'corsa-analisi', class: 'btn pieno', href: '#/p/' + c.pid + '/corse/analisi-' + g.id,
       stile: 'align-self:flex-start;min-height:56px;padding:0 22px;font-size:18px;border-radius:999px;display:inline-flex;align-items:center' }, 'Analisi della sessione · stampa per i piloti') : null].filter(Boolean)); });
   return box;
@@ -355,11 +380,13 @@ function vistaTurno(c, g) {
         h('span', { stile: 'font-size:24px;font-weight:700' }, p.nome || 'Cliente'),
         h('span', null, 'kart ', num(g.kart || '—', '28px')), h('span', null, num(String(p.giri || 0), '28px'), ' giri'),
         h('span', null, 'migliore ', num(K.tempo(p.best_ms), '28px')), h('span', { class: 'testo2' }, K.euro(g.prezzo_cent)))]),
+    registroBox(g._reg),
     g.corsa === 'da_confermare' ? h('div', null, btn('Confermi?', () => fai(c, () => K.conferma(g.id)), { pieno: true, attr: { 'data-conferma': g.id }, stile: 'min-height:64px;font-size:20px;font-weight:700' }))
       : condividi(g, 'Turno a ' + nomePista(c) + ' · ' + (p.nome || '') + ' · ' + (p.giri || 0) + ' giri · migliore ' + K.tempo(p.best_ms))];
   const out = [codiceGrande(g)];
   if (p.minorenne && !p.genitore_ok) out.push(okGenitore(c, g, p));
   out.push(h('p', { stile: 'margin:0;font-size:18px' }, g.corsa === 'in_pista' ? ['In pista dalle ', ora(g.via_il), ' · ', p.nome || ''] : p.connesso ? (p.nome || 'Il cliente') + ' è entrato: aspetto il VIA.' : 'Aspetto che il cliente scriva il codice.'));
+  if (g.corsa === 'in_pista') out.push(pannelloBandiere(c, g, 'BANDIERE · sul telefono di chi è in questo turno'));
   out.push(h('div', { stile: 'display:flex;gap:10px;flex-wrap:wrap' },
     g.corsa === 'in_pista' ? btn('Chiudi adesso', () => fai(c, () => K.conferma(g.id))) : null,
     btn('Annulla il turno', () => fai(c, () => K.annulla(g.id), () => vai(c, '')), { attr: { id: 'corsa-annulla' } })));
@@ -374,6 +401,8 @@ function vistaGruppo(c, g) {
       : h('span', { class: 'testo2' }, p.connesso ? [String(p.giri || 0), ' giri · migliore ', K.tempo(p.best_ms)].join('') : 'non ancora entrato')));
   const out = finito ? [] : [codiceGrande(g)];
   out.push(pannello([etichetta(finito ? (g.corsa === 'confermata' ? 'TURNO DI GRUPPO · CONFERMATO' : 'TURNO DI GRUPPO FINITO') : 'IN PISTA · ' + g.piloti.length + ' AMICI'), righe]));
+  if (g.corsa === 'in_pista') out.push(pannelloBandiere(c, g, 'BANDIERE · su tutti i telefoni del turno'));
+  if (finito) out.push(registroBox(g._reg));
   if (g.corsa === 'da_confermare') out.push(h('div', null, btn('Confermi?', () => fai(c, () => K.conferma(g.id)), { pieno: true, attr: { 'data-conferma': g.id }, stile: 'min-height:64px;font-size:20px;font-weight:700' })));
   else if (g.corsa === 'confermata') out.push(condividi(g, 'Turno a ' + nomePista(c) + '\n' + g.piloti.filter(p => p.best_ms).map(p => p.pos + '. ' + p.nome + ' · migliore ' + K.tempo(p.best_ms)).join('\n')));
   else out.push(h('div', { stile: 'display:flex;gap:10px;flex-wrap:wrap' },
@@ -437,14 +466,8 @@ function vistaGP(c, g) {
     h('p', { class: 'testo2', stile: 'margin:10px 0 0;font-size:14px' }, 'Ordine: più giri, a parità il tempo totale dal via. Tempi dal GPS del telefono: indicativi.'));
   if (g.corsa === 'in_gara' || g.corsa === 'verde') {
     out.push(h('div', { stile: 'display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start' }, h('div', { stile: 'flex:999 1 560px;min-width:0' }, tab),
-      h('aside', { 'aria-label': 'Bandiere', stile: 'flex:1 1 240px;background:var(--bg);border-radius:20px;padding:18px;display:flex;flex-direction:column;gap:10px' },
-        etichetta('BANDIERE · su tutti i telefoni'),
-        bottoneBandiera(c, g, 'gialla', 'Gialla', 'background:#FFD60A;color:#1D1D1F;border:0'),
-        bottoneBandiera(c, g, 'rossa', 'Rossa', 'background:#B0242B;color:#fff;border:0'),
-        bottoneBandiera(c, g, 'scacchi', 'A scacchi', 'background:repeating-conic-gradient(#1D1D1F 0 25%,#fff 0 50%) 0 0/24px 24px;color:#1D1D1F;border:2px solid #1D1D1F'),
-        bottoneBandiera(c, g, 'libera', 'Pista libera · togli bandiera', ''),
-        h('p', { class: 'testo2', stile: 'margin:0;font-size:14px' }, 'A fine giri la bandiera a scacchi parte da sola sui telefoni.'))));
-  } else out.push(tab);
+      pannelloBandiere(c, g, 'BANDIERE · su tutti i telefoni', 'A fine giri la bandiera a scacchi parte da sola sui telefoni.')));
+  } else { out.push(tab); if (g.corsa === 'da_confermare' || g.corsa === 'confermata') out.push(registroBox(g._reg)); }
   if (g.corsa === 'da_confermare' || g.corsa === 'in_gara') out.push(h('div', null, btn('Conferma risultati', () => fai(c, () => K.conferma(g.id)),
     { pieno: true, attr: { id: 'gp-conferma' }, stile: 'min-height:72px;font-size:22px;font-weight:700' }),
     h('p', { class: 'testo2', stile: 'margin:8px 0 0' }, 'Fino alla conferma i piloti non vedono la classifica ufficiale.')));
@@ -457,9 +480,47 @@ function vistaGP(c, g) {
   return out;
 }
 const nomePen = (x) => x.tipo === 'secondi' ? '+' + x.valore + ' s' : x.tipo === 'giro' ? '−' + x.valore + (x.valore === 1 ? ' giro' : ' giri') : x.tipo === 'drive_through' ? 'drive-through' : x.tipo === 'nera' ? 'bandiera nera' : x.tipo;
-function bottoneBandiera(c, g, tipo, testo, stile) {
-  const attiva = g.bandiera === tipo;
-  return h('button', { type: 'button', 'data-bandiera': tipo, 'aria-pressed': attiva ? 'true' : 'false', onClick: () => fai(c, () => K.bandiera(g.id, tipo)),
+// Bandiere (PISTA-BANDIERE-TURNO, Salvo 15/12/2026): lo stesso pannello nel turno e nel Mini GP; «Su tutta la pista» manda la bandiera
+// a tutti i turni e Mini GP in pista sul circuito (incidente); sotto, il registro: chi l'ha data e quando.
+const BANDIERE = [['gialla', 'Gialla', 'background:#FFD60A;color:#1D1D1F;border:0'], ['rossa', 'Rossa', 'background:#B0242B;color:#fff;border:0'],
+  ['scacchi', 'A scacchi', 'background:repeating-conic-gradient(#1D1D1F 0 25%,#fff 0 50%) 0 0/24px 24px;color:#1D1D1F;border:2px solid #1D1D1F'],
+  ['libera', 'Pista libera · togli bandiera', '']];
+const NOME_BANDIERA = { gialla: 'Gialla', rossa: 'Rossa', scacchi: 'A scacchi', libera: 'Pista libera' };
+function pannelloBandiere(c, g, titolo, nota) {
+  const aperto = st.pista === g.id, esito = st.esitoPista && st.esitoPista.gara === g.id && Date.now() - Date.parse(st.esitoPista.il) < 20000 ? st.esitoPista : null;
+  const n = g._nPista;
+  return h('aside', { 'aria-label': 'Bandiere', 'data-pannello-bandiere': g.tipo, stile: 'flex:1 1 240px;background:var(--bg);border-radius:20px;padding:18px;display:flex;flex-direction:column;gap:10px' },
+    etichetta(titolo),
+    BANDIERE.map(([t, testo, stile]) => bottoneBandiera(c, g, t, testo, stile)),
+    g._reg ? [
+      h('button', { type: 'button', id: 'band-pista', 'aria-expanded': aperto ? 'true' : 'false', onClick: () => { st.pista = aperto ? null : g.id; st.esitoPista = null; c.ridisegna(); },
+        stile: 'min-height:56px;border-radius:16px;font:inherit;font-size:18px;font-weight:700;cursor:pointer;background:var(--ink);color:var(--on-ink);border:0;margin-top:6px' },
+        aperto ? 'Su tutta la pista · chiudi' : 'Su tutta la pista'),
+      aperto ? h('div', { 'data-bandiere-pista': '', stile: 'display:flex;flex-direction:column;gap:10px;border:2px solid var(--ink);border-radius:16px;padding:12px' },
+        h('p', { stile: 'margin:0;font-size:16px;font-weight:600' }, n == null ? 'Va a tutti i turni e i Mini GP in pista adesso.'
+          : 'Va a ' + (n === 1 ? '1 corsa' : n + ' corse') + ' in pista adesso: tutti i turni e i Mini GP.'),
+        BANDIERE.map(([t, testo, stile]) => bottoneBandiera(c, g, t, testo, stile, true))) : null] : null,
+    esito ? h('p', { role: 'status', 'data-esito-pista': '', stile: 'margin:0;font-size:16px;font-weight:600;color:var(--ok)' },
+      NOME_BANDIERA[esito.tipo] + ' su ' + (esito.corse === 1 ? '1 corsa' : esito.corse + ' corse') + ' alle ' + ora(esito.il)) : null,
+    nota ? h('p', { class: 'testo2', stile: 'margin:0;font-size:14px' }, nota) : null,
+    registroBox(g._reg, true));
+}
+function registroBox(reg, dentro) {
+  if (!reg || !reg.length) return null;
+  const oraS = (iso) => { try { return new Date(iso).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: 'Europe/Rome' }); } catch { return '—'; } };
+  const righe = reg.slice(0, 8).map(x => h('li', { 'data-registro': x.tipo, stile: 'padding:6px 0;border-top:1px solid var(--line);font-size:15px;line-height:1.35' + (x.annullato ? ';opacity:.5;text-decoration:line-through' : '') },
+    h('b', null, oraS(x.il) + ' · ' + (NOME_BANDIERA[x.tipo] || x.tipo)), h('br'),
+    h('span', { class: 'testo2' }, x.chi + (x.su_tutta_pista ? ' · su tutta la pista' : ''))));
+  const corpo = [h('h3', { stile: 'margin:6px 0 4px;font-size:15px;font-weight:600' }, 'Registro bandiere'),
+    h('ol', { id: 'registro-bandiere', stile: 'list-style:none;margin:0;padding:0' }, righe),
+    reg.length > 8 ? h('p', { class: 'testo2', stile: 'margin:4px 0 0;font-size:14px' }, 'e altre ' + (reg.length - 8) + ' prima') : null];
+  return dentro ? h('div', null, corpo) : pannello(corpo);
+}
+function bottoneBandiera(c, g, tipo, testo, stile, pista) {
+  const attiva = !pista && g.bandiera === tipo;
+  const azione = pista ? () => fai(c, async () => { const r = await K.bandieraPista(slugDi(c), tipo);
+    st.esitoPista = { gara: g.id, tipo, corse: (r && r.corse) || 0, il: new Date().toISOString() }; st.pista = null; }) : () => fai(c, () => K.bandiera(g.id, tipo));
+  return h('button', { type: 'button', [pista ? 'data-bandiera-pista' : 'data-bandiera']: tipo, 'aria-pressed': attiva ? 'true' : 'false', onClick: azione,
     stile: 'min-height:' + (tipo === 'libera' ? 52 : 68) + 'px;border-radius:16px;font:inherit;font-size:20px;font-weight:700;cursor:pointer;' + (stile || 'background:var(--bg);color:var(--ink);border:1px solid var(--line2)') + (attiva ? ';outline:4px solid var(--az);outline-offset:2px' : '') },
     tipo === 'scacchi' ? h('span', { stile: 'background:#fff;padding:2px 10px;border-radius:8px' }, testo) : testo);
 }

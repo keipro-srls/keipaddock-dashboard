@@ -193,3 +193,19 @@ kbd{font:inherit;font-size:12px;border:1px solid var(--line2);border-radius:var(
 @media (max-width:760px){.cp-griglia{display:none}}
 .cp-testa-incassi{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:8px}
 .cp-testa-incassi h2{margin:0}
+
+/* ═══ MENU-ACCORDION-01 · blocchi della Dashboard a fisarmonica (solo token KEI-GRA-09.1) ═══ */
+.fis{display:flex;flex-direction:column}
+.fis-testa{display:flex;align-items:center;gap:2px}
+.fis-testa .voce{flex:1;min-width:0}
+.fis-freccia{flex:none;width:32px;height:32px;border:0;background:none;color:var(--ink2);border-radius:var(--r-control);display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.fis-freccia:hover{background:var(--alt);color:var(--ink)}
+.fis-freccia svg{transition:transform .15s}
+.fis.aperta .fis-freccia svg{transform:rotate(180deg)}
+.fis-sotto{display:flex;flex-direction:column;gap:2px;margin:2px 0 6px 22px;padding-left:12px;border-left:1px solid var(--line)}
+.fis-voce{min-height:32px;display:flex;align-items:center;gap:8px;padding:4px 10px;border-radius:var(--r-el);font-size:13px;color:var(--ink2);text-decoration:none;line-height:1.25}
+.fis-voce:hover{background:var(--alt);color:var(--ink)}
+.fis-voce[aria-current="true"]{background:var(--alt);color:var(--ink);font-weight:600}
+.fis-voce .et{flex:1}
+@media (max-width:1199px){ .fis-freccia,.fis-sotto{display:none} }
+@media (prefers-reduced-motion:reduce){ .fis-freccia svg{transition:none} }

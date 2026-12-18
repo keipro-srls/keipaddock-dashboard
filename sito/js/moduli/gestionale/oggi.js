@@ -9,7 +9,7 @@ import { testata, nessunDato, agisci } from './_voce.js';
 import { apriPrenotazione } from './viste/dettaglio.js';
 import { fuoriOrario } from './calendario.js';
 import { sezioneRental } from './rental.js';
-import { paginaCorse } from './corse.js';
+import { paginaCorse, inPistaOra } from './corse.js';
 import { bloccoNuove, annullateRecenti, testoAnnullata, eNuova, minutiInAttesa, apri } from './avvisi.js';
 
 const PRIO = { P0: 'stop', P1: 'warn', P2: 'dec', P3: 'neu', P4: 'neu' };
@@ -132,6 +132,7 @@ export default {
         h('div', null, h('span', { class: 'piccolo' }, 'Prossimo turno'), h('span', { class: 'v' }, prossimoTurno && !(op && op.stato === 'chiusa') ? M.hhmm(prossimoTurno.m) : '—'), h('span', { class: 'piccolo' }, 'secondo il calendario')),
         h('div', null, h('span', { class: 'piccolo' }, 'Vendibili ora'), h('span', { class: 'v' }, op && op.stato === 'chiusa' ? '0' : String(vend)), h('span', { class: 'piccolo' }, 'posti nei turni di oggi')),
         h('div', null, h('span', { class: 'piccolo' }, 'Prenotazioni di oggi'), h('span', { class: 'v' }, String(giorno.filter(b => M.VALIDE.includes(b.stato) || b.stato === 'In attesa').length)), h('span', { class: 'piccolo' }, rimaste.length + ' ancora da fare'))),
+      vedeVoceGestionale(c.ctx, 'corse') ? inPistaOra(c) : null, /* HOME-IN-PISTA: i turni in corso anche in home */
       comandiRapidi(c),
       prossima && !(op && op.stato === 'chiusa') ? h('button', { class: 'riga prossima', onClick: () => apriPrenotazione(c, prossima.id) },
         h('span', { class: 'c' }, h('span', { class: 'tipo' }, 'Prossimo in pista'), h('span', { class: 'tt' }, prossima.ora + ' · ' + c.F.nomeCliente(sede, prossima)),

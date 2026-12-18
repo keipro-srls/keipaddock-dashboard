@@ -177,6 +177,25 @@ function voceNav(m, attiva, href, conta) {
     conta && conta.n ? h('span', { class: 'conta ' + (conta.lvl >= 3 ? 'stop' : conta.lvl === 2 ? 'warn' : '') }, String(conta.n)) : null);
 }
 
+// MENU-ACCORDION-01 (Salvo, 18/12/2026 07:05: «le piste, i professionisti ecc ecc mettili in accordion»): nella Dashboard ogni blocco con più
+// sezioni si apre a fisarmonica e mostra le sue sezioni. Il blocco della pagina aperta è sempre aperto; la freccia apre e chiude gli altri
+// senza cambiare pagina. Lo stato resta in memoria finché la pagina è aperta. Con la barra a icone (tablet) le sezioni non si mostrano.
+const blocchiAperti = new Set(), blocchiChiusi = new Set();
+function voceFisarmonica(v, attivo, sez) {
+  const id = v.m.id, aperto = attivo ? !blocchiChiusi.has(id) : blocchiAperti.has(id), idSotto = 'fis-' + id;
+  const gira = (e) => { e.preventDefault(); e.stopPropagation();
+    if (attivo) { blocchiChiusi.has(id) ? blocchiChiusi.delete(id) : blocchiChiusi.add(id); } else { blocchiAperti.has(id) ? blocchiAperti.delete(id) : blocchiAperti.add(id); }
+    disegna(); };
+  return h('div', { class: 'fis' + (aperto ? ' aperta' : ''), 'data-fisarmonica': id },
+    h('div', { class: 'fis-testa' }, voceNav(v.m, attivo, v.href, aperto ? null : v.conta),
+      h('button', { class: 'fis-freccia', type: 'button', 'aria-expanded': aperto ? 'true' : 'false', 'aria-controls': idSotto,
+        'aria-label': (aperto ? 'Chiudi ' : 'Apri ') + t(v.m.titolo), onClick: gira },
+        icona('M6 9l6 6 6-6', 16))),
+    aperto ? h('div', { class: 'fis-sotto', id: idSotto, role: 'group', 'aria-label': 'Sezioni di ' + t(v.m.titolo) },
+      v.sezioni.map(s => h('a', { class: 'fis-voce', href: s.href, 'aria-current': s.id === sez ? 'true' : null, 'data-sezione': s.id },
+        h('span', { class: 'et' }, t(s.titolo)), s.conta ? h('span', { class: 'conta ' + (s.conta.lvl >= 3 ? 'stop' : s.conta.lvl === 2 ? 'warn' : '') }, String(s.conta.n)) : null))) : null);
+}
+
 // ADMIN-PISTE-01b (Salvo, 13/12/2026 10:47: «fallo comunicare con dashboard»): stesso database, quindi ogni cambio fatto in
 // admin.keipaddock.com si vede subito nella Dashboard e viceversa; in più un collegamento diretto fra i due indirizzi.
 function ponteAdmin(area) {
@@ -284,7 +303,8 @@ function disegna() {
       ? h('div', { class: 'marchio' }, h('img', { class: 'logo', src: logoKeipaddock(), alt: 'KeiPaddock', width: 153, height: 22 }), h('img', { class: 'sim', src: logo('sim'), alt: 'KeiPaddock' }), h('span', { class: 'ikm-sotto' }, 'Manager'))
       : h('div', { class: 'marchio' }, h('img', { class: 'logo', src: logo('logo'), alt: 'KeiPaddock' }), h('img', { class: 'sim', src: logo('sim'), alt: 'KeiPaddock' })),
     area === 'partner' && ctxPartner ? h('div', { class: 'gruppo-et' }, F.nomePartner(pid)) : null,
-    voci.filter(v => !v.m.nascosta).map((v, i, l) => [v.m.gruppo && (i === 0 || l[i - 1].m.gruppo !== v.m.gruppo) ? h('div', { class: 'gruppo-et' }, t(v.m.gruppo)) : null, voceNav(v.m, v.m.id === attiva || (v.m.id === 'prenotazioni' && attiva === 'nuova'), v.href, v.conta)]),
+    voci.filter(v => !v.m.nascosta).map((v, i, l) => [v.m.gruppo && (i === 0 || l[i - 1].m.gruppo !== v.m.gruppo) ? h('div', { class: 'gruppo-et' }, t(v.m.gruppo)) : null,
+      area === 'admin' && v.sezioni && v.sezioni.length > 1 ? voceFisarmonica(v, v.m.id === attiva, (parti[1] || '')) : voceNav(v.m, v.m.id === attiva || (v.m.id === 'prenotazioni' && attiva === 'nuova'), v.href, v.conta)]),
     altriGestionali(area, pid),
     ponteAdmin(area),
     h('div', { class: 'chi' }, h('span', { class: 'ini', 'aria-hidden': 'true' }, chiN.ini),
@@ -444,7 +464,17 @@ async function costruisciSessione(r) {
   const [circuiti, interno] = await Promise.all([F.caricaCircuiti(), RM.rpc('ruolo_interno').catch(() => null)]);
   sessioneReale = { id: s.utente.id, nome: s.utente.email, interno: interno || null, oggi: F.oggi(), delegaAttiva: null,
     membri: circuiti.map(c => ({ partnerId: c.circuito_id, ruolo: ['titolare', 'amministratore'].includes(c.ruolo) ? 'titolare' : c.ruolo === 'cassa' ? 'cassa' : 'operatore', permessi: [] })) };
-  sessione = sessioneReale; if (!r || location.hash.length < 3) location.hash = rottaPredefinita(); aggiorna();
+  sessione = sessioneReale; if (!r || location.hash.length < 3) location.replace(rottaPredefinita()); aggiorna();   // TORNA-INDIETRO: l'accesso non resta nella cronologia
+}
+// TORNA-INDIETRO (Salvo, 16/12/2026 19:25): «una volta che sono loggato non devo uscire dall'applicazione». Dalla prima pagina del
+// Manager il tasto indietro del telefono o del browser non porta più fuori: la prima voce della cronologia ha un segno e, appena ci si
+// arriva o la si tocca, si aggiunge una voce uguale davanti (Chrome conta solo le voci nate da un tocco). Si esce con «Esci» o chiudendo.
+if (MANAGER && !window.KINDIETRO_SPENTO) {
+  try { if (!history.state) history.replaceState({ kpmPrimo: 1 }, ''); } catch (e) { /* cronologia non disponibile */ }
+  const guardia = () => { try { if (sessione && history.state && history.state.kpmPrimo) history.pushState({ kpm: 1 }, ''); } catch (e) { /* niente */ } };
+  document.addEventListener('pointerdown', guardia, true);
+  document.addEventListener('keydown', guardia, true);
+  window.addEventListener('popstate', guardia);
 }
 function accessoReale() {
   const st = passoAccesso;
