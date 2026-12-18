@@ -15,7 +15,8 @@ async function esegui(c, a) {
     await c.F.registraEsito(s, a.id, true, { simulata: true }); return 'Eseguita (simulazione dei dati dimostrativi): ' + a.titolo;
   }
   try {
-    const d = await L.edge(a.azione.fn, a.azione.corpo);
+    // RENTAL-OMAGGIO-01: una richiesta può portare una funzione del database (solo quelle ammesse in RPC_SCRITTURA) al posto dell'Edge Function
+    const d = a.azione.rpc ? await L.funzione(a.azione.rpc, a.azione.args || {}) : await L.edge(a.azione.fn, a.azione.corpo);
     if (a.azione.poi && a.azione.poi.rpc) await L.funzione(a.azione.poi.rpc, a.azione.poi.args || {});
     await c.F.registraEsito(s, a.id, true, { risposta: d && typeof d === 'object' ? Object.fromEntries(Object.entries(d).slice(0, 8)) : d });
     return 'Eseguita: ' + a.titolo;

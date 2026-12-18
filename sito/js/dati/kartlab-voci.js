@@ -240,6 +240,18 @@ const LIVELLI_OMAGGIO = [['pro', 'Pro'], ['base', 'Base']];
 FUNZIONI.utenti.push(
   { id: 'admin', t: 'Chiedi: accesso amministratore', edge: { fn: 'admin-utenti', azione: 'ruolo' }, campi: [['admin', 'Amministratore (Box e app completa)', 'bool']],
     val: r => ({ admin: !!r.is_admin }), corpo: (r, v) => ({ user_id: r.user_id, admin: !!v.admin }), quando: r => !!r.user_id },
+  // RENTAL-OMAGGIO-01 (Salvo, 18/12/2026 17:34): il «livello» è solo KartLab Pro; il Rental si regala a parte, per un periodo
+  // (es. un anno ai KartLabber). Usa comune.concedi_diritto, già in produzione: diritto keibox_rental, origine «amministratore»,
+  // valido su tutte le piste fino alla data scelta. Passa da Approvazioni come gli altri omaggi.
+  { id: 'rental_omaggio', t: 'Chiedi: KartLab Rental in omaggio', approvazione: true, rpc: 'concedi_diritto', schema: 'comune',
+    chiavi: ['p_utente', 'p_origine', 'p_ambito', 'p_circuito', 'p_org', 'p_dal', 'p_al', 'p_campagna', 'p_motivo'],
+    valori: { p_origine: ['amministratore'], p_ambito: ['tutti'] },
+    campi: [['fino', 'Fino al', 'data'], ['motivo', 'Motivo (es. KartLabber)', 'testo']], obbl: ['fino', 'motivo'],
+    val: () => ({ fino: new Date(Date.now() + 365 * 864e5).toISOString().slice(0, 10) }),
+    controlla: v => v.fino && v.fino <= new Date().toISOString().slice(0, 10) ? 'La data di fine deve essere nel futuro' : null,
+    args: (r, v) => ({ p_utente: r.user_id, p_origine: 'amministratore', p_ambito: 'tutti', p_circuito: null, p_org: null, p_dal: null,
+      p_al: v.fino + 'T23:59:59+01:00', p_campagna: 'omaggio', p_motivo: v.motivo }),
+    quando: r => !!r.user_id, nota: 'Vale su tutte le piste fino alla data scelta. Non tocca KartLab Pro né Stripe.' },
   { id: 'piano', t: 'Chiedi: livello in omaggio', edge: { fn: 'admin-utenti', azione: 'piano' }, campi: [['piano', 'Livello', 'sel', LIVELLI_OMAGGIO], ['fino', 'Fino al (vuoto = senza scadenza)', 'data']],
     val: () => ({ piano: 'pro' }), corpo: (r, v) => ({ user_id: r.user_id, piano: v.piano, fino: v.fino || null }), quando: r => !!r.user_id },
   { id: 'togli_piano', t: 'Chiedi: togli l’omaggio', edge: { fn: 'admin-utenti', azione: 'togli_piano' }, corpo: r => ({ user_id: r.user_id }), quando: r => !!r.user_id },

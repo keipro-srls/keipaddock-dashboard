@@ -153,18 +153,18 @@ function formNuovo(c, id) {
 }
 
 /* ═══ MIGRA-BOX-01 · Fase A: le funzioni del Box (FUNZIONI in kartlab-voci.js) e «togli» (MODIFICHE.elimina) ═══ */
-const puoF = (c, f) => puoAdmin(c.sessione, f.permesso || 'klp.modifica') && (f.edge || L.stato() === 'pronta');
+const puoF = (c, f) => puoAdmin(c.sessione, f.permesso || 'klp.modifica') && (f.edge || f.approvazione || L.stato() === 'pronta');
 /* Fase B: l'azione non parte da qui, va in Approvazioni con il suo corpo; la esegue Approvazioni dopo l'ok della Direzione */
 async function chiediEdge(c, id, f, r, v) {
   const nome = r ? (r.nome || r.email || r.titolo || r.team || '') : '';
   const titolo = f.t.replace(/^Chiedi: /, '') + (nome ? ' · ' + nome : '') + ' (' + VOCI_KLP[id].t + ')';
-  const corpo = { azione: f.edge.azione, ...f.corpo(r || {}, v) };
+  const corpo = f.edge ? { azione: f.edge.azione, ...f.corpo(r || {}, v) } : { ...v };
   const dettaglio = Object.entries(corpo).filter(([k, x]) => k !== 'azione' && k !== 'user_id' && k !== 'team' && x !== null && x !== '').map(([k, x]) => umano(k) + ': ' + (x === true ? 'sì' : x === false ? 'no' : x)).join(' · ');
   const ok = await conferma({ titolo: 'Mandi la richiesta in Approvazioni?', etichetta: 'Manda la richiesta', azione: titolo, perimetro: 'KartLab Pro · dati veri',
     conseguenze: ['non parte adesso: parte quando la approvi in Direzione ed Economia › Approvazioni', f.pericolo ? 'una volta eseguita non si annulla' : null, f.conferma || null].filter(Boolean),
     responsabilita: c.sessione.nome || 'KeiPRO' });
   if (!ok) return;
-  const e = await c.F.chiediAzione(c.sessione, { titolo, dettaglio, azione: { fn: f.edge.fn, corpo, ...(f.poi ? { poi: f.poi(r || {}) } : {}) } });
+  const e = await c.F.chiediAzione(c.sessione, { titolo, dettaglio, azione: f.edge ? { fn: f.edge.fn, corpo, ...(f.poi ? { poi: f.poi(r || {}) } : {}) } : { rpc: f.rpc, args: f.args(r || {}, v) } });
   if (e && e.ok) { st.esito = 'Richiesta in Approvazioni: ' + titolo; delete st.aperta[id]; st.gen = null; } else st.errAz = (e && e.motivo) || 'Richiesta non registrata';
   c.ridisegna();
 }
@@ -177,7 +177,7 @@ function formFunzione(c, id, f, r) {
     const manca = (f.obbl || []).find(k => v[k] === null || v[k] === undefined || v[k] === '');
     const err = manca ? 'Compila «' + (campi.find(x => x[0] === manca) || [, manca])[1] + '»' : f.controlla ? f.controlla(v) : null;
     if (err) { st.errAz = err; c.ridisegna(); return; }
-    if (f.edge) { chiediEdge(c, id, f, r, v); return; }
+    if (f.edge || f.approvazione) { chiediEdge(c, id, f, r, v); return; }
     const nome = r ? (r.nome || r.titolo || r.email || r.team || r.circuito || '') : '';
     scrivi(c, id, f.t + '?', f.t.toLowerCase() + (nome ? ' · ' + nome : ''),
       () => f.rpc ? L.funzione(f.rpc, f.args(r || {}, v)) : L.crea(f.tab, f.corpo(r || {}, v)), (f.pericolo ? 'Non si annulla: ' : '') + (f.conferma || ''));
