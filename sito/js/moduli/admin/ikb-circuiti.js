@@ -183,6 +183,33 @@ function grafica(c, x) {
     aperta ? graficaPista(x.slug, x.nome, x) : null);
 }
 
+const stA = { aperte: new Set(), q: '', filtro: 'tutti' };
+/** Riassunto delle condizioni nella riga chiusa: solo quello che c'è, «da impostare» se manca (mai zero inventato). */
+function riassuntoCondizioni(c, x) {
+  const { d, negato, guasto } = datiResa(c);
+  if (negato || guasto || !d) return null;
+  const riga = d.piste.find(p => p.circuito_id === x.id);
+  const pct = riga ? riga.pct_pass : null;
+  return h('span', { class: pct == null ? 'kp-circ-dec' : null, 'data-riassunto-pct': x.slug }, ' · % pass ' + (pct == null ? 'da impostare' : String(pct).replace('.', ',') + '%'));
+}
+const FILTRI_C = [['tutti', 'Tutti', () => true], ['attivo', 'Visibili', x => x.stato === 'attivo'], ['bozza', 'In bozza', x => x.stato === 'bozza'], ['sospeso', 'Sospesi', x => x.stato === 'sospeso']];
+function elencoCircuiti(c, d, puo) {
+  const q = stA.q.trim().toLowerCase();
+  const f = (FILTRI_C.find(r => r[0] === stA.filtro) || FILTRI_C[0])[2];
+  const lista = d.circuiti.filter(x => f(x) && (!q || (x.nome + ' ' + x.slug).toLowerCase().includes(q)));
+  const tutteAperte = lista.length && lista.every(x => stA.aperte.has(x.id));
+  return [
+    h('div', { class: 'kp-circ-filtri', role: 'search' },
+      h('label', { class: 'kp-campo' }, h('span', null, 'Cerca una pista'),
+        h('input', { type: 'search', value: stA.q, placeholder: 'Nome o indirizzo', 'data-cerca-circuito': '',
+          onInput: (e) => { stA.q = e.target.value; const pos = e.target.selectionStart; c.ridisegna(); const n = document.querySelector('[data-cerca-circuito]'); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (er) {} } } })),
+      h('div', { class: 'kp-azioni', role: 'group', 'aria-label': 'Filtra i circuiti' },
+        FILTRI_C.map(([id, t, fn]) => h('button', { class: 'btn' + (stA.filtro === id ? ' pieno' : ''), type: 'button', 'aria-pressed': stA.filtro === id ? 'true' : 'false', 'data-filtro-circuiti': id,
+          onClick: () => { stA.filtro = id; c.ridisegna(); } }, t + ' ' + d.circuiti.filter(fn).length)),
+        lista.length > 1 ? h('button', { class: 'btn', type: 'button', 'data-apri-tutti': '', onClick: () => { tutteAperte ? lista.forEach(x => stA.aperte.delete(x.id)) : lista.forEach(x => stA.aperte.add(x.id)); c.ridisegna(); } },
+          tutteAperte ? 'Chiudi tutti' : 'Apri tutti') : null)),
+    lista.length ? lista.map(x => schedaCircuito(c, x, d, puo)) : h('p', { class: 'kp-vuoto' }, q ? 'Nessun circuito con «' + stA.q.trim() + '».' : 'Nessun circuito in questo filtro.')];
+}
 function schedaCircuito(c, x, d, puo) {
   const org = d.org.find(o => o.id === x.organizzazione_id) || {};
   const mod = (m) => (d.moduli.find(r => r.organizzazione_id === x.organizzazione_id && r.modulo === m) || {}).stato || 'non_attivo';
@@ -190,9 +217,20 @@ function schedaCircuito(c, x, d, puo) {
   const reale = !d.demo && puo;
   const perimetro = x.nome + ' (' + x.slug + ')';
   const visibile = x.stato === 'attivo';
-  if (window.__kpScheda === x.id) { window.__kpScheda = null; setTimeout(() => document.querySelector('[data-circuito="' + x.slug + '"]')?.scrollIntoView({ block: 'start' }), 0); }
-  return h('section', { class: 'kp-dettaglio', 'aria-label': 'Circuito ' + x.nome, 'data-circuito': x.slug },
-    h('div', { class: 'kp-dettaglio-testa' }, h('h3', { class: 'h-sez' }, x.nome), stato(sk, sp)),
+  if (window.__kpScheda === x.id) { window.__kpScheda = null; stA.aperte.add(x.id); setTimeout(() => document.querySelector('[data-circuito="' + x.slug + '"]')?.scrollIntoView({ block: 'start' }), 0); }
+  // CIRCUITI-ACCORDION-01 (Salvo 18/12/2026 08:03: «appena abbiamo 20 piste che facciamo?»): ogni circuito è una riga chiusa con il riassunto;
+  // si apre toccandola e mostra la scheda completa di prima.
+  const aperta = stA.aperte.has(x.id), idCorpo = 'circ-' + x.slug;
+  const accesi = MODULI.filter(([m]) => mod(m) === 'attivo').map(([, t]) => t);
+  const testaRiga = h('button', { class: 'kp-circ-testa', type: 'button', 'aria-expanded': aperta ? 'true' : 'false', 'aria-controls': idCorpo, 'data-apri-circuito': x.slug,
+      onClick: () => { aperta ? stA.aperte.delete(x.id) : stA.aperte.add(x.id); c.ridisegna(); } },
+    h('span', { class: 'kp-circ-nome' }, h('b', null, x.nome), h('span', { class: 'piccolo' }, x.slug + ' · ' + (org.nome || '—'))),
+    h('span', { class: 'kp-circ-servizi piccolo' }, accesi.length ? accesi.join(' · ') : 'Nessun servizio acceso', riassuntoCondizioni(c, x)),
+    stato(sk, sp),
+    h('span', { class: 'kp-circ-freccia', 'aria-hidden': 'true' }, aperta ? '▴' : '▾'));
+  if (!aperta) return h('section', { class: 'kp-dettaglio kp-circ chiusa', 'aria-label': 'Circuito ' + x.nome, 'data-circuito': x.slug }, testaRiga);
+  return h('section', { class: 'kp-dettaglio kp-circ', 'aria-label': 'Circuito ' + x.nome, 'data-circuito': x.slug, id: idCorpo },
+    testaRiga,
     h('dl', { class: 'kp-campi' },
       h('dt', null, 'Indirizzo su KeiPaddock'), h('dd', null, 'keipaddock.com/circuito/' + x.slug),
       h('dt', null, 'Pista KartLab'), h('dd', null, x.pista_id || h('span', { class: 'na' }, 'Non collegata')),
@@ -353,7 +391,7 @@ export default {
       : [riquadri([['Circuiti', num(d.circuiti.length)], ['Visibili su KeiPaddock', num(d.circuiti.filter(x => x.stato === 'attivo').length)], ['In bozza', num(d.circuiti.filter(x => x.stato === 'bozza').length)], ['Sospesi', num(d.circuiti.filter(x => x.stato === 'sospeso').length)]]),
         st.nuovo ? nuovoCircuito(c, d, puo) : h('div', { class: 'kp-azioni' }, h('button', { class: 'btn pieno', type: 'button', onClick: () => { st.nuovo = true; st.err = ''; st.esito = ''; c.ridisegna(); } }, 'Nuovo circuito')),
         daCompletare(c, d),
-        d.circuiti.length ? d.circuiti.map(x => schedaCircuito(c, x, d, puo)) : h('p', { class: 'kp-vuoto' }, 'Nessun circuito.'),
+        d.circuiti.length ? elencoCircuiti(c, d, puo) : h('p', { class: 'kp-vuoto' }, 'Nessun circuito.'),
         pisteEliminate(c, d0, puo)];
     return h('div', { class: 'kp kp-klp', 'data-gruppo': 'ikb-circuiti' },
       testa('KeiPaddock', 'Circuiti', 'Crea i profili delle piste e decidi cosa è acceso su KeiPaddock.'),

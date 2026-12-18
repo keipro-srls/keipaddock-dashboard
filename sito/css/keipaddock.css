@@ -209,3 +209,19 @@ kbd{font:inherit;font-size:12px;border:1px solid var(--line2);border-radius:var(
 .fis-voce .et{flex:1}
 @media (max-width:1199px){ .fis-freccia,.fis-sotto{display:none} }
 @media (prefers-reduced-motion:reduce){ .fis-freccia svg{transition:none} }
+
+/* ═══ CIRCUITI-ACCORDION-01 · circuiti in righe che si aprono (solo token KEI-GRA-09.1) ═══ */
+.kp-circ.chiusa{padding:0;gap:0}
+.kp-circ{padding-top:0;margin:8px 0}
+.kp-circ-testa{display:flex;align-items:center;gap:16px;width:100%;min-height:56px;padding:10px 16px;margin:0 -16px;width:calc(100% + 32px);border:0;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer;border-radius:var(--r-el)}
+.kp-circ.chiusa .kp-circ-testa{margin:0;width:100%}
+.kp-circ-testa:hover{background:var(--alt)}
+.kp-circ:not(.chiusa) .kp-circ-testa{border-bottom:1px solid var(--line);border-radius:var(--r-el) var(--r-el) 0 0}
+.kp-circ-nome{flex:1 1 220px;min-width:0;display:flex;flex-direction:column;gap:2px}
+.kp-circ-nome b{font-size:15px;font-weight:600}
+.kp-circ-servizi{flex:1 1 260px;color:var(--ink2)}
+.kp-circ-dec{font-weight:600}
+.kp-circ-freccia{flex:none;width:20px;text-align:center;color:var(--ink2)}
+.kp-circ-filtri{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px;margin:8px 0}
+.kp-circ-filtri input[type=search]{height:38px;min-width:240px;border-radius:var(--r-el);border:1px solid var(--line2);background:var(--surf);color:var(--ink);padding:0 10px;font:inherit;font-size:14px}
+@media (max-width:767px){ .kp-circ-servizi{display:none} }
