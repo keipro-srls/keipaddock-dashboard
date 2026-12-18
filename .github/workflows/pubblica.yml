@@ -20,6 +20,13 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      - name: Versione dei file (il browser prende sempre quelli nuovi, come manager.keipaddock.com)
+        run: |
+          V="v${GITHUB_SHA::8}"
+          mv sito/js "sito/js-$V"
+          sed -i "s#\"js/#\"js-$V/#g; s#css/\([a-z-]*\)\.css#css/\1.css?$V#g" sito/index.html sito/404.html
+          sed -i "s#'css/portale-plus.css'#'css/portale-plus.css?$V'#" "sito/js-$V/moduli/portale/comune.js"
+          grep -q "js-$V/main.js" sito/index.html
       - uses: actions/upload-pages-artifact@v3
         with:
           path: sito
