@@ -17,6 +17,8 @@ async function esegui(c, a) {
   try {
     // RENTAL-OMAGGIO-01: una richiesta può portare una funzione del database (solo quelle ammesse in RPC_SCRITTURA) al posto dell'Edge Function
     const d = a.azione.rpc ? await L.funzione(a.azione.rpc, a.azione.args || {}) : await L.edge(a.azione.fn, a.azione.corpo);
+    // RENTAL-OMAGGIO-02: una funzione che dà o toglie un accesso deve confermare la scrittura; senza conferma non è «eseguita»
+    if (a.azione.rpc && !(d && d.ok === true)) throw new Error('il database non ha confermato la scrittura');
     if (a.azione.poi && a.azione.poi.rpc) await L.funzione(a.azione.poi.rpc, a.azione.poi.args || {});
     await c.F.registraEsito(s, a.id, true, { risposta: d && typeof d === 'object' ? Object.fromEntries(Object.entries(d).slice(0, 8)) : d });
     return 'Eseguita: ' + a.titolo;

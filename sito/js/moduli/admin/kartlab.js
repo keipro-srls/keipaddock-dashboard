@@ -11,7 +11,7 @@ import { voceBox, VOCI_BOX } from './box-piste.js';
 import { vedeSezioneAdmin } from '../../core/permessi.js';
 
 const ICONA = 'M3 17h4l3-9 4 12 3-7h4';   // il giro: una linea che sale e scende
-const cache = {}, st = { gen: null, genF: null, q: {}, f: {}, err: '', email: '', invio: false, aperta: {}, filo: {}, esito: '', errAz: '', nuova: null, vista: {} };
+const cache = {}, st = { gen: null, genF: null, q: {}, f: {}, err: '', email: '', invio: false, aperta: {}, filo: {}, esito: '', errAz: '', errF: '', nuova: null, vista: {} };
 
 const TZ = { timeZone: 'Europe/Rome' };
 function fmt(v, tipo) {
@@ -165,18 +165,20 @@ async function chiediEdge(c, id, f, r, v) {
     responsabilita: c.sessione.nome || 'KeiPRO' });
   if (!ok) return;
   const e = await c.F.chiediAzione(c.sessione, { titolo, dettaglio, azione: f.edge ? { fn: f.edge.fn, corpo, ...(f.poi ? { poi: f.poi(r || {}) } : {}) } : { rpc: f.rpc, args: f.args(r || {}, v) } });
-  if (e && e.ok) { st.esito = 'Richiesta in Approvazioni: ' + titolo; delete st.aperta[id]; st.gen = null; } else st.errAz = (e && e.motivo) || 'Richiesta non registrata';
+  if (e && e.ok && e.id) { st.esito = 'Richiesta in Approvazioni: ' + titolo; st.errF = ''; delete st.aperta[id]; st.gen = null; }
+  else { st.errAz = 'Richiesta NON registrata: ' + ((e && e.motivo) || 'il database non ha risposto') + '. Non è partito niente.'; st.errF = f.id; }
   c.ridisegna();
+  if (st.errF) requestAnimationFrame(() => { const x = document.querySelector('[data-errore-funzione="' + st.errF + '"]'); if (x) { x.scrollIntoView({ block: 'center' }); x.focus(); } });
 }
 function formFunzione(c, id, f, r) {
   const campi = f.campi || [], pref = 'klp-f-' + f.id + '-', base = f.val ? f.val(r || {}) : {};
   const puo = puoF(c, f);
   const invia = (e) => {
-    e.preventDefault(); st.errAz = '';
+    e.preventDefault(); st.errAz = ''; st.errF = '';
     const v = leggiForm(e.target, campi);
     const manca = (f.obbl || []).find(k => v[k] === null || v[k] === undefined || v[k] === '');
     const err = manca ? 'Compila «' + (campi.find(x => x[0] === manca) || [, manca])[1] + '»' : f.controlla ? f.controlla(v) : null;
-    if (err) { st.errAz = err; c.ridisegna(); return; }
+    if (err) { st.errAz = err; st.errF = f.id; c.ridisegna(); return; }
     if (f.edge || f.approvazione) { chiediEdge(c, id, f, r, v); return; }
     const nome = r ? (r.nome || r.titolo || r.email || r.team || r.circuito || '') : '';
     scrivi(c, id, f.t + '?', f.t.toLowerCase() + (nome ? ' · ' + nome : ''),
@@ -185,6 +187,7 @@ function formFunzione(c, id, f, r) {
   return h('form', { class: 'kp-blocco kp-funzione' + (f.pericolo ? ' pericolo' : ''), onSubmit: invia, 'aria-label': f.t, 'data-funzione': f.id },
     campi.length ? h('div', { class: 'kp-filtri' }, campi.map(cc => campoForm(cc, base[cc[0]], pref))) : null,
     f.nota ? h('p', { class: 'piccolo' }, f.nota) : null,
+    st.errAz && st.errF === f.id ? h('p', { class: 'avviso', role: 'alert', tabindex: '-1', 'data-errore-funzione': f.id }, st.errAz) : null,
     h('div', { class: 'kp-azioni' }, h('button', { class: 'btn' + (f.pericolo ? '' : ' pieno'), type: 'submit', disabled: puo ? null : true }, f.t)));
 }
 function funzioniRiga(c, id, r) {
@@ -217,13 +220,16 @@ function riquadroDettaglio(id, c, r) {
   const uid = r.user_id && UUIDRE.test(r.user_id) ? r.user_id : null;
   if (uid && id !== 'abbonamenti') blocchi.push(['Abbonamenti', mostra(prendi('ab:' + uid, () => L.leggiDove('abbonamenti', VOCI_KLP.abbonamenti.sel, 'user_id', uid, 'updated_at.desc'), c), VOCI_KLP.abbonamenti, dati, 'Nessun abbonamento.')]);
   if (uid && id !== 'sessioni') blocchi.push(['Uscite in pista (90 giorni)', mostra(prendi('se:' + uid, () => L.leggiRpc('admin_sessioni', { p_giorni: 90 }).then(d => d && d.filter(x => x.user_id === uid)), c), VOCI_KLP.sessioni, dati, 'Nessuna uscita negli ultimi 90 giorni.')]);
+  // RENTAL-OMAGGIO-02: gli omaggi Rental del pilota (attivi, scaduti, revocati) con motivo e chi li ha dati
+  if (uid && id === 'utenti') blocchi.push(['KartLab Rental in omaggio', mostra(prendi('om:' + uid, () => L.leggiRpc('omaggi_rental', { p_utente: uid }), c),
+    { t: 'Omaggi Rental' }, dati, 'Nessun omaggio Rental.')]);
   if (id === 'scout' && r.id && UUIDRE.test(r.id)) blocchi.push(['Riepilogo dello scout', mostra(prendi('sc:' + r.id, () => L.leggiRpc('admin_scout_dettaglio', { p_id: r.id }), c), v, dati)]);
   return h('section', { class: 'kp-dettaglio', 'aria-label': 'Dettaglio: ' + titolo },
     h('div', { class: 'kp-dettaglio-testa' }, h('h3', { class: 'h-sez' }, titolo),
       h('button', { class: 'btn', type: 'button', onClick: () => { delete st.aperta[id]; c.ridisegna(); } }, 'Chiudi')),
     h('dl', { class: 'kp-campi' }, campi.map(([k, x]) => [h('dt', null, ((v.col || []).find(cc => cc[0] === k) || [])[1] || umano(k)), h('dd', null, x && typeof x === 'object' && !Array.isArray(x) ? h('code', null, JSON.stringify(x)) : fmt(x, tipoDi(k, x) === 'lung' ? null : tipoDi(k, x)))])),
     uid && id !== 'chat' && vedeSezioneAdminKlp(c, 'klp-comunicazione') ? h('a', { class: 'btn', href: '#/admin/klp-comunicazione', onClick: () => { st.aperta.chat = uid; schedaKlp('klp-comunicazione', 'chat'); } }, 'Apri la chat con il pilota') : null,
-    st.errAz ? h('p', { class: 'avviso', role: 'alert' }, st.errAz) : null,
+    st.errAz && !st.errF ? h('p', { class: 'avviso', role: 'alert' }, st.errAz) : null,
     pulsantiAzioni(c, id, r), formModifica(c, id, r), funzioniRiga(c, id, r),
     blocchi.map(([t, b]) => h('div', { class: 'kp-blocco' }, h('h4', { class: 'kp-sotto-tit' }, t), b)));
 }

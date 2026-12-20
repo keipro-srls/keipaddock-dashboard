@@ -241,17 +241,23 @@ FUNZIONI.utenti.push(
   { id: 'admin', t: 'Chiedi: accesso amministratore', edge: { fn: 'admin-utenti', azione: 'ruolo' }, campi: [['admin', 'Amministratore (Box e app completa)', 'bool']],
     val: r => ({ admin: !!r.is_admin }), corpo: (r, v) => ({ user_id: r.user_id, admin: !!v.admin }), quando: r => !!r.user_id },
   // RENTAL-OMAGGIO-01 (Salvo, 18/12/2026 17:34): il «livello» è solo KartLab Pro; il Rental si regala a parte, per un periodo
-  // (es. un anno ai KartLabber). Usa comune.concedi_diritto, già in produzione: diritto keibox_rental, origine «amministratore»,
-  // valido su tutte le piste fino alla data scelta. Passa da Approvazioni come gli altri omaggi.
-  { id: 'rental_omaggio', t: 'Chiedi: KartLab Rental in omaggio', approvazione: true, rpc: 'concedi_diritto', schema: 'comune',
-    chiavi: ['p_utente', 'p_origine', 'p_ambito', 'p_circuito', 'p_org', 'p_dal', 'p_al', 'p_campagna', 'p_motivo'],
-    valori: { p_origine: ['amministratore'], p_ambito: ['tutti'] },
+  // (es. un anno ai KartLabber). Passa da Approvazioni come gli altri omaggi.
+  // RENTAL-OMAGGIO-02 (Direzione, 19/12/2026): scrittura vera con comune.omaggio_rental_concedi (migrazione 20261220090000):
+  // diritto keibox_rental, origine «amministratore», tutte le piste, fino alla data scelta, motivo e chi l'ha dato; la funzione
+  // risponde con la riga scritta e Approvazioni la controlla. Revocabile con comune.omaggio_rental_revoca. Non è un Pass: niente incassi.
+  { id: 'rental_omaggio', t: 'Chiedi: KartLab Rental in omaggio', approvazione: true, rpc: 'omaggio_rental_concedi', schema: 'comune',
+    chiavi: ['p_utente', 'p_fino', 'p_motivo'],
     campi: [['fino', 'Fino al', 'data'], ['motivo', 'Motivo (es. KartLabber)', 'testo']], obbl: ['fino', 'motivo'],
     val: () => ({ fino: new Date(Date.now() + 365 * 864e5).toISOString().slice(0, 10) }),
-    controlla: v => v.fino && v.fino <= new Date().toISOString().slice(0, 10) ? 'La data di fine deve essere nel futuro' : null,
-    args: (r, v) => ({ p_utente: r.user_id, p_origine: 'amministratore', p_ambito: 'tutti', p_circuito: null, p_org: null, p_dal: null,
-      p_al: v.fino + 'T23:59:59+01:00', p_campagna: 'omaggio', p_motivo: v.motivo }),
-    quando: r => !!r.user_id, nota: 'Vale su tutte le piste fino alla data scelta. Non tocca KartLab Pro né Stripe.' },
+    controlla: v => v.fino && v.fino < new Date().toISOString().slice(0, 10) ? 'La data di fine non può essere nel passato'
+      : (v.motivo || '').trim().length < 3 ? 'Scrivi il motivo (almeno 3 lettere)' : null,
+    args: (r, v) => ({ p_utente: r.user_id, p_fino: v.fino, p_motivo: (v.motivo || '').trim() }),
+    quando: r => !!r.user_id, nota: 'Vale su tutte le piste fino alla data scelta (23:59). Non tocca KartLab Pro né Stripe e non conta negli incassi.' },
+  { id: 'rental_omaggio_togli', t: 'Chiedi: togli il Rental in omaggio', approvazione: true, rpc: 'omaggio_rental_revoca', schema: 'comune',
+    chiavi: ['p_utente', 'p_motivo'], campi: [['motivo', 'Motivo della revoca', 'testo']], obbl: ['motivo'],
+    controlla: v => (v.motivo || '').trim().length < 3 ? 'Scrivi il motivo (almeno 3 lettere)' : null,
+    args: (r, v) => ({ p_utente: r.user_id, p_motivo: (v.motivo || '').trim() }),
+    quando: r => !!r.user_id, nota: 'Toglie subito gli omaggi Rental attivi del pilota. Pass e abbonamenti pagati non si toccano.' },
   { id: 'piano', t: 'Chiedi: livello in omaggio', edge: { fn: 'admin-utenti', azione: 'piano' }, campi: [['piano', 'Livello', 'sel', LIVELLI_OMAGGIO], ['fino', 'Fino al (vuoto = senza scadenza)', 'data']],
     val: () => ({ piano: 'pro' }), corpo: (r, v) => ({ user_id: r.user_id, piano: v.piano, fino: v.fino || null }), quando: r => !!r.user_id },
   { id: 'togli_piano', t: 'Chiedi: togli l’omaggio', edge: { fn: 'admin-utenti', azione: 'togli_piano' }, corpo: r => ({ user_id: r.user_id }), quando: r => !!r.user_id },
@@ -311,8 +317,8 @@ export const RPC_SCRITTURA = (() => {
 })();
 SCRITTURE.push({ m: 'POST', tab: 'wa_inviati', campi: ['user_id', 'tipo'], fissi: { tipo: 'fine_prova' } });
 /** Voci che si leggono con una funzione in un altro schema (Powered by e Affiliazioni: «comune»). */
-export const SCHEMA_RPC = Object.freeze(Object.fromEntries(Object.values(VOCI_KLP).filter(v => v.rpc && v.schema).map(v => [v.rpc, v.schema])));
+export const SCHEMA_RPC = Object.freeze({ ...Object.fromEntries(Object.values(VOCI_KLP).filter(v => v.rpc && v.schema).map(v => [v.rpc, v.schema])), omaggi_rental: 'comune' });
 
 /** Elenco chiuso delle letture permesse (calcolato dopo tutte le voci, Fase A compresa): lo usa la barriera per rifiutare tutto il resto. */
-export const RPC_LETTURA = Object.freeze([...new Set(Object.values(VOCI_KLP).filter(v => v.rpc && !RPC_SCRITTURA.some(w => w.nome === v.rpc)).map(v => v.rpc).concat(['is_admin', 'admin_oggi_dettaglio', 'admin_scout_dettaglio']))]);
+export const RPC_LETTURA = Object.freeze([...new Set(Object.values(VOCI_KLP).filter(v => v.rpc && !RPC_SCRITTURA.some(w => w.nome === v.rpc)).map(v => v.rpc).concat(['is_admin', 'admin_oggi_dettaglio', 'admin_scout_dettaglio', 'omaggi_rental']))]);
 export const TABELLE_LETTURA = Object.freeze([...new Set(Object.values(VOCI_KLP).filter(v => v.tab).map(v => (v.schema ? v.schema + '.' : '') + v.tab).concat(['chat_msg', 'piste', 'tracciati', 'comune.circuiti', 'comune.organizzazioni', 'comune.org_moduli', 'comune.rental_config']))]);

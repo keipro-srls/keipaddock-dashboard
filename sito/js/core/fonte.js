@@ -769,6 +769,11 @@ export function chiediApprovazione(sessione, r) {
 /** MIGRA-BOX-01 Fase B · un'azione del Box in coda (nel prodotto keipaddock.chiedi_azione). */
 export function chiediAzione(sessione, r) {
   if (!['dir', 'adm'].includes(sessione && sessione.interno)) return { ok: false, motivo: 'Le azioni su KartLab Pro le chiedono Direzione e Amministratore' };
+  // stesse regole del vincolo approvazioni_azione_check (migrazioni 20261210120000 e 20261220090000)
+  const z = r.azione || {};
+  const okFn = ['admin-utenti', 'team-spazio', 'stripe-team', 'news-invia'].includes(z.fn) && !!(z.corpo && z.corpo.azione);
+  const okRpc = !z.fn && ['omaggio_rental_concedi', 'omaggio_rental_revoca'].includes(z.rpc) && !!z.args && typeof z.args === 'object' && !Array.isArray(z.args);
+  if (!okFn && !okRpc) return { ok: false, motivo: 'azione non ammessa nella coda di approvazioni' };
   const a = { id: 'ap' + (codaApprovazioni.length + 1), tipo: 'azione', titolo: r.titolo, pista: null, chi: sessione.nome, quando: D.OGGI.split('-').reverse().join('/').slice(0, 5) + ' ' + D.ORA,
     dettaglio: r.dettaglio || null, stato: 'in_attesa', azione: r.azione };
   codaApprovazioni.unshift(a); registra(sessione, 'approvazioni.chiedi', 'keipro', a.titolo);
