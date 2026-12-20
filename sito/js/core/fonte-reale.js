@@ -626,3 +626,14 @@ export async function caricaIscrittiCamp(pid) {
 export const iscrittiCampionato = (sessione, pid, kid) => (kid in cacheIscrCamp ? cacheIscrCamp[kid] : null);
 export const nuoveIscrizioni = (sessione, pid) => (pid in cacheNuove ? cacheNuove[pid] : null);
 export function segnaIscrizioniViste(sessione, pid) { try { localStorage.setItem(chiaveVisto(pid), new Date().toISOString()); } catch (_) {} cacheNuove[pid] = []; return { ok: true }; }
+
+// LIVELLI-01 · Paddock e Paddock Live (keipaddock.livello_pista, imposta_livello_pista, migrazione 20261217070000).
+// undefined = in caricamento; null = non letto (Live chiuso, mai un livello inventato).
+const cacheLivello = {};
+export const livelloPista = (sessione, pid) => cacheLivello[pid];
+export async function caricaLivello(pid) {
+  try { cacheLivello[pid] = (await rpc('livello_pista', { p_circuito: pid })) || null; } catch (e) { cacheLivello[pid] = null; }
+  return cacheLivello[pid];
+}
+export const impostaLivelloPista = (sessione, pid, piano, motivo) => rpc('imposta_livello_pista', { p_circuito: pid, p_piano: piano, p_motivo: motivo })
+  .then(r => { if (r && r.ok) cacheLivello[pid] = r.livello; return r || { ok: false, motivo: 'Nessuna risposta' }; }, e => ({ ok: false, motivo: e.message }));

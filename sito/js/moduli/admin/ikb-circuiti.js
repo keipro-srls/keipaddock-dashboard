@@ -13,6 +13,7 @@ import * as RM from '../../core/remoto.js';
 import { testa, riquadri, num } from './_kp.js';
 import { graficaPista } from './sagome.js';
 import { bloccoScheda as contrattiPista } from './contratti-paddocker.js';   // CONTRATTI-PADDOCKER-01
+import { livelloDi, etichettaLivello, PIANI } from '../../core/livello.js';   // LIVELLI-01
 
 const ICONA = 'M4 20V8l8-5 8 5v12M9 20v-6h6v6';
 const st = { dati: null, inCorso: false, errore: '', esito: '', nuovo: false, err: '', invio: false, piste: null, q: '', pubblici: {} };
@@ -45,6 +46,38 @@ async function azione(c, cosa, fn) {
   const r = await conferma(cosa);
   if (!r) return;
   try { await fn(r.motivo); st.esito = cosa.fatto; ricarica(c); } catch (e) { st.errore = e.message; c.ridisegna(); }
+}
+
+// LIVELLI-01 (Salvo 17/12/2026) · Livello del Manager: Paddock o Paddock Live. Lo decide la Direzione da qui, con motivo,
+// nel registro (keipaddock.imposta_livello_pista). Salvo 17/12 07:07: «il piano lo decido io da dashboard».
+const stL = { apri: null, err: '', esito: '' };
+function livelloScheda(c, x) {
+  if (!c.F.livelloPista || !['dir', 'adm'].includes(c.sessione.interno)) return null;
+  const l = livelloDi(c, x.id);
+  const puo = c.sessione.interno === 'dir' && c.F.impostaLivelloPista && l !== undefined && l !== null;
+  const aperto = stL.apri === x.id;
+  const scegli = async (piano) => {
+    const ok = await conferma({ titolo: PIANI[piano] + ' per ' + x.nome + '?', etichetta: 'Imposta', azione: 'impostare il livello del Manager della pista',
+      perimetro: x.nome + ' · ' + PIANI[piano], responsabilita: 'Direzione KeiPRO', campoMotivo: 'Contratto o motivo',
+      conseguenze: piano === 'paddock_live' ? ['la pista apre le iscrizioni online, crea gare SWS e ACI, usa bandiere e classifica live', 'le sue gare in corso compaiono in diretta su keipaddock.com']
+        : ['niente iscrizioni online, formati SWS e ACI, bandiere e classifica live: nel Manager restano chiusi con il lucchetto', 'le gare già aperte restano aperte e si possono chiudere o annullare'] });
+    if (!ok) return;
+    const r = await c.F.impostaLivelloPista(c.sessione, x.id, piano, ok.motivo);
+    if (r && r.ok) { stL.apri = null; stL.err = ''; stL.esito = 'Livello salvato · ' + x.nome; }
+    else stL.err = 'Non salvato: ' + ((r && r.motivo) || 'errore');
+    c.ridisegna();
+  };
+  return h('div', { class: 'kp-livello', 'data-livello': x.slug || x.id, stile: 'display:flex;flex-direction:column;gap:8px;padding-top:12px' },
+    h('h4', { class: 'h-blk' }, 'Livello del Manager'),
+    stL.esito === 'Livello salvato · ' + x.nome ? esito(stL.esito) : null,
+    h('dl', { class: 'kp-campi' }, h('dt', null, 'Livello'), h('dd', { 'data-livello-pista': x.slug || x.id }, l && !l.piano ? h('span', { class: 'na' }, 'Da impostare · funzioni Live chiuse') : etichettaLivello(l))),
+    aperto ? h('div', { class: 'kp-azioni', role: 'group', 'aria-label': 'Livello per ' + x.nome },
+      Object.keys(PIANI).map(k => h('button', { class: 'btn' + (l && l.piano === k ? '' : ' pieno'), type: 'button', 'data-scegli-livello': k, disabled: l && l.piano === k ? true : null, onClick: () => scegli(k) }, PIANI[k])),
+      h('button', { class: 'btn', type: 'button', onClick: () => { stL.apri = null; stL.err = ''; c.ridisegna(); } }, 'Annulla'))
+      : puo ? h('div', { class: 'kp-azioni' }, h('button', { class: 'btn', type: 'button', 'data-imposta-livello': x.slug || x.id, onClick: () => { stL.apri = x.id; stL.err = ''; stL.esito = ''; c.ridisegna(); } }, l.piano ? 'Cambia il livello' : 'Imposta il livello')) : null,
+    stL.err && aperto ? h('p', { class: 'avviso', role: 'alert' }, stL.err) : null,
+    l === null ? h('p', { class: 'piccolo' }, 'Livello non letto dal database: ricarica la pagina.') : null,
+    h('p', { class: 'piccolo' }, 'Paddock 49 € al mese + IVA · Paddock Live 99 € al mese + IVA. Lo decide la Direzione da qui: il contratto non lo cambia da solo.'));
 }
 
 // PADDOCK-RESA-01 · Condizioni commerciali della pista (Salvo, 09/12/2026 17:12: «le condizioni commerciali le dobbiamo
@@ -255,6 +288,7 @@ function schedaCircuito(c, x, d, puo) {
             on ? 'Spegni' : 'Accendi')); }),
       rentalPista(c, x, d, reale, mod('rental') === 'attivo')),
     apriNelManager(c, x, d.demo, puo),
+    livelloScheda(c, x),
     condizioni(c, x, d.demo),
     contrattiPista(c, x),
     grafica(c, x),

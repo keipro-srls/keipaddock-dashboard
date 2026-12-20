@@ -2,6 +2,7 @@
 // 1 Cosa creare (campionato o tappa singola) · 2 Formato (libero o SWS) · 3 SWS: Sprint o Endurance, numero di tappe · 4 Bozza precompilata e modificabile.
 // Le regole stanno in core/sws_2027.js. «Formato SWS» è solo testo: nessun logo, nessun collegamento automatico con sodiwseries.com.
 import { h } from '../../core/ui.js';
+import { liveDi, chiusoLive } from '../../core/livello.js';   // LIVELLI-01
 import * as M from '../../core/motore.js';
 import * as S from '../../core/sws_2027.js';
 import { setEsito } from './_voce.js';
@@ -57,13 +58,16 @@ export function crea(c, { editorPunti, apriGaraLibera, apriCampionatoLibero, tes
   passi.push(h('fieldset', { class: 'campo' }, h('legend', null, '1 · Cosa creare'),
     sceltaRadio('Cosa creare', cr.cosa, [['campionato', 'Campionato', 'più tappe, una classifica'], ['tappa', 'Tappa singola', 'una gara']], k => { cr.cosa = k; cr.passo = Math.max(cr.passo, 2); cr.bozza = null; c.ridisegna(); }, 'cosa')));
   if (cr.cosa) passi.push(h('fieldset', { class: 'campo' }, h('legend', null, '2 · Formato'),
-    sceltaRadio('Formato', cr.formato, [['libero', 'Libero', 'come oggi: regole e punti li decidi tu'], ['sws', 'SWS – Sodi W Series', 'regole SWS 2027 già compilate'], ['aci', 'ACI Sport', 'formato basato sul RDSK ACI 2026']], k => {
+    sceltaRadio('Formato', cr.formato, [['libero', 'Libero', 'come oggi: regole e punti li decidi tu'], ['sws', 'SWS – Sodi W Series', 'regole SWS 2027 già compilate' + (liveDi(c) ? '' : ' · Paddock Live')], ['aci', 'ACI Sport', 'formato basato sul RDSK ACI 2026' + (liveDi(c) ? '' : ' · Paddock Live')]], k => {
       cr.formato = k; cr.bozza = null;
       if (k === 'libero') { const cosa = cr.cosa; chiudiCrea(); if (cosa === 'tappa') apriGaraLibera(); else apriCampionatoLibero(); return; }
       cr.passo = 3; c.ridisegna();
     }, 'formato')));
-  if (cr.formato === 'aci') passi.push(...passiAci(c, editorPunti));
-  if (cr.formato === 'sws') {
+  // LIVELLI-01: SWS e ACI hanno il codice tappa KeiBox, quindi servono Paddock Live (il database lo rifiuta comunque)
+  const chiuso = ['sws', 'aci'].includes(cr.formato) && !liveDi(c);
+  if (chiuso) passi.push(chiusoLive(c, cr.formato === 'aci' ? 'Formato ACI Sport con il codice tappa KeiBox' : 'Formato SWS con il codice tappa KeiBox', 'crea-' + cr.formato));
+  if (cr.formato === 'aci' && !chiuso) passi.push(...passiAci(c, editorPunti));
+  if (cr.formato === 'sws' && !chiuso) {
     passi.push(h('fieldset', { class: 'campo' }, h('legend', null, '3 · Formato SWS'),
       sceltaRadio('Categoria SWS', cr.categoria, [['sprint', 'Sprint', 'individuale, dai ' + S.SWS.sprint.etaMin + ' anni'], ['endurance', 'Endurance', 'a squadre, almeno ' + S.SWS.endurance.garaMinMin + ' minuti']], k => { cr.categoria = k; cr.bozza = null; c.ridisegna(); }, 'cat'),
       cr.cosa === 'campionato' ? h('div', { class: 'campo', stile: 'max-width:240px;margin-top:10px' }, h('label', { for: 'sws-ntappe' }, 'Numero di tappe (1-' + S.SWS.tappeMax + ')'),
@@ -75,7 +79,7 @@ export function crea(c, { editorPunti, apriGaraLibera, apriCampionatoLibero, tes
       cr.categoria ? h('div', { stile: 'margin-top:12px' }, h('button', { class: 'btn pieno', id: 'sws-genera', onClick: () => { generaBozza(c); c.ridisegna(); } }, cr.bozza ? 'Rigenera la bozza' : 'Genera la bozza')) : null,
       h('p', { class: 'piccolo', stile: 'margin-top:8px' }, S.SWS.notaMarchio)));
   }
-  if (cr.bozza && cr.formato === 'sws') passi.push(bozza(c, editorPunti));
+  if (cr.bozza && cr.formato === 'sws' && !chiuso) passi.push(bozza(c, editorPunti));
   return h('div', { stile: 'display:flex;flex-direction:column;gap:16px;max-width:900px', 'data-sws-crea': '' },
     testata(c, 'gare', 'Crea', 'gara o campionato'),
     passi,

@@ -7,6 +7,7 @@ import { h, icona, ICONE } from '../../core/ui.js';
 import * as K from '../../core/corse.js';
 import { analizza, tempo as tempoA, delta } from '../../core/analisi.js';
 import { testata } from './_voce.js';
+import { liveDi, chiusoLive } from '../../core/livello.js';   // LIVELLI-01: bandiere e classifica live solo con Paddock Live
 
 const st = { timer: null, pen: null, ignora: {}, messaggio: '', sel: {}, pista: null, esitoPista: null };
 const slugDi = (c) => (c.dati && c.dati.slug) || c.pid;
@@ -398,7 +399,7 @@ function vistaGruppo(c, g) {
   const righe = g.piloti.map(p => h('div', { 'data-amico': p.numero, stile: 'display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 12px;margin-top:6px;border-radius:12px;background:' + (p.connesso ? 'var(--ok-bg)' : 'var(--surf)') },
     h('span', { stile: 'font-size:18px;font-weight:600' }, (finito && p.best_ms ? p.pos + '. ' : '') + p.nome),
     p.minorenne && !p.genitore_ok ? okGenitore(c, g, p)
-      : h('span', { class: 'testo2' }, p.connesso ? [String(p.giri || 0), ' giri · migliore ', K.tempo(p.best_ms)].join('') : 'non ancora entrato')));
+      : h('span', { class: 'testo2' }, !p.connesso ? 'non ancora entrato' : !finito && !liveDi(c) ? 'in pista · tempi a fine turno' : [String(p.giri || 0), ' giri · migliore ', K.tempo(p.best_ms)].join(''))));
   const out = finito ? [] : [codiceGrande(g)];
   out.push(pannello([etichetta(finito ? (g.corsa === 'confermata' ? 'TURNO DI GRUPPO · CONFERMATO' : 'TURNO DI GRUPPO FINITO') : 'IN PISTA · ' + g.piloti.length + ' AMICI'), righe]));
   if (g.corsa === 'in_pista') out.push(pannelloBandiere(c, g, 'BANDIERE · su tutti i telefoni del turno'));
@@ -465,7 +466,8 @@ function vistaGP(c, g) {
       st.pen === p.numero && g.corsa !== 'confermata' ? pannelloPenalita(c, g, p) : null])),
     h('p', { class: 'testo2', stile: 'margin:10px 0 0;font-size:14px' }, 'Ordine: più giri, a parità il tempo totale dal via. Tempi dal GPS del telefono: indicativi.'));
   if (g.corsa === 'in_gara' || g.corsa === 'verde') {
-    out.push(h('div', { stile: 'display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start' }, h('div', { stile: 'flex:999 1 560px;min-width:0' }, tab),
+    out.push(h('div', { stile: 'display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start' }, h('div', { stile: 'flex:999 1 560px;min-width:0' },
+      liveDi(c) ? tab : chiusoLive(c, 'Classifica live durante la gara · con Paddock la vedi a fine gara', 'classifica')),
       pannelloBandiere(c, g, 'BANDIERE · su tutti i telefoni', 'A fine giri la bandiera a scacchi parte da sola sui telefoni.')));
   } else { out.push(tab); if (g.corsa === 'da_confermare' || g.corsa === 'confermata') out.push(registroBox(g._reg)); }
   if (g.corsa === 'da_confermare' || g.corsa === 'in_gara') out.push(h('div', null, btn('Conferma risultati', () => fai(c, () => K.conferma(g.id)),
@@ -487,6 +489,7 @@ const BANDIERE = [['gialla', 'Gialla', 'background:#FFD60A;color:#1D1D1F;border:
   ['libera', 'Pista libera · togli bandiera', '']];
 const NOME_BANDIERA = { gialla: 'Gialla', rossa: 'Rossa', scacchi: 'A scacchi', libera: 'Pista libera' };
 function pannelloBandiere(c, g, titolo, nota) {
+  if (!liveDi(c)) return h('aside', { 'aria-label': 'Bandiere', 'data-pannello-bandiere': g.tipo, stile: 'flex:1 1 240px' }, chiusoLive(c, 'Bandiere dal Manager', 'bandiere'));
   const aperto = st.pista === g.id, esito = st.esitoPista && st.esitoPista.gara === g.id && Date.now() - Date.parse(st.esitoPista.il) < 20000 ? st.esitoPista : null;
   const n = g._nPista;
   return h('aside', { 'aria-label': 'Bandiere', 'data-pannello-bandiere': g.tipo, stile: 'flex:1 1 240px;background:var(--bg);border-radius:20px;padding:18px;display:flex;flex-direction:column;gap:10px' },

@@ -8,6 +8,7 @@ import * as GR from '../../core/gare.js';
 import { testata, setEsito, pulisci } from './_voce.js';
 import { crea, cr, chiudiCrea, pannelloTappa, etichettaCampionato } from './sws.js';
 import { pannelloAci, etichettaAci } from './aci.js';
+import { liveDi, chiusoLive } from '../../core/livello.js';   // LIVELLI-01
 
 const TIPI = [['rental', 'Rental · kart del circuito'], ['agonistica', 'Agonistica · kart proprio e licenza ACI'], ['squadre', 'A squadre · kart del circuito']];
 const NOME_TIPO = { rental: 'Rental', agonistica: 'Agonistica', squadre: 'A squadre' };
@@ -148,10 +149,11 @@ function scheda(c, puo) {
     campo('gm-desc', 'Descrizione', 'descrizione', { area: true, facolt: true }),
     campo('gm-prog', 'Programma', 'programma', { area: true, righe: 5, facolt: true, nota: 'Una riga per voce: «9:00 · Accrediti».' }),
     campo('gm-regole', 'Regolamento in breve', 'regole', { area: true, righe: 4, facolt: true, nota: 'Una regola per riga.' }),
+    nuova && !liveDi(c) ? chiusoLive(c, 'Iscrizioni online alle gare', 'gm-apri') : null,
     st.errore ? h('p', { class: 'avviso', role: 'alert', id: 'gm-errore', tabindex: '-1' }, st.errore) : null,
     h('div', { stile: 'display:flex;gap:8px;flex-wrap:wrap' },
       h('button', { class: 'btn pieno', id: 'gm-salva', onClick: () => salva(null) }, nuova ? 'Salva come bozza' : 'Salva'),
-      nuova ? h('button', { class: 'btn', id: 'gm-apri', onClick: () => salva('aperta') }, 'Salva e apri le iscrizioni') : null,
+      nuova && liveDi(c) ? h('button', { class: 'btn', id: 'gm-apri', onClick: () => salva('aperta') }, 'Salva e apri le iscrizioni') : null,
       h('button', { class: 'btn', onClick: chiudi }, 'Annulla')));
 }
 
@@ -225,7 +227,8 @@ function dettaglio(c, g, puoCrea, puoSegna) {
           h('span', null, GIORNI_B[dg.getDay()] + ' ' + M.dataBreve(g.giorno) + ' · ' + g.inizio),
           h('a', { href: '#/portale/gare/' + g.slug, target: '_blank', rel: 'noopener' }, 'Pagina pubblica'))),
     puoCrea ? h('div', { class: 'cp-azioni' },
-      ['bozza', 'in_arrivo'].includes(ss) ? h('button', { class: 'btn pieno', id: 'gm-apri-isc', onClick: () => cambiaStato('aperta', 'Aprire le iscrizioni?', 'Iscrizioni aperte', ['la gara compare su KeiPaddock e i piloti possono iscriversi', 'la quota si paga online: KeiPRO te la versa meno la commissione, entro il giorno della gara']) }, 'Apri le iscrizioni') : null,
+      ['bozza', 'in_arrivo'].includes(ss) && !liveDi(c) ? chiusoLive(c, 'Iscrizioni online alle gare', 'gm-apri-isc') : null,
+      ['bozza', 'in_arrivo'].includes(ss) && liveDi(c) ? h('button', { class: 'btn pieno', id: 'gm-apri-isc', onClick: () => cambiaStato('aperta', 'Aprire le iscrizioni?', 'Iscrizioni aperte', ['la gara compare su KeiPaddock e i piloti possono iscriversi', 'la quota si paga online: KeiPRO te la versa meno la commissione, entro il giorno della gara']) }, 'Apri le iscrizioni') : null,
       ss === 'bozza' ? h('button', { class: 'btn', onClick: () => cambiaStato('in_arrivo', 'Annunciare la gara?', 'Gara annunciata', ['la gara compare su KeiPaddock con «Iscrizioni in arrivo», senza modulo']) }, 'Annuncia su KeiPaddock') : null,
       ss === 'aperta' ? h('button', { class: 'btn', id: 'gm-chiudi-isc', onClick: () => cambiaStato('chiusa', 'Chiudere le iscrizioni?', 'Iscrizioni chiuse', ['nessuna nuova iscrizione; gli iscritti restano']) }, 'Chiudi le iscrizioni') : null,
       !['annullata', 'svolta'].includes(ss) ? h('button', { class: 'btn', onClick: () => { st.bozza = daGara(g); st.errore = ''; c.ridisegna(); } }, 'Modifica') : null,
@@ -427,7 +430,7 @@ function campionatiSez(c, puoCrea, gare = [], r1 = null, solo = null) {
         !modifica ? h('button', { class: 'btn', 'data-modifica-camp': k.slug, onClick: () => { Object.assign(campEd, { id: k.id, titolo: k.titolo, descrizione: k.descrizione || '', errore: '' }); campChiusi.delete(k.slug); c.ridisegna(); } }, 'Modifica titolo e descrizione') : null,
         k.stato === 'bozza' || daAnnunciare ? h('button', { class: 'btn', 'data-annuncia-camp': k.slug, onClick: () => tutteInsieme(k, 'in_arrivo', 'Annunciare tutto il campionato?', 'Campionato annunciato',
           ['il campionato e ' + (daAnnunciare === 1 ? 'la sua data' : 'tutte le ' + daAnnunciare + ' date') + ' compaiono su KeiPaddock con «Iscrizioni in arrivo»', 'le iscrizioni le apri dopo: tutte insieme o una tappa alla volta']) }, 'Annuncia tutto il campionato') : null,
-        daAprire ? h('button', { class: 'btn pieno', 'data-apri-camp': k.slug, onClick: () => tutteInsieme(k, 'aperta', 'Aprire le iscrizioni a tutte le tappe?', 'Iscrizioni aperte',
+        daAprire && !liveDi(c) ? chiusoLive(c, 'Iscrizioni online alle gare', 'camp-' + k.slug) : daAprire ? h('button', { class: 'btn pieno', 'data-apri-camp': k.slug, onClick: () => tutteInsieme(k, 'aperta', 'Aprire le iscrizioni a tutte le tappe?', 'Iscrizioni aperte',
           ['i piloti si iscrivono su KeiPaddock a ' + (daAprire === 1 ? 'questa tappa' : 'ognuna delle ' + daAprire + ' tappe'), 'una tappa senza quota o senza categorie (gare ACI) resta chiusa e te lo dico']) }, 'Apri le iscrizioni a tutte le tappe') : null) : null,
       h('div', { stile: 'display:flex;flex-direction:column;gap:2px' }, h('h2', { class: 'h-blk', stile: 'margin:8px 0 0' }, 'Tappe' + (tappe.length ? ' · ' + tappe.length : '')), h('span', { class: 'piccolo' }, tappe.length ? 'Apri una tappa per cambiarne data, programma, quota e descrizione' : 'Nessuna tappa: crea una gara e assegnala a questo campionato'),
         tappe.length && r1 ? h('div', { class: 'elenco', 'data-tappe': k.slug }, tappe.map(r1)) : null),
@@ -460,7 +463,7 @@ function campionatiSez(c, puoCrea, gare = [], r1 = null, solo = null) {
     const tile = (n, et) => h('div', { class: 'cp-tile' }, h('b', null, n), h('span', null, et));
     const nIsc = isc ? isc.length : null;
     const azioni = puoCrea && !concluso ? [
-      daAprire ? h('button', { class: 'btn pieno', 'data-apri-camp': k.slug, onClick: () => tutteInsieme(k, 'aperta', 'Aprire le iscrizioni a tutte le tappe?', 'Iscrizioni aperte',
+      daAprire && !liveDi(c) ? chiusoLive(c, 'Iscrizioni online alle gare', 'camp-' + k.slug) : daAprire ? h('button', { class: 'btn pieno', 'data-apri-camp': k.slug, onClick: () => tutteInsieme(k, 'aperta', 'Aprire le iscrizioni a tutte le tappe?', 'Iscrizioni aperte',
         ['i piloti si iscrivono su KeiPaddock a ' + (daAprire === 1 ? 'questa tappa' : 'ognuna delle ' + daAprire + ' tappe'), 'una tappa senza quota o senza categorie (gare ACI) resta chiusa e te lo dico']) }, 'Apri le iscrizioni') : null,
       k.stato === 'bozza' || daAnnunciare ? h('button', { class: 'btn', 'data-annuncia-camp': k.slug, onClick: () => tutteInsieme(k, 'in_arrivo', 'Annunciare tutto il campionato?', 'Campionato annunciato',
         ['il campionato e ' + (daAnnunciare === 1 ? 'la sua data' : 'tutte le ' + daAnnunciare + ' date') + ' compaiono su KeiPaddock con «Iscrizioni in arrivo»', 'le iscrizioni le apri dopo: tutte insieme o una tappa alla volta']) }, 'Annuncia') : null,

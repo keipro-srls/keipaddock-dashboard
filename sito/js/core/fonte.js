@@ -642,7 +642,15 @@ export const mioProfilo = () => (!account() ? null : GD ? GD.profilo() : { conge
 export const gareCaricate = () => !!GD;
 export const gareCircuito = (sessione, pid) => (GD ? GD.gareCircuito(sessione, pid) : []);
 export const iscrittiGara = (sessione, pid, id) => (GD ? GD.iscrittiGara(sessione, pid, id) : []);
-export const salvaGara = (sessione, pid, d) => GD.salvaGara(sessione, pid, d);
+// LIVELLI-01: stessa regola del database (keipaddock.salva_gara): senza Paddock Live niente iscrizioni online né formato SWS/ACI
+export function salvaGara(sessione, pid, d) {
+  if ((livelloDemo[pid] || {}).piano !== 'paddock_live') {
+    const g = d.id ? GD.gareCircuito(sessione, pid).find(x => x.id === d.id) : null;
+    if (['sws', 'aci'].includes(d.formato) && !g) return { ok: false, livello: true, motivo: 'Gare con il codice tappa KeiBox (formato SWS o ACI): servono Paddock Live' };
+    if (d.stato === 'aperta' && (!g || (g.stato_salvato || g.stato) !== 'aperta')) return { ok: false, livello: true, motivo: 'Iscrizioni online alle gare: servono Paddock Live' };
+  }
+  return GD.salvaGara(sessione, pid, d);
+}
 export const locandinaGara = (sessione, pid, g, file) => GD.locandinaGara(sessione, pid, g, file);
 export const urlBase = () => undefined;
 /** Demo: l'immagine resta nel browser. */
@@ -938,3 +946,21 @@ export function annullaRichiestaStruttura(id) { const q = richDemo.find(x => x.i
 export const ricaricaMieRichiesteStrutture = () => {};
 export const richiesteStrutture = (pid) => richDemo.filter(x => x.pid === pid);
 export function decidiRichiestaStruttura(pid, id, stato, risposta) { const q = richDemo.find(x => x.id === id); if (q) { q.stato = stato; q.risposta = risposta || null; } return { ok: true }; }
+
+// LIVELLI-01 · Paddock e Paddock Live (nel prodotto keipaddock.livello_pista / imposta_livello_pista). Demo: Triscina e Pergusa
+// sono Paddock Live (decisione del 14/12, KPD-PIANI-01); le altre piste dimostrative non hanno un livello.
+const livelloDemo = { p13: { piano: 'paddock_live', fonte: 'direzione', motivo: 'Dati dimostrativi' }, p14: { piano: 'paddock_live', fonte: 'direzione', motivo: 'Dati dimostrativi' },
+  'demo-1': { piano: 'paddock_live', fonte: 'direzione', motivo: 'Dati dimostrativi' } };   // demo-1: Triscina nella Dashboard dimostrativa
+export function livelloPista(sessione, pid) {
+  const dir = sessione && ['dir', 'adm'].includes(sessione.interno);
+  if (!dir && !contestoPartner(sessione, pid, stato.deleghe)) return null;
+  return livelloDemo[pid] || { piano: null, fonte: null };
+}
+export function impostaLivelloPista(sessione, pid, piano, motivo) {
+  soloDirezione(sessione);
+  if (!['paddock', 'paddock_live'].includes(piano)) return { ok: false, motivo: 'Livello non valido' };
+  if (String(motivo || '').trim().length < 3) return { ok: false, motivo: 'Scrivi il motivo' };
+  livelloDemo[pid] = { piano, fonte: 'direzione', motivo: motivo.trim() };
+  registra(sessione, 'pista.livello', nomePartner(pid) + ' · ' + piano, motivo);
+  return { ok: true, livello: livelloDemo[pid] };
+}
