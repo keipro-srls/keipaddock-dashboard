@@ -1,0 +1,27 @@
+/* KeiTiming (KEITIMING-01, Salvo 18/12/2026): app a sé collegata a KeiPaddock. Solo i token di KEI-GRA-09.1 (tokens.css). */
+#kt{min-height:100vh;display:flex;flex-direction:column}
+.kt-barra{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:12px 20px;border-bottom:1px solid var(--line);background:var(--bg);position:sticky;top:0;z-index:5}
+.kt-marchio{font-size:20px;font-weight:600;letter-spacing:.01em;color:var(--ink);text-decoration:none}
+.kt-marchio small{font-size:13px;font-weight:400;color:var(--ink2);margin-left:8px}
+.kt-nav{display:flex;gap:4px;flex-wrap:wrap}
+.kt-nav a{min-height:44px;display:inline-flex;align-items:center;padding:0 14px;border-radius:999px;color:var(--ink);text-decoration:none;font-weight:600}
+.kt-nav a[aria-current="page"]{background:var(--ink);color:var(--bg)}
+.kt-destra{margin-left:auto;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.kt-main{flex:1;width:100%;max-width:1180px;margin:0 auto;padding:20px;box-sizing:border-box;display:flex;flex-direction:column;gap:18px}
+.kt-griglia{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.kt-scheda{display:flex;flex-direction:column;gap:6px;padding:16px 18px;border:1px solid var(--line);border-radius:var(--r-panel);background:var(--surf);color:var(--ink);text-decoration:none;min-height:88px}
+.kt-scheda:hover{border-color:var(--line2)}
+.kt-scheda b{font-size:18px;font-weight:600}
+.kt-num{font-variant-numeric:tabular-nums;font-weight:600}
+.kt-pill{display:inline-flex;align-items:center;gap:6px;min-height:26px;padding:0 10px;border-radius:999px;font-size:13px;font-weight:600;border:1px solid var(--line2)}
+.kt-pill.ok{border-color:var(--ok);color:var(--ok)}
+.kt-pill.warn{border-color:var(--warn);color:var(--warn)}
+.kt-pill.stop{border-color:var(--stop);color:var(--stop)}
+.kt-pan{padding:16px 18px;border:1px solid var(--line);border-radius:var(--r-panel);background:var(--surf)}
+.kt-etic{font-size:12px;font-weight:600;letter-spacing:.06em;color:var(--ink2);margin:0 0 10px}
+.kt-cl{display:grid;grid-template-columns:44px minmax(0,1fr) 70px 130px 130px;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
+.kt-giri{list-style:none;margin:0;padding:0;display:flex;gap:8px;flex-wrap:wrap}
+.kt-giri li{padding:4px 10px;border-radius:10px;background:var(--bg);font-variant-numeric:tabular-nums}
+.kt-giri li.nv{opacity:.55;text-decoration:line-through}
+.kt-giri li.best{font-weight:600}
+@media (max-width:640px){.kt-cl{grid-template-columns:34px minmax(0,1fr) 54px 100px}.kt-cl>:last-child{display:none}.kt-main{padding:14px}}

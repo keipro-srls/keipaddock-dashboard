@@ -5,6 +5,7 @@
 // Dati dal database comune (core/corse.js); in demo telefoni simulati. Il pagamento resta alla cassa.
 import { h, icona, ICONE } from '../../core/ui.js';
 import * as K from '../../core/corse.js';
+import { CONFIG } from '../../config.js';
 import { analizza, tempo as tempoA, delta } from '../../core/analisi.js';
 import { testata } from './_voce.js';
 import { liveDi, chiusoLive } from '../../core/livello.js';   // LIVELLI-01: bandiere e classifica live solo con Paddock Live
@@ -92,7 +93,8 @@ function oggi(c) {
         h('span', { class: 'testo2' }, ora(x.finita_il) + ' · riepilogo')))]) : null,
       h('div', { class: 'ikm-tessere' },
         h('a', { href: '#/p/' + c.pid + '/corse/clienti', id: 'corse-clienti', class: 'ikm-tessera' }, icona(ICONE.clienti, 22), h('span', null, h('b', null, 'Clienti della pista'), h('span', null, 'Cerca per nome, storico e giro migliore'))),
-        h('a', { href: '#/p/' + c.pid + '/corse/listino', id: 'corse-listino', class: 'ikm-tessera' }, icona(ICONE.mezzi, 22), h('span', null, h('b', null, 'Listino'), h('span', null, 'Kart, durate e prezzi · si paga alla cassa')))));
+        h('a', { href: '#/p/' + c.pid + '/corse/listino', id: 'corse-listino', class: 'ikm-tessera' }, icona(ICONE.mezzi, 22), h('span', null, h('b', null, 'Listino'), h('span', null, 'Kart, durate e prezzi · si paga alla cassa'))),
+        h('a', { href: urlTiming(slugDi(c)), id: 'corse-keitiming-link', class: 'ikm-tessera' }, icona(ICONE.bandiera, 22), h('span', null, h('b', null, 'KeiTiming'), h('span', null, 'Cronometraggio con i transponder · abbinamenti, giri e classifiche')))));
   });
   return box;
 }
@@ -364,10 +366,12 @@ function corsa(c) {
   const box = h('div', { id: 'corsa', stile: 'display:flex;flex-direction:column;gap:18px', 'aria-live': 'polite' }, h('p', { class: 'testo2' }, 'Carico…'));
   ripeti(box, 1500, async () => {
     /* registro e «su tutta la pista» vengono da una migrazione a parte (20261215180000): se manca, il Manager resta com'era */
-    const [g, reg, nPista] = await Promise.all([K.stato(c.id), K.registroBandiere(c.id).catch(() => null),
-      st.pista === c.id ? K.corseInPista(slugDi(c)).catch(() => null) : null]);
-    g._reg = reg; g._nPista = nPista;
-    metti(box, ...[avviso(), ...(g.tipo === 'turno' ? vistaTurno(c, g) : vistaGP(c, g)),
+    const [g, reg, nPista, tr] = await Promise.all([K.stato(c.id), K.registroBandiere(c.id).catch(() => null),
+      st.pista === c.id ? K.corseInPista(slugDi(c)).catch(() => null) : null,
+      /* KEITIMING-01: senza la migrazione dei transponder il pannello non compare */
+      K.giriTransponder(c.id).catch(() => null)]);
+    g._reg = reg; g._nPista = nPista; g._tr = tr;
+    metti(box, ...[avviso(), ...(g.tipo === 'turno' ? vistaTurno(c, g) : vistaGP(c, g)), rigaTiming(c, g),
     g.corsa === 'confermata' || g.corsa === 'da_confermare' ? h('a', { id: 'corsa-analisi', class: 'btn pieno', href: '#/p/' + c.pid + '/corse/analisi-' + g.id,
       stile: 'align-self:flex-start;min-height:56px;padding:0 22px;font-size:18px;border-radius:999px;display:inline-flex;align-items:center' }, 'Analisi della sessione · stampa per i piloti') : null].filter(Boolean)); });
   return box;
@@ -542,6 +546,23 @@ function condividi(g, testo) {
     h('a', { id: 'corsa-whatsapp', class: 'btn', href: 'https://wa.me/?text=' + encodeURIComponent(testo), target: '_blank', rel: 'noopener', stile: 'min-height:56px;padding:0 22px;font-size:18px;border-radius:999px;display:inline-flex;align-items:center' }, 'Manda su WhatsApp'));
 }
 const nomePista = (c) => (c.dati && c.dati.nomeCircuito) || c.F.nomePartner(c.pid) || 'la pista';
+
+// ───────── KEITIMING-01 · collegamento a KeiTiming (Salvo, 18/12/2026: «un keiTiming collegato a KeiPaddock, un'entità a sé») ─────────
+// Abbinamenti, giri, classifiche, transponder e decoder si gestiscono in KeiTiming (/timing/), con lo stesso accesso.
+// Qui solo una riga con il giro migliore dai transponder e il tasto per aprire la corsa in KeiTiming.
+const demoQ = () => (CONFIG.modo === 'reale' ? '' : '?demo');
+export const urlTiming = (slug, gara) => 'timing/' + demoQ() + '#/p/' + encodeURIComponent(slug) + (gara ? '/c/' + gara : '');
+function rigaTiming(c, g) {
+  if (!g._tr || g.corsa === 'annullata') return null;
+  const ok = g._tr.filter(t => t.best_ms != null), best = ok.length ? ok.reduce((a, t) => (t.best_ms < a.best_ms ? t : a)) : null;
+  const abbinati = g._tr.filter(t => t.transponder).length;
+  return h('div', { id: 'corsa-keitiming', class: 'pannello', stile: 'padding:14px 18px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap' },
+    h('span', { stile: 'display:flex;flex-direction:column;gap:2px' }, h('b', { stile: 'font-size:16px' }, 'Tempi KeiTiming'),
+      h('span', { class: 'testo2' }, abbinati ? abbinati + (abbinati === 1 ? ' pilota' : ' piloti') + ' con transponder' : 'Nessun transponder abbinato')),
+    h('span', { stile: 'display:flex;gap:14px;align-items:center;flex-wrap:wrap' },
+      best ? h('span', null, 'migliore ', h('span', { 'data-tr-best': '' }, num(K.tempo(best.best_ms), '24px')), g._tr.length > 1 ? h('span', { class: 'testo2' }, ' · ' + (best.nome || 'Pilota ' + best.numero)) : null) : null,
+      h('a', { id: 'corsa-apri-keitiming', class: 'btn pieno', href: urlTiming(slugDi(c), g.id), stile: 'min-height:48px;border-radius:999px;display:inline-flex;align-items:center' }, 'Apri in KeiTiming')));
+}
 
 const VISTE = { turno: ['Nuovo turno', nuovoTurno], minigp: ['Mini GP', nuovoGP], listino: ['Listino', listino], clienti: ['Clienti della pista', clientiPista] };
 // ───────── Analisi della sessione (PISTA-01, Salvo 08/12/2026 18:57) ─────────

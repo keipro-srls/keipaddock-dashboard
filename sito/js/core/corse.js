@@ -223,6 +223,67 @@ export async function storico(slug, utente) {
     durata_min: i % 3 === 2 ? null : 10, kart: String(3 + i), corsa: 'confermata', giri: 9, best_ms: c.best_ms + i * 137, pos: i % 3 === 2 ? 2 : null, piloti: i % 3 === 2 ? 6 : 1 }));
 }
 
+// ───────── KEITIMING-01 · transponder RACE RESULT (migrazione 20261218120000 di karting-lab-sicilia) ─────────
+// Tempi ufficiali al millesimo dai passaggi dell'Ubidium sul traguardo. Se nel database le funzioni non ci sono ancora,
+// le chiamate falliscono e il Manager resta com'era (il pannello non compare).
+const TR_DEMO = Array.from({ length: 10 }, (_, i) => ({ codice: 'MK' + (10001 + i), kart: String(i + 1), uso: 'kart', attivo: true, note: null }));
+const trDemo = (k) => demo.transponder[k] || (demo.transponder[k] = TR_DEMO.map(x => ({ ...x })));
+demo.transponder = {}; demo.abbinati = {};
+export async function transponderPista(slug) {
+  if (REALE) return (await C('transponder_pista', { p_slug: slug })) || [];
+  return trDemo(slug).map(t => ({ ...t, in_uso: Object.entries(demo.abbinati).find(([, v]) => v.slug === slug && v.codice === t.codice) ? { gara: 'demo' } : null }));
+}
+export async function impostaTransponder(slug, righe) {
+  if (REALE) return C('imposta_transponder', { p_slug: slug, p_righe: righe });
+  const l = trDemo(slug);
+  for (const r of righe) { const x = l.find(t => t.codice === r.codice); if (x) Object.assign(x, r); else l.push({ uso: 'kart', attivo: true, note: null, kart: null, ...r }); }
+  const kart = l.filter(t => t.kart && t.attivo).map(t => t.kart);
+  if (new Set(kart).size !== kart.length) throw new Error('Due transponder attivi sullo stesso kart');
+  return righe.length;
+}
+/** Abbina un transponder al pilota della corsa; senza transponder prende quello montato sul kart del turno. */
+export async function abbinaTransponder(id, numero, transponder) {
+  if (REALE) return C('abbina_transponder', { p_gara: id, p_numero: numero, p_transponder: transponder || null });
+  const g = trova(id), l = trDemo(g.slug);
+  const t = transponder ? l.find(x => x.codice === transponder.trim() && x.attivo) : l.find(x => x.kart && x.kart === String(g.kart || '').trim() && x.attivo);
+  if (!t) throw new Error(transponder ? 'Transponder sconosciuto ' + transponder : 'Nessun transponder sul kart ' + (g.kart || '?'));
+  const altro = Object.entries(demo.abbinati).find(([k, v]) => v.codice === t.codice && v.slug === g.slug && k !== id + '-' + numero);
+  if (altro) { const ga = demo.corse.find(x => x.id === altro[0].split('-')[0]); if (ga && ['attesa', 'in_pista', 'verde', 'in_gara'].includes(ga.corsa)) throw new Error('Transponder in uso in un’altra corsa'); delete demo.abbinati[altro[0]]; }
+  demo.abbinati[id + '-' + numero] = { slug: g.slug, codice: t.codice, dal: Date.now() };
+  return { gara: id, numero, transponder: t.codice };
+}
+export async function togliTransponder(id, numero) {
+  if (REALE) return C('togli_transponder', { p_gara: id, p_numero: numero });
+  delete demo.abbinati[id + '-' + numero];
+}
+/** Giri dai transponder: [{numero, nome, transponder, giri:[{n, ms, valido}], fatti, best_ms}] */
+export async function giriTransponder(id) {
+  if (REALE) return (await C('giri_transponder', { p_gara: id })) || [];
+  const g = trova(id); avanza(g);
+  return g.piloti.map(p => {
+    const a = demo.abbinati[id + '-' + p.numero];
+    /* come nel database: Mini GP dal via (prima del via solo allineamento), turno dall'abbinamento; nel turno il 4° giro è una sosta ai box (non valido) */
+    const da = a ? (g.tipo === 'minigp' ? (g.via_il ? Math.max(a.dal, Date.parse(g.via_il)) : null) : a.dal) : null;
+    const n = da ? Math.min(Math.floor((Date.now() - da) / 1500), g.tipo === 'minigp' ? (g.giri || 8) : 8) : 0;
+    const giri = Array.from({ length: n }, (_, i) => { const nv = g.tipo === 'turno' && i === 3; const ms = tempoGiro(p.numero, i + 1) + 7 + p.numero * 41;
+      return { n: i + 1, ms: nv ? 205100 : ms, valido: !nv }; });
+    const ok = giri.filter(x => x.valido).map(x => x.ms);
+    return { numero: p.numero, nome: p.nome, transponder: a ? a.codice : null, giri, fatti: n, best_ms: ok.length ? Math.min(...ok) : null };
+  });
+}
+/** Classifica dai transponder: Mini GP per giri e tempo totale, turno per giro migliore. [{pos, numero, nome, transponder, giri, totale_ms, best_ms, distacco_ms, giri_dietro}] */
+export async function classificaTransponder(id) {
+  if (REALE) return (await C('classifica_transponder', { p_gara: id })) || [];
+  const g = trova(id), gp = g.tipo === 'minigp';
+  const l = (await giriTransponder(id)).filter(t => t.transponder).map(t => ({ numero: t.numero, nome: t.nome, transponder: t.transponder, giri: t.fatti,
+    totale_ms: t.giri.length ? t.giri.reduce((a, x) => a + x.ms, 0) : null, best_ms: t.best_ms }));
+  l.sort((a, b) => gp ? (b.giri - a.giri) || ((a.totale_ms ?? 1e12) - (b.totale_ms ?? 1e12)) : ((a.best_ms ?? 1e12) - (b.best_ms ?? 1e12)) || (a.numero - b.numero));
+  const f = l[0];
+  return l.map((x, i) => ({ ...x, pos: i + 1,
+    distacco_ms: !i ? null : gp ? (x.giri === f.giri ? x.totale_ms - f.totale_ms : null) : (x.best_ms != null ? x.best_ms - f.best_ms : null),
+    giri_dietro: i && gp && x.giri < f.giri ? f.giri - x.giri : null }));
+}
+
 // ───────── formati ─────────
 export const euro = (c) => c == null ? 'prezzo non nel listino' : (c / 100).toFixed(2).replace('.', ',') + ' €';
 /** tempo al millesimo: 38,412 oppure 9:41,203 */
