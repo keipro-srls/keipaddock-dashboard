@@ -907,7 +907,7 @@ const RP_D = [{ id: 1, creato: new Date().toISOString(), pista: 'Kartodromo d’
 export const richiestePiste = () => RP_D;
 export async function statoRichiestaPista(id, stato) { const r = RP_D.find(x => x.id === id); if (r) r.stato = stato; }
 export async function creaProfessionista(sessione, d) {   // PRO-DIR-01 (demo, in memoria)
-  if (!['meccanico', 'team', 'coach', 'foto'].includes(d.tipo)) return { ok: false, motivo: 'Scegli il tipo' };
+  if (!['meccanico', 'preparatore', 'team', 'coach', 'foto'].includes(d.tipo)) return { ok: false, motivo: 'Scegli il tipo' };
   if (String(d.nome || '').trim().length < 2) return { ok: false, motivo: 'Scrivi il nome (2-80 caratteri)' };
   if (!String(d.telefono || '').trim() && !String(d.email || '').trim()) return { ok: false, motivo: 'Serve almeno il telefono o la mail' };
   const id = 'pro-demo-' + (PRO_D.length + 1);

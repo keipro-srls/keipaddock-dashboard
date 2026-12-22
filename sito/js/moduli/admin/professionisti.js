@@ -5,7 +5,7 @@ import { h, conferma } from '../../core/ui.js';
 import * as L from '../../core/kartlab-lettura.js';
 import { testa } from './_kp.js';
 
-const TIPI = { meccanico: 'Meccanico', team: 'Team', coach: 'Coach', foto: 'Foto e video' };
+const TIPI = { meccanico: 'Meccanico', preparatore: 'Motorista e preparatore', team: 'Team', coach: 'Coach', foto: 'Foto e video' };
 const eur = (v) => (Number.isInteger(Number(v)) ? String(Number(v)) : Number(v).toFixed(2).replace('.', ',')) + ' €';
 let ultimo = '';
 // PRO-DIR-01 (Salvo, 13/12/2026 11:05: «devo avere la possibilità di creare e rimuovere i professionisti»)
@@ -96,7 +96,7 @@ function scheda(c, p) {
 export default {
   id: 'professionisti-dir', titolo: 'Professionisti', icona: 'M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18v3h3l6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z', gruppo: 'Persone',
   render(c) {
-    const T = testa('Professionisti', 'Professionisti', 'Meccanici, team, coach e fotografi affiliati a KeiPRO. Si affiliano da keipaddock.com o li crea la Direzione da qui; decide e rimuove la Direzione.');
+    const T = testa('Professionisti', 'Professionisti', 'Meccanici, motoristi, team, coach e fotografi affiliati a KeiPRO. Si affiliano da keipaddock.com o li crea la Direzione da qui; decide e rimuove la Direzione.');
     if (!(c.sessione && c.sessione.interno === 'dir') && !(c.sessione && c.sessione.interno === 'adm')) return h('div', { class: 'kp' }, T, h('p', { class: 'testo2' }, 'Le affiliazioni le vede solo la Direzione.'));
     const l = c.F.professionistiDirezione ? c.F.professionistiDirezione(c.sessione) : null;
     if (l === undefined) return h('div', { class: 'kp' }, T, h('p', { class: 'testo2', role: 'status' }, 'Caricamento…'));

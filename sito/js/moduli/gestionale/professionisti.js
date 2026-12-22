@@ -5,7 +5,7 @@
 import { h } from '../../core/ui.js';
 import { testata } from './_voce.js';
 
-const TIPI = { meccanico: 'Meccanico', team: 'Team con kart da competizione', coach: 'Coach di guida', foto: 'Foto e video' };
+const TIPI = { meccanico: 'Meccanico', preparatore: 'Motorista e preparatore', team: 'Team con kart da competizione', coach: 'Coach di guida', foto: 'Foto e video' };
 const PER = { tutti: 'tutti', noleggio: 'solo noleggio', 'kart-proprio': 'solo kart proprio' };
 const st = { caricando: {}, errore: null };
 const S = {

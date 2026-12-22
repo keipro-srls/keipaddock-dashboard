@@ -6,7 +6,7 @@ import * as RM from '../../core/remoto.js';
 import { CONFIG } from '../../config.js';
 
 const reale = () => CONFIG.modo === 'reale';
-const TIPI = { meccanico: 'Meccanico', team: 'Team con kart da competizione', coach: 'Coach di guida', foto: 'Foto e video' };
+const TIPI = { meccanico: 'Meccanico', preparatore: 'Motorista e preparatore', team: 'Team con kart da competizione', coach: 'Coach di guida', foto: 'Foto e video' };
 const STATI = { 'In attesa': ['Affiliazione in verifica', 'La Direzione KeiPaddock controlla la tua scheda. Quando ti approva compari nelle piste che hai scelto.'],
   Approvato: ['Affiliato a KeiPaddock', 'I piloti ti trovano nelle tue piste e ti aggiungono alla prenotazione.'], Rifiutato: ['Affiliazione non accettata', ''], Sospeso: ['Affiliazione sospesa', ''] };
 const servVuoto = () => ({ id: '', nome: '', descrizione: '', prezzo: '', unita: 'a prenotazione', per: 'tutti', capacitaGiorno: '3' });
