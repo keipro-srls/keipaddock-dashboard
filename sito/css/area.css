@@ -106,3 +106,6 @@
 .cp-az{display:flex;gap:6px}
 @media (max-width:860px){.cp-due{grid-template-columns:1fr}}
 @media (max-width:600px){.cp-sett,.cp-mese{gap:3px}.cp-sett span{padding-left:4px}.cp-g{min-height:54px;padding:6px 5px;border-radius:9px}.cp-g span{font-size:0;height:5px;width:100%;max-width:18px;border-radius:3px;background:var(--ink3);flex:none;display:block}.cp-g span.cp-pren{background:var(--ink)}}
+[data-calendario-di] .cp-g{background:var(--bg)}
+[data-calendario-di] .cp-g.fuori{background:transparent}
+[data-calendario-di] .cp-g.chiuso{background:var(--line)}

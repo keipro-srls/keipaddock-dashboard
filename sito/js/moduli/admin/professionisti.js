@@ -4,7 +4,7 @@
 import { h, conferma } from '../../core/ui.js';
 import * as L from '../../core/kartlab-lettura.js';
 import { logoPng } from '../../core/logo-png.js';
-import { CONFIG } from '../../config.js';
+import { vCalendarioPro } from '../area/calendario-pro.js';
 import { testa } from './_kp.js';
 
 const TIPI = { meccanico: 'Meccanico', preparatore: 'Motorista e preparatore', team: 'Team', coach: 'Coach', foto: 'Foto e video' };
@@ -60,7 +60,7 @@ const mod = { id: null, d: null, err: '', logo: '', invio: false };
 function apriModifica(c, p) {
   Object.assign(mod, { id: p.id, err: '', logo: '', invio: false, d: { tipo: p.tipo, nome: p.nome, telefono: p.telefono || '', email: p.email || '', zona: p.zona || '', regione: p.regione || '', descrizione: p.descrizione || '',
     sito: p.sito || '', instagram: p.instagram || '', account: p.account || '', logo: p.logo || null, piste: (p.piste || []).slice(), servizi: (p.servizi || []).map(s => ({ ...s, prezzo: String(s.prezzo ?? '').replace('.', ',') })), ...(p.aggiornato ? { aggiornato: p.aggiornato } : {}) } });
-  ultimo = ''; c.ridisegna();
+  cal.id = null; ultimo = ''; c.ridisegna();
 }
 function formModifica(c, p) {
   const d = mod.d, col = 'display:flex;flex-direction:column;gap:4px', griglia = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px';
@@ -137,7 +137,17 @@ function decidi(c, p, stato) {
   });
 }
 
+// CALENDARIO-PRO-01: il calendario si apre qui, con l'accesso della Direzione (nel Manager ci può essere un altro account)
+const cal = { id: null };
+function calendario(c, p) {
+  if (!document.querySelector('link[data-area]')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'css/area.css'; l.dataset.area = ''; document.head.append(l); }
+  return h('article', { class: 'kp-scheda', 'data-calendario-di': p.id, stile: 'display:flex;flex-direction:column;gap:12px;padding:16px;border-radius:16px;background:var(--card,#fff);box-shadow:0 1px 3px rgba(0,0,0,.06)' },
+    h('div', { stile: 'display:flex;justify-content:space-between;align-items:center;gap:8px' }, h('h3', { stile: 'font-size:18px;margin:0' }, 'Calendario di «' + p.nome + '»'),
+      h('button', { class: 'btn', type: 'button', 'data-chiudi-calendario': '', onClick: () => { cal.id = null; c.ridisegna(); } }, 'Chiudi')),
+    vCalendarioPro(c, p.id));
+}
 function scheda(c, p) {
+  if (cal.id === p.id) return calendario(c, p);
   if (mod.id === p.id) return formModifica(c, p);
   const b = (t, stato, pieno) => h('button', { class: pieno ? 'btn pieno' : 'btn', 'data-decidi': stato, onClick: () => decidi(c, p, stato) }, t);
   const azioni = p.stato === 'In attesa' ? [b('Approva', 'Approvato', true), b('Rifiuta', 'Rifiutato')]
@@ -152,7 +162,7 @@ function scheda(c, p) {
     (p.palmares || []).length ? h('span', { class: 'testo2' }, 'Palmarès: ' + p.palmares.map(x => (x.anno ? x.anno + ' ' : '') + x.titolo).join(' · ')) : null,
     p.motivo ? h('span', { class: 'testo2' }, 'Motivo: ' + p.motivo) : null,
     h('div', { stile: 'display:flex;gap:8px;flex-wrap:wrap' }, h('button', { class: 'btn', type: 'button', 'data-modifica': p.id, onClick: () => apriModifica(c, p) }, 'Modifica'),
-      p.stato === 'Approvato' ? h('a', { class: 'btn', 'data-calendario': p.id, href: (CONFIG.modo === 'reale' && CONFIG.soloAdmin ? 'https://manager.keipaddock.com/' : '') + '#/pro/di/' + encodeURIComponent(p.id) + '/calendario' }, 'Calendario') : null, azioni, h('button', { class: 'btn', 'data-rimuovi': p.id, stile: 'color:var(--stop, #B42318)', onClick: () => rimuovi(c, p) }, 'Rimuovi')));
+      p.stato === 'Approvato' ? h('button', { class: 'btn', type: 'button', 'data-calendario': p.id, onClick: () => { cal.id = p.id; mod.id = null; ultimo = ''; c.ridisegna(); } }, 'Calendario') : null, azioni, h('button', { class: 'btn', 'data-rimuovi': p.id, stile: 'color:var(--stop, #B42318)', onClick: () => rimuovi(c, p) }, 'Rimuovi')));
 }
 
 export default {

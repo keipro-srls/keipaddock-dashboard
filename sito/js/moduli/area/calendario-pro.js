@@ -86,7 +86,7 @@ export function vCalendarioPro(c, pid) {
       h('section', { class: 'cp-dett', 'data-dettaglio': g }, h('h3', null, lungo(g)),
         !D ? (S.err ? null : h('p', { role: 'status' }, 'Carico…')) : [
           G.p.length || G.v.length ? h('div', { class: 'ar-lista' }, G.p.map(b => h('div', { class: 'ar-riga' }, h('span', null, h('b', null, (b.ora ? b.ora + ' · ' : '') + b.servizio + (b.qta > 1 ? ' × ' + b.qta : '')), h('small', null, [b.pilota, b.pista].filter(Boolean).join(' · '))), h('span', { class: 'dx' }, h('small', null, b.stato)))), G.v.map(voce))
-            : h('p', { class: 'piccolo' }, passato ? 'Niente in questo giorno.' : D.piste.length ? 'Libero: i piloti possono prenotare in tutte le tue piste.' : 'Niente in programma.'),
+            : h('p', { class: 'piccolo' }, passato ? 'Niente in questo giorno.' : D.piste.length ? 'Libero: i piloti possono prenotare in tutte le piste scelte.' : 'Niente in programma.'),
           modulo || h('div', { class: 'cp-azioni' }, passato || chiuso ? null : h('button', { type: 'button', class: 'btn', 'data-apri': 'chiuso', onClick: () => apri('chiuso') }, 'Non lavoro'),
             passato || chiuso || !D.piste.length ? null : h('button', { type: 'button', class: 'btn', 'data-apri': 'pista', onClick: () => apri('pista') }, 'Sono in pista'),
             h('button', { type: 'button', class: 'btn', 'data-apri': 'impegno', onClick: () => apri('impegno') }, 'Impegno')),
