@@ -7,10 +7,11 @@ import * as RM from '../../core/remoto.js';
 import { CONFIG } from '../../config.js';
 import { vSchedaPro, azzeraScheda } from './scheda-pro.js';
 import { azzeraCalendario } from './calendario-pro.js';
+import { azzeraPrenotazioni, demoAttese } from './prenotazioni-pro.js';
 
 const reale = () => CONFIG.modo === 'reale';
 const ST = { mia: undefined, elenco: undefined, dati: {}, err: '', seg: { pista: '', citta: '', referente: '', contatto: '', nota: '' }, segEsito: '', segFatto: false, invio: false };
-export function azzeraArea() { azzeraScheda(); azzeraCalendario(); ST.mia = undefined; ST.elenco = undefined; ST.dati = {}; ST.err = ''; }
+export function azzeraArea() { azzeraScheda(); azzeraCalendario(); azzeraPrenotazioni(); ST.mia = undefined; ST.elenco = undefined; ST.dati = {}; ST.err = ''; }
 
 /* ---------- dati dimostrativi (stesse forme delle funzioni del database) ---------- */
 const MESI6 = (() => { const o = new Date(), l = []; for (let i = 5; i >= 0; i--) { const d = new Date(o.getFullYear(), o.getMonth() - i, 1); l.push(d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0')); } return l; })();
@@ -48,7 +49,8 @@ async function rpc(nome, arg = {}) {
   if (reale()) return RM.rpc(nome, arg, { schema: 'keipaddock' });
   if (nome === 'scout_segnala') return { ok: true };
   if (nome === 'area_elenco') return DEMO.area_elenco;   // in demo l'elenco lo vede chi ha il profilo della Direzione (main.js passa dir)
-  return JSON.parse(JSON.stringify(DEMO[nome] ?? null));
+  const x = JSON.parse(JSON.stringify(DEMO[nome] ?? null)); if (x && /^area_pro/.test(nome)) x.richieste_attesa = demoAttese();
+  return x;
 }
 
 /* ---------- formati ---------- */
@@ -108,6 +110,7 @@ function vPro(d, parte, base = '#/pro/') {
   const P = {
     stato: h('p', { class: 'ar-stato' }, stato || '', sc.stato === 'Approvato' && sc.slug ? [' · ', h('a', { href: 'https://keipaddock.com/#/professionisti/' + sc.slug, target: '_blank', rel: 'noopener' }, 'La tua pagina pubblica')] : null,
       ' · ', h('a', { href: base + 'pagina' }, 'Modifica la tua pagina')),
+    attesa: d.richieste_attesa ? h('p', { class: 'ar-prova', 'data-attesa': '' }, h('b', null, d.richieste_attesa === 1 ? '1 richiesta da gestire. ' : d.richieste_attesa + ' richieste da gestire. '), h('a', { href: base + 'prenotazioni' }, 'Rispondi ai piloti')) : null,
     numeri: h('div', { class: 'ar-tiles' }, tile(String(v.ultimi_30 ?? '—'), 'visite alla pagina in 30 giorni', v.dal ? 'contate dal ' + giorno(v.dal) : ''), tile(String(mOra.servizi), 'servizi prenotati questo mese'),
       tile(euroE(mOra.euro), 'guadagno di questo mese', 'lo incassi tu in pista'), tile(cal[0] ? giorno(cal[0].data) : '—', 'prossima prenotazione', cal[0] ? cal[0].pista : '')),
     guadagni: sez('Quanto hai guadagnato', 'Ultimi 12 mesi', h('div', { class: 'ar-carta' }, barre(per12, x => x.euro, x => Math.round(x) + '€', 'Guadagno per mese'))),

@@ -5,6 +5,7 @@ import { h, conferma } from '../../core/ui.js';
 import * as L from '../../core/kartlab-lettura.js';
 import { logoPng } from '../../core/logo-png.js';
 import { vCalendarioPro } from '../area/calendario-pro.js';
+import { vPrenotazioniPro, azzeraPrenotazioni } from '../area/prenotazioni-pro.js';
 import { testa } from './_kp.js';
 
 const TIPI = { meccanico: 'Meccanico', preparatore: 'Motorista e preparatore', team: 'Team', coach: 'Coach', foto: 'Foto e video' };
@@ -138,16 +139,19 @@ function decidi(c, p, stato) {
 }
 
 // CALENDARIO-PRO-01: il calendario si apre qui, con l'accesso della Direzione (nel Manager ci può essere un altro account)
-const cal = { id: null };
-function calendario(c, p) {
+// PRO-RICHIESTE-01: allo stesso modo le Prenotazioni, che per chi non ha ancora un account le legge solo la Direzione.
+const cal = { id: null, voce: 'calendario' };
+function apriGestionale(c, p, voce) { cal.id = p.id; cal.voce = voce; azzeraPrenotazioni(); mod.id = null; ultimo = ''; c.ridisegna(); }
+function gestionale(c, p) {
+  const pren = cal.voce === 'prenotazioni';
   if (!document.querySelector('link[data-area]')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'css/area.css'; l.dataset.area = ''; document.head.append(l); }
-  return h('article', { class: 'kp-scheda', 'data-calendario-di': p.id, stile: 'display:flex;flex-direction:column;gap:12px;padding:16px;border-radius:16px;background:var(--card,#fff);box-shadow:0 1px 3px rgba(0,0,0,.06)' },
-    h('div', { stile: 'display:flex;justify-content:space-between;align-items:center;gap:8px' }, h('h3', { stile: 'font-size:18px;margin:0' }, 'Calendario di «' + p.nome + '»'),
-      h('button', { class: 'btn', type: 'button', 'data-chiudi-calendario': '', onClick: () => { cal.id = null; c.ridisegna(); } }, 'Chiudi')),
-    vCalendarioPro(c, p.id));
+  return h('article', { class: 'kp-scheda', [pren ? 'data-prenotazioni-di' : 'data-calendario-di']: p.id, stile: 'display:flex;flex-direction:column;gap:12px;padding:16px;border-radius:16px;background:var(--card,#fff);box-shadow:0 1px 3px rgba(0,0,0,.06)' },
+    h('div', { stile: 'display:flex;justify-content:space-between;align-items:center;gap:8px' }, h('h3', { stile: 'font-size:18px;margin:0' }, (pren ? 'Prenotazioni di «' : 'Calendario di «') + p.nome + '»'),
+      h('button', { class: 'btn', type: 'button', [pren ? 'data-chiudi-prenotazioni' : 'data-chiudi-calendario']: '', onClick: () => { cal.id = null; c.ridisegna(); } }, 'Chiudi')),
+    pren ? vPrenotazioniPro({ ridisegna: () => c.ridisegna(), cambiata: () => c.F.aggiornaProfessionistiDirezione && c.F.aggiornaProfessionistiDirezione() }, p.id) : vCalendarioPro(c, p.id));
 }
 function scheda(c, p) {
-  if (cal.id === p.id) return calendario(c, p);
+  if (cal.id === p.id) return gestionale(c, p);
   if (mod.id === p.id) return formModifica(c, p);
   const b = (t, stato, pieno) => h('button', { class: pieno ? 'btn pieno' : 'btn', 'data-decidi': stato, onClick: () => decidi(c, p, stato) }, t);
   const azioni = p.stato === 'In attesa' ? [b('Approva', 'Approvato', true), b('Rifiuta', 'Rifiutato')]
@@ -162,7 +166,8 @@ function scheda(c, p) {
     (p.palmares || []).length ? h('span', { class: 'testo2' }, 'Palmarès: ' + p.palmares.map(x => (x.anno ? x.anno + ' ' : '') + x.titolo).join(' · ')) : null,
     p.motivo ? h('span', { class: 'testo2' }, 'Motivo: ' + p.motivo) : null,
     h('div', { stile: 'display:flex;gap:8px;flex-wrap:wrap' }, h('button', { class: 'btn', type: 'button', 'data-modifica': p.id, onClick: () => apriModifica(c, p) }, 'Modifica'),
-      p.stato === 'Approvato' ? h('button', { class: 'btn', type: 'button', 'data-calendario': p.id, onClick: () => { cal.id = p.id; mod.id = null; ultimo = ''; c.ridisegna(); } }, 'Calendario') : null, azioni, h('button', { class: 'btn', 'data-rimuovi': p.id, stile: 'color:var(--stop, #B42318)', onClick: () => rimuovi(c, p) }, 'Rimuovi')));
+      p.stato === 'Approvato' ? [h('button', { class: p.richieste_attesa ? 'btn pieno' : 'btn', type: 'button', 'data-prenotazioni': p.id, onClick: () => apriGestionale(c, p, 'prenotazioni') }, p.richieste_attesa ? 'Prenotazioni · ' + p.richieste_attesa + ' da gestire' : 'Prenotazioni'),
+        h('button', { class: 'btn', type: 'button', 'data-calendario': p.id, onClick: () => apriGestionale(c, p, 'calendario') }, 'Calendario')] : null, azioni, h('button', { class: 'btn', 'data-rimuovi': p.id, stile: 'color:var(--stop, #B42318)', onClick: () => rimuovi(c, p) }, 'Rimuovi')));
 }
 
 export default {

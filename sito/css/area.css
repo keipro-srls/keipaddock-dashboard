@@ -109,3 +109,19 @@
 [data-calendario-di] .cp-g{background:var(--bg)}
 [data-calendario-di] .cp-g.fuori{background:transparent}
 [data-calendario-di] .cp-g.chiuso{background:var(--line)}
+/* PRO-RICHIESTE-01 */
+.pp-riga{display:grid;gap:6px;padding:16px;border-radius:16px;background:var(--surf);margin:0 0 10px}
+.pp-riga p{margin:0}
+.pp-testa{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.pp-testa h3{margin:0;font-size:19px}
+.pp-testa span{font-size:14px;flex:none}
+.pp-cosa{font-weight:600}
+.pp-msg{white-space:pre-line;overflow-wrap:anywhere;color:var(--ink2)}
+.pp-modulo{display:grid;gap:10px;margin-top:6px}
+.pp-modulo textarea{width:100%;background:var(--bg);min-height:84px}
+.pp-archivio{margin:22px 0}
+.pp-archivio summary{cursor:pointer;padding:10px 0;font-weight:600}
+.pp-riga .btn:not(.pieno){background:var(--bg)}
+.ar-g-tit+.ar-sez{margin-top:0}
+.host-basso a{position:relative}
+.host-basso .pg-conta{position:absolute;top:0;left:calc(50% + 4px);margin:0;min-width:18px;padding:0 5px;line-height:18px}

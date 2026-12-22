@@ -581,7 +581,13 @@ const cachePro = {};
 export async function caricaProfessionisti(pid) { cachePro[pid] = (await rpc('professionisti_manager', { p_circuito: pid })) || []; return cachePro[pid]; }
 export const professionisti = (pid) => cachePro[pid] || null;
 const cacheProDir = { l: null, chiesto: false, errore: false };
-export async function caricaProfessionistiDirezione() { cacheProDir.l = (await rpc('professionisti_direzione')) || []; return cacheProDir.l; }
+export async function caricaProfessionistiDirezione() {
+  // PRO-RICHIESTE-01: quante richieste dei piloti aspettano; se non si leggono l'elenco resta, senza numero
+  const [l, n] = await Promise.all([rpc('professionisti_direzione'), rpc('pro_richieste_attese').catch(() => ({}))]);
+  cacheProDir.l = (l || []).map(p => ({ ...p, richieste_attesa: (n || {})[p.id] || 0 })); return cacheProDir.l;
+}
+/** Dopo una risposta data dalla Dashboard: rilegge i numeri; se non riesce restano quelli di prima. */
+export const aggiornaProfessionistiDirezione = () => caricaProfessionistiDirezione().then(() => notifica('professionisti'), () => {});
 export function professionistiDirezione() {
   if (!cacheProDir.l && !cacheProDir.chiesto) { cacheProDir.chiesto = true; caricaProfessionistiDirezione().then(() => notifica('professionisti'), () => { cacheProDir.errore = true; notifica('professionisti'); }); }
   if (cacheProDir.errore && !cacheProDir.l) return null;
