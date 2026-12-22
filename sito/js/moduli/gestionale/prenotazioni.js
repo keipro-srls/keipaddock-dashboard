@@ -1,10 +1,12 @@
-// Prenotazioni · un solo sistema, quattro viste (direttive 0.2 n. 2, 5, 6): Da gestire, Fasce orarie, Timeline, Elenco.
+// Prenotazioni · un solo sistema, una vista semplice, Giornata, più Da gestire ed Elenco (PREN-SEMPLICE-01);
+// Fasce orarie e Timeline (direttive 0.2 n. 2 e 5) restano a un tocco in fondo alla pagina.
 // Coda «Da gestire» (decisione 4), alternative (decisione 7), chiusura della giornata (decisione 10).
 import { h, ICONE, conferma, riga, schedeTab } from '../../core/ui.js';
 import { puoPartner } from '../../core/permessi.js';
 import * as M from '../../core/motore.js';
 import { testata, nessunDato, agisci, vista, navigaGiorni } from './_voce.js';
 import { codaDaGestire } from './oggi.js';
+import vistaGiornata from './viste/giornata.js';
 import vistaFasce from './viste/fasce.js';
 import vistaTimeline from './viste/timeline.js';
 import vistaElenco from './viste/elenco.js';
@@ -39,7 +41,8 @@ function chiusura(c) {
     } }, 'Chiudi la giornata'));
 }
 
-const VISTE = [['gestire', 'Da gestire'], ['fasce', 'Fasce orarie'], ['timeline', 'Timeline'], ['elenco', 'Elenco']];
+const VISTE = [['giornata', 'Giornata'], ['gestire', 'Da gestire'], ['elenco', 'Elenco']];
+const ALTRE = [['fasce', 'Posti per orario'], ['timeline', 'Timeline']];
 const scelta = {};
 
 function alternative(c, sel) {
@@ -79,21 +82,24 @@ export default {
     const d = c.dati;
     if (!d || !d.sede) return h('div', null, testata(c, 'prenotazioni', 'Prenotazioni'), nessunDato(c));
     const sede = d.sede;
-    const vistaId = VISTE.find(x => x[0] === c.id) ? c.id : null;
+    const vistaId = VISTE.concat(ALTRE).find(x => x[0] === c.id) ? c.id : null;
     const sel = c.id && !vistaId ? sede.prenotazioni.find(b => b.id === c.id) : null;
     if (sel) return alternative(c, sel);
-    const att = vistaId || scelta[sede.id] || sede.cfg.prenotazioni.vista || 'fasce';
+    const att = vistaId || scelta[sede.id] || 'giornata';
     const v = vista(c);
     let corpo;
-    if (att === 'fasce') corpo = vistaFasce(c);
+    const coda = codaDaGestire(c, 'prenotazioni', 'tutto'), nCoda = coda.querySelectorAll('.riga').length;
+    if (att === 'giornata') corpo = vistaGiornata(c);
+    else if (att === 'fasce') corpo = vistaFasce(c);
     else if (att === 'timeline') corpo = vistaTimeline(c);
     else if (att === 'elenco') corpo = vistaElenco(c);
-    else corpo = h('div', { class: 'colonna' }, codaDaGestire(c, 'prenotazioni', 'tutto'), puoPartner(c.ctx, 'giornata.chiudi') ? chiusura(c) : null);
+    else corpo = h('div', { class: 'colonna' }, coda, puoPartner(c.ctx, 'giornata.chiudi') ? chiusura(c) : null);
     return h('div', { stile: 'display:flex;flex-direction:column;gap:16px' },
       testata(c, 'prenotazioni', 'Prenotazioni', att === 'gestire' ? 'coda delle richieste' : M.dataBreve(v.data),
-        h('div', { stile: 'display:flex;gap:8px;flex-wrap:wrap' }, interruttoreAvvisi(c), puoPartner(c.ctx, 'prenotazione.nuova') ? h('a', { class: 'btn pieno', href: '#/p/' + c.pid + '/nuova' }, '+ Nuova') : null)),
-      bloccoNuove(c),
-      schedeTab(VISTE, att, (x) => { scelta[sede.id] = x; c.vai('#/p/' + c.pid + '/prenotazioni/' + x); }),
-      corpo);
+        puoPartner(c.ctx, 'prenotazione.nuova') ? h('a', { class: 'btn pieno', href: '#/p/' + c.pid + '/nuova' }, '+ Nuova') : null),
+      bloccoNuove(c, att === 'giornata' ? b => b.data !== v.data : undefined),   // quelle del giorno scelto sono già nella lista, con «NUOVA»
+      schedeTab(VISTE.map(([id, t]) => [id, id === 'gestire' && nCoda ? [t, h('span', { class: 'pg-conta' }, String(nCoda))] : t]), att, (x) => { scelta[sede.id] = x; c.vai('#/p/' + c.pid + '/prenotazioni/' + x); }),
+      corpo,
+      h('div', { class: 'pg-altro' }, ALTRE.map(([id, t]) => h('a', { class: 'btn-testo', href: '#/p/' + c.pid + '/prenotazioni/' + id, 'aria-current': id === att ? 'page' : null }, t)), interruttoreAvvisi(c)));
   },
 };

@@ -658,3 +658,62 @@ tr.annullata td:not(:nth-last-child(-n+3)), .riga.annullata .tt { text-decoratio
 .cr-grande span{font-size:15px;opacity:.75}
 .cr-tessere{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
 @media (max-width:600px){.cr-due{grid-template-columns:1fr}.cr-grande{min-height:96px}.cr-grande b{font-size:24px}}
+
+/* PREN-SEMPLICE-01 · Prenotazioni: la giornata in un colpo d'occhio (22/12/2026) */
+.pg{gap:24px}
+.pg-giorno{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap}
+body.ikm .pg-giorno .btn{width:44px;padding:0;justify-content:center;font-size:20px}
+.pg-data{margin:0;font-size:20px;line-height:26px;font-weight:400;display:flex;gap:8px;flex-wrap:wrap}
+.pg-data b{font-weight:600}
+.pg-data span{color:var(--ink2)}
+.pg-giorno .data-in{height:44px}
+.pg-barra{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:4px}
+.pg-barra input{height:44px;width:280px;max-width:100%;padding:0 12px;border:1px solid var(--line2);border-radius:8px;background:var(--surf);color:var(--ink);font:inherit}
+.pg-conti{margin:0;display:flex;gap:20px;flex-wrap:wrap;color:var(--ink2)}
+.pg-conti b{color:var(--ink);font-weight:600}
+.pg-testa,.pg-riga{display:grid;grid-template-columns:minmax(170px,1.6fr) 150px 56px 64px minmax(140px,1.3fr) 150px 250px;align-items:center;column-gap:16px}
+.pg-testa{padding:8px 16px;font-size:13px;font-weight:600;color:var(--ink2)}
+.pg-lista{list-style:none;margin:0;padding:0}
+.pg-riga{padding:10px 16px;min-height:64px;border-top:1px solid var(--line)}
+.pg-riga[hidden]{display:none}
+.pg-riga.attesa{box-shadow:inset 4px 0 0 var(--warn)}
+.pg-riga.attesa-scaduta{box-shadow:inset 4px 0 0 var(--stop)}
+.pg-nome{min-height:44px;padding:0;border:0;background:transparent;color:var(--ink);font:inherit;text-align:left;cursor:pointer;display:flex;align-items:center;gap:4px 8px;flex-wrap:wrap}
+.pg-nome b{font-size:16px;font-weight:600}
+.pg-nome:hover b{text-decoration:underline}
+.pg-nome:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.pg-nome .badge-nuova{margin:0}
+.pg-fonte{font-size:12px;color:var(--ink2);padding:1px 6px;border-radius:6px;background:var(--alt)}
+.pg-tel a{color:var(--ink);text-decoration:none;white-space:nowrap}
+.pg-tel a:hover{text-decoration:underline}
+.pg-ora{font-size:16px;font-weight:600;font-variant-numeric:tabular-nums}
+.pg-solo-tel{display:none}
+.pg-azioni{display:flex;gap:8px;justify-content:flex-end;align-items:center}
+.pg-testa span:last-child{text-align:right}
+body.ikm .pg-azioni .btn{min-height:44px;height:44px;padding:0 16px;font-size:15px;white-space:nowrap}
+.pg-note{grid-column:1/-1;margin:6px 0 4px;padding:8px 12px;border-radius:8px;background:var(--surf);font-size:14px;color:var(--ink)}
+.pg-riga.annullata .pg-nome b,.pg-riga.annullata .pg-ora,.pg-riga.annullata .pg-cosa,.pg-riga.annullata .pg-piloti{text-decoration:line-through;color:var(--ink3)}
+.pg-vuoto{display:flex;flex-direction:column;gap:4px;padding:32px 24px;text-align:center;background:var(--surf);border-radius:12px;color:var(--ink2)}
+.pg-vuoto b{font-size:16px;font-weight:600;color:var(--ink)}
+.pg-orari{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.pg-orario{min-height:44px;min-width:72px;padding:0 16px;display:inline-flex;flex-direction:column;align-items:center;justify-content:center;border:1px solid var(--line2);border-radius:8px;background:var(--surf);color:var(--ink);font:inherit;line-height:1.2}
+button.pg-orario{cursor:pointer}
+button.pg-orario:hover{border-color:var(--ink)}
+.pg-orario b{font-weight:600}
+.pg-orario span{font-size:12px;color:var(--ink2)}
+.pg-conta{display:inline-block;min-width:20px;margin-left:6px;padding:0 6px;border-radius:10px;background:var(--alt);color:var(--ink);font-size:12px;font-weight:600;line-height:20px;text-align:center}
+.pg-altro{display:flex;gap:16px;flex-wrap:wrap;align-items:center;border-top:1px solid var(--line);padding-top:16px;margin-top:8px}
+@media (max-width:1180px){
+  .pg-testa{display:none}
+  .pg-solo-tel{display:inline}
+  .pg-riga{grid-template-columns:64px auto 1fr auto;grid-template-areas:"ora nome nome stato" "ora piloti cosa cosa" "ora tel azioni azioni" "note note note note";column-gap:12px;row-gap:4px;padding:12px 16px}
+  .pg-ora{grid-area:ora;align-self:start;font-size:20px;line-height:44px}
+  .pg-nome{grid-area:nome}.pg-stato{grid-area:stato}.pg-piloti{grid-area:piloti}.pg-cosa{grid-area:cosa}.pg-tel{grid-area:tel}.pg-azioni{grid-area:azioni}.pg-note{grid-area:note}
+}
+@media (max-width:600px){
+  .pg-giorno{gap:8px}
+  .pg-data{flex:1;flex-direction:column;align-items:center;gap:0;font-size:16px;line-height:22px}
+  .pg-giorno .data-in{flex-basis:100%}
+  .pg-barra input{width:100%}
+  .pg-riga{grid-template-columns:58px auto 1fr;grid-template-areas:"ora nome nome" "ora piloti cosa" "ora tel tel" "ora stato stato" "azioni azioni azioni" "note note note";padding:12px 8px 12px 12px}
+}

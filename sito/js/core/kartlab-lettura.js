@@ -174,7 +174,8 @@ export async function elimina(tab, chiave, valore) {
 }
 
 /** MIGRA-BOX-01 · Fase B: un'Edge Function di KartLab Pro, SOLO quelle in EDGE (kartlab-voci.js) con l'azione e i campi elencati.
-    La chiama solo Approvazioni, dopo l'ok della Direzione; mai direttamente da una sezione. */
+    La chiama Approvazioni, dopo l'ok della Direzione; unica eccezione moduli/admin/factory.js (DASH-FACTORY-01), dove
+    la Direzione crea team e piloti Factory da sé, con conferma. */
 export function edgeAmmessa(fn, corpo) {
   const az = EDGE[fn] && corpo && typeof corpo === 'object' && !Array.isArray(corpo) ? EDGE[fn][corpo.azione] : null;
   return !!az && Object.keys(corpo).every(k => k === 'azione' || az.includes(k));

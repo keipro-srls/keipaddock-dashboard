@@ -157,9 +157,11 @@ Object.assign(VOCI_KLP, {
 VOCI_KLP.fondatori = { ...VOCI_KLP.fondatori, sotto: 'Per rendere fondatore un pilota o toglierlo: Utenti › scheda del pilota.' };
 VOCI_KLP.preventivo = { ...VOCI_KLP.preventivo, sotto: 'I preventivi del vecchio Box, in lettura. Quelli nuovi si fanno in Direzione ed Economia › Preventivi.' };
 VOCI_KLP.team = { ...VOCI_KLP.team, cerca: ['nome'], col: [['nome', 'Team'], ['livello', 'Livello', 'num'], ['posti', 'Posti', 'num'], ['piloti', 'Piloti', 'num'], ['fine', 'Fine', 'dt'], ['nota', 'Nota', 'lung']] };
+// DASH-FACTORY-01 (Salvo, 22/12/2026): il gestionale di Factory, disegnato in moduli/admin/factory.js
+VOCI_KLP.factory = { t: 'Factory', rpc: 'admin_factory' };
 // Fase C: «Nuova pista» è il modulo del Box (js/box/admin-nuova-pista.js), come Tracciati e Piste segnalate
 VOCI_KLP.nuovapista = { t: 'Nuova pista', box: true };
-for (const [g, voci] of [['klp-piste', ['nuovapista']], ['klp-persone', ['teamcontatti', 'postiteam', 'cronometri']], ['klp-comunicazione', ['vcchiusure']], ['klp-soldi', ['prodotti', 'affiliazioni']], ['klp-sito', ['powered']]])
+for (const [g, voci] of [['klp-piste', ['nuovapista']], ['klp-persone', ['factory', 'teamcontatti', 'postiteam', 'cronometri']], ['klp-comunicazione', ['vcchiusure']], ['klp-soldi', ['prodotti', 'affiliazioni']], ['klp-sito', ['powered']]])
   GRUPPI_KLP.find(x => x.id === g).voci.push(...voci);
 
 Object.assign(MODIFICHE, {
@@ -292,6 +294,13 @@ FUNZIONI.news = [
 FUNZIONI.sistema = [
   { id: 'mappe', generale: true, t: 'Salva la chiave delle mappe Google', rpc: 'admin_maps_key_set', chiavi: ['p_key'], campi: [['p_key', 'Chiave Google Maps (vuota = mappa Esri)', 'testo']], args: (r, v) => ({ p_key: v.p_key || '' }) },
 ];
+// DASH-FACTORY-01: le scritture di Factory (solo per la barriera: i moduli sono in factory.js)
+FUNZIONI.factory = [
+  { id: 'imposta', rpc: 'admin_factory_imposta', chiavi: ['p_team', 'p_attivo', 'p_fine', 'p_piloti', 'p_nota'] },
+  { id: 'membro', rpc: 'admin_factory_membro', chiavi: ['p_team', 'p_email', 'p_ruolo', 'p_pilota'], valori: { p_ruolo: ['manager', 'meccanico'] } },
+  { id: 'togli', rpc: 'admin_factory_togli', chiavi: ['p_team', 'p_user'] },
+  { id: 'pilota', rpc: 'admin_factory_pilota', chiavi: ['p_pilota', 'p_attivo'] },
+];
 /** Edge Functions ammesse, con le azioni e i campi del corpo: la barriera di kartlab-lettura.js non lascia passare altro. */
 export const EDGE = Object.freeze({
   'admin-utenti': { ruolo: ['user_id', 'admin'], piano: ['user_id', 'piano', 'fino'], togli_piano: ['user_id'], fondatore: ['user_id', 'numero', 'nome', 'categoria', 'mostra'],
@@ -320,5 +329,5 @@ SCRITTURE.push({ m: 'POST', tab: 'wa_inviati', campi: ['user_id', 'tipo'], fissi
 export const SCHEMA_RPC = Object.freeze({ ...Object.fromEntries(Object.values(VOCI_KLP).filter(v => v.rpc && v.schema).map(v => [v.rpc, v.schema])), omaggi_rental: 'comune' });
 
 /** Elenco chiuso delle letture permesse (calcolato dopo tutte le voci, Fase A compresa): lo usa la barriera per rifiutare tutto il resto. */
-export const RPC_LETTURA = Object.freeze([...new Set(Object.values(VOCI_KLP).filter(v => v.rpc && !RPC_SCRITTURA.some(w => w.nome === v.rpc)).map(v => v.rpc).concat(['is_admin', 'admin_oggi_dettaglio', 'admin_scout_dettaglio', 'omaggi_rental']))]);
+export const RPC_LETTURA = Object.freeze([...new Set(Object.values(VOCI_KLP).filter(v => v.rpc && !RPC_SCRITTURA.some(w => w.nome === v.rpc)).map(v => v.rpc).concat(['is_admin', 'admin_oggi_dettaglio', 'admin_scout_dettaglio', 'omaggi_rental', 'admin_cerca_utenti']))]);
 export const TABELLE_LETTURA = Object.freeze([...new Set(Object.values(VOCI_KLP).filter(v => v.tab).map(v => (v.schema ? v.schema + '.' : '') + v.tab).concat(['chat_msg', 'piste', 'tracciati', 'comune.circuiti', 'comune.organizzazioni', 'comune.org_moduli', 'comune.rental_config']))]);

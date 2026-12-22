@@ -6,7 +6,7 @@ export const DESCRIZIONI = {
   accesso: 'Piloti con il kart proprio del giorno, divisi per gruppo: li sposti e pubblichi a ciascuno il suo gruppo e i suoi orari.',
   corse: 'Crei turni e Mini GP con un codice di 5 cifre: i piloti entrano dall’app e i tempi arrivano qui.',
   calendario: 'Il mese della pista: aperture, chiusure, posti vendibili e turni prenotati giorno per giorno.',
-  prenotazioni: 'Le prenotazioni del giorno per orario o per kart: confermi, sposti, segni l’arrivo.',
+  prenotazioni: 'Chi arriva e a che ora: confermi e segni l’arrivo.',
   nuova: 'Prenoti al banco o al telefono: kart, piloti, turni e orario libero.',
   esiti: 'Per chi ha prenotato da KeiPaddock: segni se si è presentato, entro 12 ore dal turno.',
   gare: 'Gare e campionati della pista: iscrizioni, quote e piloti iscritti.',

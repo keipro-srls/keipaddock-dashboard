@@ -8,6 +8,7 @@ import { GRUPPI_KLP, VOCI_KLP, MODIFICHE, FUNZIONI } from '../../dati/kartlab-vo
 import * as L from '../../core/kartlab-lettura.js';
 import { testa, riquadri, conSchede, num, scegliScheda } from './_kp.js';
 import { voceBox, VOCI_BOX } from './box-piste.js';
+import { voceFactory } from './factory.js';
 import { vedeSezioneAdmin } from '../../core/permessi.js';
 
 const ICONA = 'M3 17h4l3-9 4 12 3-7h4';   // il giro: una linea che sale e scende
@@ -293,6 +294,7 @@ function voceRapida(id, c) {
   if (!x || !x.pronto) { carica(id, c); return h('p', { class: 'kp-vuoto', role: 'status' }, 'Carico ' + v.t.toLowerCase() + '…'); }
   if (x.errore) return h('div', { class: 'avviso', role: 'alert' }, 'Non riesco a leggere «' + v.t + '»: ' + x.errore + '. ',
     h('button', { class: 'btn', type: 'button', onClick: () => { delete cache[id]; c.ridisegna(); } }, 'Riprova'));
+  if (id === 'factory') return voceFactory(c, x, () => { delete cache.factory; delete cache.team; c.ridisegna(); });   // DASH-FACTORY-01
   const sotto = v.sotto ? h('p', { class: 'kp-sotto' }, v.sotto) : null;
   if (id === 'panoramica') {
     const scelta = st.oggiDet;

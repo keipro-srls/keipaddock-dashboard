@@ -21,8 +21,8 @@ export const minutiInAttesa = (b) => (b.stato === 'In attesa' && b.creata ? Math
 export const nuoveDi = (sede, oggi) => sede.prenotazioni.filter(b => eNuova(b) && b.data >= oggi).sort((a, b) => (a.data + a.ora).localeCompare(b.data + b.ora));
 
 /** Blocco «Nuove» in cima a Pista e Prenotazioni. */
-export function bloccoNuove(c) {
-  const sede = c.dati.sede, l = nuoveDi(sede, c.F.oggi());
+export function bloccoNuove(c, quali = () => true) {
+  const sede = c.dati.sede, l = nuoveDi(sede, c.F.oggi()).filter(quali);
   if (!l.length) return null;
   return h('section', { class: 'sez nuove', 'data-nuove': l.length, role: 'region', 'aria-label': 'Prenotazioni nuove' },
     h('div', { class: 'sez-tit' }, h('h2', { class: 'h-blk' }, l.length === 1 ? '1 prenotazione nuova' : l.length + ' prenotazioni nuove'), h('span', { class: 'piccolo' }, 'restano qui finché non le apri o le confermi')),
@@ -50,7 +50,7 @@ export function interruttoreAvvisi(c) {
   return h('button', { class: 'btn', id: 'avvisi-interruttore', 'aria-pressed': on ? 'true' : 'false', onClick: () => {
     try { localStorage.setItem(CHIAVE, on ? 'no' : 'si'); } catch { /* scelta non salvata */ }
     if (!on && 'Notification' in window && Notification.permission === 'default') Notification.requestPermission().catch(() => {});
-    c.ridisegna(); } }, on ? 'Avvisi: suono e notifiche attivi' : 'Avvisi spenti');
+    c.ridisegna(); } }, on ? 'Avvisi con suono: attivi' : 'Avvisi con suono: spenti');
 }
 function suono() {
   try { const a = new (window.AudioContext || window.webkitAudioContext)(); const o = a.createOscillator(), g = a.createGain(); o.connect(g); g.connect(a.destination);

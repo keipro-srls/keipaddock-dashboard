@@ -58,6 +58,9 @@ const DEMO = {
 const uid = (i) => '0b1c2d3e-0000-4000-8000-' + String(i + 1).padStart(12, '0');
 Object.assign(DEMO, {
   team: () => righe(3, i => ({ id: uid(90 + i), nome: pick(['Team Etna Racing', 'Kart Club Trapani', 'Scuderia Lago'], i), livello: 4, posti: [8, 6, 10][i], piloti: [7, 6, 7][i], fine: g(-200 - i * 30), nota: null })),
+  factory: () => [{ id: uid(90), nome: 'Team Etna Racing', factory: true, attivo: true, fine: null, dal: g(20), max: 8, nota: 'contratto di prova', piloti_attivi: 1, manager: mail('Team Etna'),
+      persone: [{ user_id: uid(1), nome: pick(NOMI, 1), email: mail(pick(NOMI, 1)), ruolo: 'manager', dal: g(20) }], piloti: [{ id: uid(95), nome: pick(NOMI, 2), categoria: 'KZ2', attivo: true, riferimento: false }] },
+    { id: uid(91), nome: 'Kart Club Trapani', factory: false, attivo: false, manager: mail('Kart Club'), piloti_attivi: 6 }],
   teamcontatti: () => righe(5, i => ({ id: i + 1, nome: pick(['Racing Sud', 'Team Peloro', 'Kart Academy Palermo', 'Scuderia Nebrodi', 'Team Marsala'], i), stato: pick(['da contattare', 'contattato', 'risposto', 'accettato', 'non interessato'], i), telefono: tel(i + 60), email: null, aggiornato: g(i * 3) })),
   postiteam: () => righe(3, i => ({ id: uid(80 + i), team: pick(['Team Etna Racing', 'Scuderia Lago', 'Kart Club Trapani'], i), piloti: [4, 3, 2][i], chi_paga: pick(['team', 'pilota'], i), nota: null, created_at: g(i * 9) })),
   cronometri: () => righe(3, i => ({ id: 100 + i, tipo: pick(['richiesta', 'blocco'], i), quando: g(i), email: mail(pick(NOMI, i + 2)), cronometro: pick(['MyChron 6 · 6M123456', 'Alfano 7 · A7-2201', 'AiM · 334455'], i), registrati: i === 1 ? mail(pick(NOMI, 7)) : null, motivo: pick(['nuovo', 'già usato'], i) })),

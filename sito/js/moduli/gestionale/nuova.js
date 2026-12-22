@@ -19,6 +19,12 @@ function nuovaBozza(sede, oggi) {
     clienteId: null, cerca: '', nome: '', prefisso: '+39', telefono: '', email: '', noteCliente: '', note: '', tag: [], occasione: '', com: { whatsapp: true, email: false, lingua: 'auto' } };
 }
 
+/** Dalla giornata: un tocco su un orario libero apre il modulo con giorno e ora già scelti. */
+export function iniziaDa(sede, oggi, data, ora) {
+  if (!sede.tipologie.length) return;
+  Object.assign(bozze[sede.id] || (bozze[sede.id] = nuovaBozza(sede, oggi)), { data, ora, oraManuale: true });
+}
+
 export default {
   id: 'nuova', titolo: 'Nuova', icona: ICONE.nuova,
   render(c) {
@@ -87,7 +93,7 @@ export default {
       agisci(c, 'prenotazioni', 'prenotazione.nuova', sv.nome + ' · ' + M.dataBreve(b.data) + ' ' + b.ora, b.stato === 'Confermata' ? 'Prenotazione confermata' : 'Richiesta registrata in attesa');
       vista(c).data = b.data;
       bozze[sede.id] = nuovaBozza(sede, oggi); bozze[sede.id].data = b.data; bozze[sede.id].tipologia = b.tipologia;
-      c.vai('#/p/' + c.pid + '/prenotazioni/fasce');
+      c.vai('#/p/' + c.pid + '/prenotazioni/giornata');
     };
 
     const form = h('div', { class: 'nuova-form' },
