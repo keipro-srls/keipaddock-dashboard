@@ -2,6 +2,7 @@
 // Un modulo solo: crea il team, accende Factory, scadenza e massimo dei piloti. Sotto, i team Factory con persone e piloti.
 // Stesse funzioni del Box (karting.admin_factory*, Edge Function team-spazio), stessi dati. Qui le azioni partono subito dopo la
 // conferma, senza passare da Approvazioni: le può fare solo la Direzione, cioè chi le approverebbe (permesso «klp.factory»).
+// TEAM-VISIBILE-01: in fondo, per tutti i team (anche senza Factory), l'interruttore «Visibile su KeiPaddock» (keipaddock.team_vetrina).
 import { h, stato, tabella, conferma, esito } from '../../core/ui.js';
 import { puoAdmin, vedeDatiPersonaliAdmin } from '../../core/permessi.js';
 import * as L from '../../core/kartlab-lettura.js';
@@ -45,7 +46,7 @@ function cercaIscritto(id, etichetta, valore, onScelta) {
 }
 const errore = (dove) => st.err && st.dove === dove ? h('p', { class: 'avviso', role: 'alert' }, st.err) : null;
 
-export function voceFactory(c, x, rileggi) {
+export function voceFactory(c, x, rileggi, vetrina) {
   const s = c.sessione, dati = vedeDatiPersonaliAdmin(s), T = Array.isArray(x.dati) ? x.dati : [];
   const puo = puoAdmin(s, 'klp.factory') && L.stato() === 'pronta', no = puo && !st.lavoro ? null : true;
   const sbaglio = (dove, m) => { st.err = m; st.dove = dove; st.msg = ''; c.ridisegna(); };
@@ -108,7 +109,7 @@ export function voceFactory(c, x, rileggi) {
       if (on && passata(fine) && fine !== perCampo(t.fine)) return sbaglio(t.id, 'La scadenza è già passata.');
       if (maxErrato(max)) return sbaglio(t.id, 'I piloti massimi vanno da 1 a 200.');
       fai(t.id, on ? 'Salvare le impostazioni di «' + t.nome + '»?' : 'Spegnere Factory su «' + t.nome + '»?',
-        on ? [fine ? 'Factory fino al ' + giorno(fineIso(fine)) : 'Factory senza scadenza', max ? 'al massimo ' + max + ' piloti' : 'piloti senza limite'] : ['il team torna al team normale, i dati restano'],
+        on ? [fine ? 'Factory fino al ' + giorno(fineIso(fine)) : 'Factory senza scadenza', max ? 'al massimo ' + max + ' piloti' : 'piloti senza limite'] : ['il team torna al team normale, i dati restano', (vetrina.d || []).some(v => v.id === t.id && v.visibile && !v.blocco) ? 'resta visibile su KeiPaddock: si toglie da «Team su KeiPaddock», in fondo alla pagina' : null].filter(Boolean),
         () => L.funzione('admin_factory_imposta', { p_team: t.id, p_attivo: on, p_fine: fineIso(fine), p_piloti: intero(max), p_nota: nota || null }), 'Salvato · ' + t.nome);
     };
     let em = '', pilEm = '';
@@ -149,11 +150,28 @@ export function voceFactory(c, x, rileggi) {
             campo(id + 'pcat', 'Categoria (es. KZ2)', inp(id + 'pcat', 'text', '', { maxlength: '40' })), cercaIscritto(id + 'pemail', 'Account del pilota (facoltativo)', '', v => { pilEm = v; }), h('button', { class: 'btn', type: 'submit', disabled: no }, 'Aggiungi pilota')))));
   }
 
+  function suKeiPaddock() {
+    const V = vetrina.d;
+    const cambia = (t) => fai('vetrina', (t.visibile ? 'Togliere «' : 'Mostrare «') + t.nome + (t.visibile ? '» da KeiPaddock?' : '» su KeiPaddock?'),
+      [t.visibile ? 'sparisce dalla pagina Team di keipaddock.com' : t.blocco ? 'comparirà solo quando si risolve: ' + t.blocco : 'compare nella pagina Team di keipaddock.com',
+        !t.visibile && t.nota ? 'era fuori perché: ' + t.nota : null, t.visibile && t.scheda ? 'la sua scheda in Professionisti resta: si toglie da Professionisti' : null, 'Factory, piloti e giri non cambiano'].filter(Boolean),
+      () => L.funzione('admin_team_vetrina_imposta', { p_team: t.id, p_visibile: !t.visibile }), t.nome + (t.visibile ? ' non è più su KeiPaddock' : t.blocco ? ' è attivo per KeiPaddock' : ' è su KeiPaddock') + '.');
+    return h('section', { class: 'kp-blocco', 'data-vetrina': '', 'aria-label': 'Team su KeiPaddock' }, h('h3', { class: 'h-sez' }, 'Team su KeiPaddock' + (V ? ' · ' + V.filter(t => t.visibile && !t.blocco).length + ' su ' + V.length : '')),
+      h('p', { class: 'piccolo' }, 'Chi compare nella pagina Team di keipaddock.com. Spegnere Factory non toglie il team da qui.'), errore('vetrina'),
+      vetrina.errore ? h('p', { class: 'avviso', role: 'alert' }, 'Non riesco a leggere chi è visibile: ' + vetrina.errore) : !V ? h('p', { class: 'kp-vuoto', role: 'status' }, 'Carico i team…')
+        : tabella([{ t: 'Team', v: t => t.nome },
+          { t: 'Visibile su KeiPaddock', v: t => h('label', { stile: 'display:inline-flex;align-items:center;gap:10px;min-height:44px;cursor:pointer' },
+            h('input', { type: 'checkbox', role: 'switch', checked: t.visibile ? true : null, disabled: no, stile: 'width:22px;height:22px;flex:none;accent-color:var(--ink)', 'aria-label': 'Visibile su KeiPaddock · ' + t.nome, onClick: e => { e.preventDefault(); cambia(t); } }),
+            !t.visibile ? stato('neu', 'Non visibile') : t.blocco ? stato('dec', 'Non compare') : stato('ok', 'Visibile')) },
+          { t: 'Perché', v: t => (t.visibile ? t.blocco : t.nota) || '—' }], V, { etichetta: 'Team su KeiPaddock' }));
+  }
+
   const aperto = F.find(t => t.id === st.aperto);
   return h('div', { 'data-voce': 'factory' }, st.msg ? esito(st.msg) : null,
     aperto ? scheda(aperto) : modulo,
     h('div', { class: 'kp-blocco' }, h('h3', { class: 'h-sez' }, 'Team con Factory · ' + F.length),
       F.length ? tabella([{ t: 'Team', v: t => t.nome }, { t: 'Stato', v: statoTeam }, { t: 'Fino al', v: t => t.fine ? giorno(t.fine) : 'Senza scadenza' }, { t: 'Piloti', num: true, v: t => (t.piloti_attivi || 0) + (t.max ? ' / ' + t.max : '') }, { t: 'Nota', v: t => t.nota || '—' }], F,
         { etichetta: 'Team con Factory', onRiga: t => { st.aperto = t.id; st.err = ''; st.msg = ''; c.ridisegna(); } }) : h('p', { class: 'kp-vuoto' }, 'Nessun team con Factory.'),
-      F.length ? h('p', { class: 'piccolo' }, 'Tocca un team per scadenza, persone e piloti.') : null));
+      F.length ? h('p', { class: 'piccolo' }, 'Tocca un team per scadenza, persone e piloti.') : null),
+    suKeiPaddock());
 }

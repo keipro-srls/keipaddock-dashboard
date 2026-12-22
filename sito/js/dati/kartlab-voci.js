@@ -300,6 +300,7 @@ FUNZIONI.factory = [
   { id: 'membro', rpc: 'admin_factory_membro', chiavi: ['p_team', 'p_email', 'p_ruolo', 'p_pilota'], valori: { p_ruolo: ['manager', 'meccanico'] } },
   { id: 'togli', rpc: 'admin_factory_togli', chiavi: ['p_team', 'p_user'] },
   { id: 'pilota', rpc: 'admin_factory_pilota', chiavi: ['p_pilota', 'p_attivo'] },
+  { id: 'vetrina', rpc: 'admin_team_vetrina_imposta', chiavi: ['p_team', 'p_visibile'] },   // TEAM-VISIBILE-01
 ];
 /** Edge Functions ammesse, con le azioni e i campi del corpo: la barriera di kartlab-lettura.js non lascia passare altro. */
 export const EDGE = Object.freeze({
@@ -329,5 +330,5 @@ SCRITTURE.push({ m: 'POST', tab: 'wa_inviati', campi: ['user_id', 'tipo'], fissi
 export const SCHEMA_RPC = Object.freeze({ ...Object.fromEntries(Object.values(VOCI_KLP).filter(v => v.rpc && v.schema).map(v => [v.rpc, v.schema])), omaggi_rental: 'comune' });
 
 /** Elenco chiuso delle letture permesse (calcolato dopo tutte le voci, Fase A compresa): lo usa la barriera per rifiutare tutto il resto. */
-export const RPC_LETTURA = Object.freeze([...new Set(Object.values(VOCI_KLP).filter(v => v.rpc && !RPC_SCRITTURA.some(w => w.nome === v.rpc)).map(v => v.rpc).concat(['is_admin', 'admin_oggi_dettaglio', 'admin_scout_dettaglio', 'omaggi_rental', 'admin_cerca_utenti']))]);
+export const RPC_LETTURA = Object.freeze([...new Set(Object.values(VOCI_KLP).filter(v => v.rpc && !RPC_SCRITTURA.some(w => w.nome === v.rpc)).map(v => v.rpc).concat(['is_admin', 'admin_team_vetrina', 'admin_oggi_dettaglio', 'admin_scout_dettaglio', 'omaggi_rental', 'admin_cerca_utenti']))]);
 export const TABELLE_LETTURA = Object.freeze([...new Set(Object.values(VOCI_KLP).filter(v => v.tab).map(v => (v.schema ? v.schema + '.' : '') + v.tab).concat(['chat_msg', 'piste', 'tracciati', 'comune.circuiti', 'comune.organizzazioni', 'comune.org_moduli', 'comune.rental_config']))]);

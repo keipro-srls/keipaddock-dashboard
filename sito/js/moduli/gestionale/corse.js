@@ -205,7 +205,9 @@ function listino(c) {
       h('div', null, btn('Salva il listino', () => {
         const ok = righe.filter(r => r.categoria && r.categoria.trim() && r.durata_min && r.prezzo_cent != null);
         const cat = new Set(ok.map(r => r.categoria.trim()));
-        const okGP = Object.entries(gp).filter(([k, v]) => v != null && (cat.has(k) || !ok.length)).map(([categoria, prezzo_cent]) => ({ categoria, prezzo_cent }));
+        /* LASCARI-DEMO-07: le formule che stanno solo nel listino Mini GP (es. «GP1 · 10 giri») non si perdono salvando i turni */
+        const formule = new Set(lgp.map(x => x.categoria).filter(k => !l.some(x => x.categoria === k)));
+        const okGP = Object.entries(gp).filter(([k, v]) => v != null && (cat.has(k) || formule.has(k) || !ok.length)).map(([categoria, prezzo_cent]) => ({ categoria, prezzo_cent }));
         fai(c, async () => {
           await K.impostaListino(slugDi(c), ok.map(r => ({ categoria: r.categoria.trim(), durata_min: r.durata_min, prezzo_cent: r.prezzo_cent })));
           await K.impostaListinoGP(slugDi(c), okGP);
@@ -274,6 +276,8 @@ function nuovoGP(c) {
   Promise.all([K.listino(slugDi(c)), K.listinoGP(slugDi(c)).catch(() => [])]).then(([l, lgp]) => {
     const cat = [...new Set(l.map(x => x.categoria).concat(lgp.map(x => x.categoria)))];
     if (cat.length && !cat.includes(s.gcat)) s.gcat = cat[0];
+    /* Una formula con i giri nel nome («GP1 · 10 giri») li imposta quando la si sceglie; restano modificabili */
+    const giriDi = (k) => { const m = /(\d+)\s*giri\b/i.exec(k); return m ? Math.min(200, Math.max(1, Number(m[1]))) : null; };
     const nomi = () => String(s.nomi || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean);
     const disegna = () => {
       const n = nomi().length, conNomi = n > 0, piloti = conNomi ? n : s.quanti;
@@ -299,7 +303,7 @@ function nuovoGP(c) {
                 stile: 'min-height:48px;padding:0 18px;border-radius:999px;font-size:16px' }, 'Scrivi i nomi (facoltativo)'),
                 h('span', { class: 'testo2', stile: 'margin-left:10px' }, 'senza nomi: Pilota 1, Pilota 2…'))]),
         cat.length ? pannello([etichetta('2 · KART'), h('div', { stile: 'display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px' },
-          cat.map(k => chip(k, k === s.gcat, () => { s.gcat = k; disegna(); }, { 'data-gcat': k })))]) : null,
+          cat.map(k => chip(k, k === s.gcat, () => { s.gcat = k; const g = giriDi(k); if (g) { s.giri = g; s.aTempo = false; } disegna(); }, { 'data-gcat': k })))]) : null,
         pannello([etichetta((cat.length ? '3' : '2') + ' · COME FINISCE'),
           h('div', { role: 'group', 'aria-label': 'Come finisce', stile: 'display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:6px;border-radius:16px;background:var(--surf);margin-bottom:16px' },
             ['giri', 'tempo'].map(m => { const sel = m === 'tempo' ? !!s.aTempo : !s.aTempo;
