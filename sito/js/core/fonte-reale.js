@@ -608,6 +608,16 @@ export const statoRichiestaPista = (id, stato) => rpc('richiesta_pista_stato', {
 // PRO-DIR-01 (Salvo 13/12 11:05): la Direzione crea e rimuove i professionisti
 const dopoPro = (r) => (r && r.ok ? caricaProfessionistiDirezione().then(() => { notifica('professionisti'); return r; }) : r);
 export const creaProfessionista = (sessione, d) => rpc('professionista_crea', { d }).then(dopoPro, e => ({ ok: false, motivo: e.message }));
+// PRO-MODIFICA-01 (Salvo 22/12/2026): la Direzione modifica la scheda e carica il logo nella cartella del professionista
+export const modificaProfessionista = (sessione, id, d) => rpc('professionista_modifica', { p_id: id, d }).then(dopoPro, e => ({ ok: false, motivo: e.message }));
+export const collegaProfessionista = (sessione, id, email) => rpc('professionista_collega', { p_id: id, p_email: email }).then(dopoPro, e => ({ ok: false, motivo: e.message }));
+export async function caricaLogoProfessionista(sessione, id, blob) {
+  const t = await tokenFresco(); if (!t) throw new Error('Accedi di nuovo');
+  const nome = id + '/logo-' + Date.now().toString(36) + '.png';
+  const r = await fetch(CONFIG.supabase.url + '/storage/v1/object/professionisti/' + nome, { method: 'POST', headers: { apikey: CONFIG.supabase.chiave, Authorization: 'Bearer ' + t, 'Content-Type': 'image/png' }, body: blob });
+  if (!r.ok) throw new Error('Logo non caricato (' + r.status + ')');
+  return CONFIG.supabase.url + '/storage/v1/object/public/professionisti/' + nome;
+}
 export const rimuoviProfessionista = (sessione, id, motivo) => rpc('professionista_rimuovi', { p_id: id, p_motivo: motivo }).then(dopoPro, e => ({ ok: false, motivo: e.message }));
 export const decidiProfessionista = (sessione, id, stato, motivo) => rpc('professionista_decidi', { p_id: id, p_stato: stato, p_motivo: motivo || null })
   .then(r => (r && r.ok ? caricaProfessionistiDirezione().then(() => { notifica('professionisti'); return r; }) : r), e => ({ ok: false, motivo: e.message }));

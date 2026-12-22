@@ -6,10 +6,11 @@ import { h, icona, ICONE } from '../../core/ui.js';
 import * as RM from '../../core/remoto.js';
 import { CONFIG } from '../../config.js';
 import { vSchedaPro, azzeraScheda } from './scheda-pro.js';
+import { azzeraCalendario } from './calendario-pro.js';
 
 const reale = () => CONFIG.modo === 'reale';
 const ST = { mia: undefined, elenco: undefined, dati: {}, err: '', seg: { pista: '', citta: '', referente: '', contatto: '', nota: '' }, segEsito: '', segFatto: false, invio: false };
-export function azzeraArea() { azzeraScheda(); ST.mia = undefined; ST.elenco = undefined; ST.dati = {}; ST.err = ''; }
+export function azzeraArea() { azzeraScheda(); azzeraCalendario(); ST.mia = undefined; ST.elenco = undefined; ST.dati = {}; ST.err = ''; }
 
 /* ---------- dati dimostrativi (stesse forme delle funzioni del database) ---------- */
 const MESI6 = (() => { const o = new Date(), l = []; for (let i = 5; i >= 0; i--) { const d = new Date(o.getFullYear(), o.getMonth() - i, 1); l.push(d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0')); } return l; })();
@@ -99,14 +100,14 @@ function vPista(pid, d) {
 }
 
 /* ---------- professionista ---------- */
-function vPro(d, parte) {
+function vPro(d, parte, base = '#/pro/') {
   const sc = d.scheda || {}, ms = d.mesi || [], v = d.visite || {}, cal = d.calendario || [], c = d.contratto;
   const k = new Date().toISOString().slice(0, 7), mOra = ms.find(x => x.mese === k) || { servizi: 0, euro: null };
   const per12 = []; { const o = new Date(); for (let i = 11; i >= 0; i--) { const dd = new Date(o.getFullYear(), o.getMonth() - i, 1); const kk = dd.getFullYear() + '-' + String(dd.getMonth() + 1).padStart(2, '0'); const dal = sc.creato ? String(sc.creato).slice(0, 7) : null; per12.push(ms.find(x => x.mese === kk) || { mese: kk, euro: dal && kk < dal ? null : 0 }); } }
   const stato = { 'In attesa': 'Affiliazione in verifica', Approvato: 'Affiliato a KeiPaddock', Rifiutato: 'Affiliazione non accettata', Sospeso: 'Affiliazione sospesa' }[sc.stato] || sc.stato;
   const P = {
     stato: h('p', { class: 'ar-stato' }, stato || '', sc.stato === 'Approvato' && sc.slug ? [' · ', h('a', { href: 'https://keipaddock.com/#/professionisti/' + sc.slug, target: '_blank', rel: 'noopener' }, 'La tua pagina pubblica')] : null,
-      ' · ', h('a', { href: '#/pro/pagina' }, 'Modifica la tua pagina')),
+      ' · ', h('a', { href: base + 'pagina' }, 'Modifica la tua pagina')),
     numeri: h('div', { class: 'ar-tiles' }, tile(String(v.ultimi_30 ?? '—'), 'visite alla pagina in 30 giorni', v.dal ? 'contate dal ' + giorno(v.dal) : ''), tile(String(mOra.servizi), 'servizi prenotati questo mese'),
       tile(euroE(mOra.euro), 'guadagno di questo mese', 'lo incassi tu in pista'), tile(cal[0] ? giorno(cal[0].data) : '—', 'prossima prenotazione', cal[0] ? cal[0].pista : '')),
     guadagni: sez('Quanto hai guadagnato', 'Ultimi 12 mesi', h('div', { class: 'ar-carta' }, barre(per12, x => x.euro, x => Math.round(x) + '€', 'Guadagno per mese'))),
@@ -200,11 +201,11 @@ function vTutti(parti, c) {
     h('select', { id: 'ar-' + k, onChange: e => { if (e.target.value) location.hash = '#/area/tutti/' + k + '/' + e.target.value; } },
       h('option', { value: '' }, l.length ? 'Scegli…' : 'Nessuno'), l.map(x => h('option', { value: x.id, selected: tipo === k && id === String(x.id) ? true : null }, nome(x)))))));
   if (!tipo || !id) return [h('p', { class: 'ar-stato' }, 'Vedi tutto: scegli una pista, un professionista, uno Scout o un KartLabber e vedi la sua area come la vede lui.'), scelta];
-  const fn = { pista: ['area_pista', { p_circuito: id }, (d) => vPista(id, d)], pro: ['area_pro_di', { p_id: id }, vPro], scout: ['area_scout_di', { p_id: id }, (d) => vScout(d, false, c)], kartlabber: ['area_kartlabber_di', { p_id: id }, vKartlabber] }[tipo];
+  const fn = { pista: ['area_pista', { p_circuito: id }, (d) => vPista(id, d)], pro: ['area_pro_di', { p_id: id }, (d) => vPro(d, null, '#/pro/di/' + id + '/')], scout: ['area_scout_di', { p_id: id }, (d) => vScout(d, false, c)], kartlabber: ['area_kartlabber_di', { p_id: id }, vKartlabber] }[tipo];
   if (!fn) return [scelta];
   const k = 'tutti:' + tipo + ':' + id; carica(k, fn[0], fn[1], c);
   const d = ST.dati[k], g = gruppi.find(x => x[0] === tipo), x = g && g[2].find(y => String(y.id) === id);
-  return [scelta, tipo === 'pista' ? h('p', null, h('a', { class: 'btn pieno', href: '#/p/' + id + '/oggi', 'data-gestisci': '' }, 'Gestisci questa pista')) : null, h('h2', { class: 'ar-chi' }, (x ? g[3](x) + ' · ' : '') + { pista: 'Pista', pro: 'Professionista', scout: 'Scout', kartlabber: 'KartLabber' }[tipo]),
+  return [scelta, tipo === 'pista' ? h('p', null, h('a', { class: 'btn pieno', href: '#/p/' + id + '/oggi', 'data-gestisci': '' }, 'Gestisci questa pista')) : tipo === 'pro' ? h('p', null, h('a', { class: 'btn pieno', href: '#/pro/di/' + id + '/calendario', 'data-gestisci': '' }, 'Gestisci questo professionista')) : null, h('h2', { class: 'ar-chi' }, (x ? g[3](x) + ' · ' : '') + { pista: 'Pista', pro: 'Professionista', scout: 'Scout', kartlabber: 'KartLabber' }[tipo]),
     !d ? h('p', { role: 'status' }, 'Carico…') : d.errore ? h('p', { class: 'errore', role: 'alert' }, 'Area non letta: ' + d.errore) : fn[2](d)];
 }
 

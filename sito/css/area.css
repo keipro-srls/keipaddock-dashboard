@@ -80,3 +80,29 @@
 /* GESTIONALI-01: dentro il guscio del Manager */
 .ar-g{max-width:980px;margin:0 auto}
 .ar-g-tit{font-size:28px;margin:4px 0 14px}
+/* CALENDARIO-PRO-01 */
+.cp-testa{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.cp-testa h2{margin:0;font-size:22px}
+.cp-testa h2::first-letter,.cp-dett h3::first-letter{text-transform:uppercase}
+.cp-due{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:24px;align-items:start;margin-top:12px}
+.cp-sett,.cp-mese{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.cp-sett{margin:0 0 6px;font-size:13px;color:var(--ink2)}
+.cp-sett span{padding-left:8px}
+.cp-mese.attesa{opacity:.5}
+.cp-g{min-height:92px;display:flex;flex-direction:column;align-items:stretch;gap:3px;padding:8px;border:0;border-radius:12px;background:var(--surf);color:var(--ink);font:inherit;text-align:left;cursor:pointer;overflow:hidden}
+.cp-g b{font-size:15px}
+.cp-g span{font-size:12px;line-height:1.25;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;hyphens:auto}
+.cp-g.fuori{background:transparent}
+.cp-g.fuori b,.cp-g.passato b{color:var(--ink3);font-weight:400}
+.cp-g.oggi b{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px}
+.cp-g.chiuso{background:var(--alt)}
+.cp-g[aria-pressed="true"]{box-shadow:inset 0 0 0 2px var(--ink)}
+.cp-pren{font-weight:600}
+.cp-no,.cp-imp,.cp-piu{color:var(--ink2)}
+.cp-dett h3{margin:0 0 10px;font-size:18px}
+.cp-azioni{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.cp-modulo{display:grid;gap:10px;margin-top:14px}
+.cp-modulo .campo input,.cp-modulo .campo select{width:100%}
+.cp-az{display:flex;gap:6px}
+@media (max-width:860px){.cp-due{grid-template-columns:1fr}}
+@media (max-width:600px){.cp-sett,.cp-mese{gap:3px}.cp-sett span{padding-left:4px}.cp-g{min-height:54px;padding:6px 5px;border-radius:9px}.cp-g span{font-size:0;height:5px;width:100%;max-width:18px;border-radius:3px;background:var(--ink3);flex:none;display:block}.cp-g span.cp-pren{background:var(--ink)}}

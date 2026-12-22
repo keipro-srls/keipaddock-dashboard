@@ -3,6 +3,8 @@
 // Il database (keipaddock.professionisti_direzione, professionista_decidi) rifiuta chi non è Direzione o Amministratore.
 import { h, conferma } from '../../core/ui.js';
 import * as L from '../../core/kartlab-lettura.js';
+import { logoPng } from '../../core/logo-png.js';
+import { CONFIG } from '../../config.js';
 import { testa } from './_kp.js';
 
 const TIPI = { meccanico: 'Meccanico', preparatore: 'Motorista e preparatore', team: 'Team', coach: 'Coach', foto: 'Foto e video' };
@@ -53,6 +55,64 @@ function formNuovo(c) {
     h('div', { stile: 'display:flex;gap:8px' }, h('button', { class: 'btn', type: 'button', onClick: () => { nuovo.aperto = false; nuovo.err = ''; c.ridisegna(); } }, 'Annulla'),
       h('button', { class: 'btn pieno', type: 'button', 'data-crea-pro': '1', onClick: salva }, 'Crea professionista')));
 }
+// PRO-MODIFICA-01 (Salvo, 22/12/2026: «prk e beccaria dove aggiorno i dati?»): la scheda si modifica da qui, logo compreso
+const mod = { id: null, d: null, err: '', logo: '', invio: false };
+function apriModifica(c, p) {
+  Object.assign(mod, { id: p.id, err: '', logo: '', invio: false, d: { tipo: p.tipo, nome: p.nome, telefono: p.telefono || '', email: p.email || '', zona: p.zona || '', regione: p.regione || '', descrizione: p.descrizione || '',
+    sito: p.sito || '', instagram: p.instagram || '', account: p.account || '', logo: p.logo || null, piste: (p.piste || []).slice(), servizi: (p.servizi || []).map(s => ({ ...s, prezzo: String(s.prezzo ?? '').replace('.', ',') })), ...(p.aggiornato ? { aggiornato: p.aggiornato } : {}) } });
+  ultimo = ''; c.ridisegna();
+}
+function formModifica(c, p) {
+  const d = mod.d, col = 'display:flex;flex-direction:column;gap:4px', griglia = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px';
+  const campo = (et, o, k, tipo = 'text', extra = {}) => h('label', { class: 'campo', stile: col }, h('span', null, et), h('input', { type: tipo, value: o[k], 'data-campo': k, onInput: (e) => { o[k] = e.target.value; }, ...extra }));
+  const scelta = (et, o, k, voci) => h('label', { class: 'campo', stile: col }, h('span', null, et), h('select', { 'data-campo': k, onChange: (e) => { o[k] = e.target.value; } }, voci.map(([v, t]) => h('option', { value: v, selected: o[k] === v ? true : null }, t))));
+  const attive = pisteAttive(c), piste = attive && [...attive, ...(p.piste_dettaglio || []).filter(x => x.id && !attive.some(y => y.id === x.id))];
+  const chiudi = () => { mod.id = null; mod.d = null; c.ridisegna(); };
+  const cambiaLogo = async (file) => {
+    mod.logo = 'Carico il logo…'; c.ridisegna();
+    try { const u = await c.F.caricaLogoProfessionista(c.sessione, p.id, await logoPng(file)); if (mod.d === d) { d.logo = u; mod.logo = 'Logo pronto: premi Salva.'; } }
+    catch (e) { if (mod.d === d) mod.logo = e.message; }
+    c.ridisegna();
+  };
+  const salva = async () => {
+    if (mod.invio) return;
+    const servizi = d.servizi.filter(s => String(s.nome).trim() || String(s.prezzo).trim());
+    if (servizi.some(s => !String(s.nome).trim() || !/^\d{1,4}([.,]\d{1,2})?$/.test(String(s.prezzo).trim()))) { mod.err = 'Ogni servizio ha un nome e un prezzo (0 se è compreso).'; return c.ridisegna(); }
+    mod.invio = true; mod.err = ''; c.ridisegna();
+    const { account, ...scheda } = d;
+    let r = await c.F.modificaProfessionista(c.sessione, p.id, { ...scheda, sito: d.sito.trim(), servizi: servizi.map(s => ({ ...s, prezzo: String(s.prezzo).trim() })) });
+    if (r && r.ok && account.trim().toLowerCase() !== (p.account || '').toLowerCase()) {
+      r = await c.F.collegaProfessionista(c.sessione, p.id, account.trim());
+      if (!r || !r.ok) { const n = (c.F.professionistiDirezione(c.sessione) || []).find(x => x.id === p.id); if (n && n.aggiornato) d.aggiornato = n.aggiornato;   // la scheda è già salvata: si riprova solo l'account
+        r = { ok: false, motivo: 'Scheda salvata, account no. ' + ((r && r.motivo) || '') }; }
+    }
+    mod.invio = false;
+    if (r && r.ok) { ultimo = '«' + d.nome.trim() + '»: salvato'; return chiudi(); }
+    mod.err = (r && r.motivo) || 'Non salvato'; c.ridisegna();
+  };
+  return h('article', { class: 'kp-scheda', 'data-modifica-pro': p.id, stile: 'display:flex;flex-direction:column;gap:12px;padding:16px;border-radius:16px;background:var(--card,#fff);box-shadow:0 1px 3px rgba(0,0,0,.06)' },
+    h('h3', { stile: 'font-size:18px;margin:0' }, 'Modifica «' + p.nome + '»'),
+    h('p', { class: 'testo2', stile: 'margin:0' }, (p.stato === 'Approvato' ? 'Quando salvi, la pagina su keipaddock.com cambia subito. ' : '') + 'Telefono e mail li vede solo KeiPRO.'),
+    h('div', { stile: 'display:flex;gap:12px;align-items:center;flex-wrap:wrap' }, d.logo ? h('img', { src: d.logo, alt: 'Logo di ' + p.nome, stile: 'height:56px;max-width:180px;object-fit:contain' }) : h('span', { class: 'testo2' }, 'Nessun logo'),
+      h('label', { class: 'btn' }, d.logo ? 'Cambia logo' : 'Carica logo', h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,image/svg+xml', 'data-logo-pro': '', hidden: true, onChange: (e) => { if (e.target.files.length) cambiaLogo(e.target.files[0]); } })),
+      d.logo ? h('button', { class: 'btn-testo', type: 'button', onClick: () => { d.logo = null; mod.logo = ''; c.ridisegna(); } }, 'Togli') : null,
+      mod.logo ? h('span', { class: 'testo2', role: 'status' }, mod.logo) : null),
+    h('div', { stile: griglia }, campo('Nome', d, 'nome', 'text', { maxlength: 80 }), scelta('Che cosa fa', d, 'tipo', Object.entries(TIPI)), campo('Città o zona', d, 'zona'), campo('Regione', d, 'regione'),
+      campo('Telefono', d, 'telefono', 'tel'), campo('Mail', d, 'email', 'email'), campo('Sito (https://…)', d, 'sito', 'url'), campo('Instagram, solo il nome', d, 'instagram')),
+    h('div', null, campo('Account con cui entra nel suo gestionale (mail registrata su keipaddock.com)', d, 'account', 'email'), h('p', { class: 'testo2', stile: 'margin:4px 0 0' }, 'Con l’account cambia da solo la sua pagina e il suo calendario. Vuoto: nessun accesso.')),
+    h('label', { class: 'campo', stile: col }, h('span', null, 'Descrizione'), h('textarea', { 'data-campo': 'descrizione', maxlength: 600, stile: 'min-height:88px;padding:10px 12px', onInput: (e) => { d.descrizione = e.target.value; } }, d.descrizione)),
+    h('fieldset', { stile: 'border:0;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:12px' }, h('legend', { stile: 'margin-bottom:6px' }, 'Piste dove lavora'),
+      piste === null ? h('span', { class: 'testo2' }, 'Carico le piste…') : piste.length ? piste.map(x => h('label', { stile: 'display:flex;gap:6px;align-items:center' },
+        h('input', { type: 'checkbox', value: x.id, checked: d.piste.includes(x.id) ? true : null, onChange: (e) => { d.piste = e.target.checked ? [...d.piste, x.id] : d.piste.filter(y => y !== x.id); } }), x.nome))
+        : h('span', { class: 'testo2' }, 'Nessuna pista visibile su KeiPaddock.')),
+    h('div', { stile: 'display:flex;flex-direction:column;gap:10px' }, h('span', null, 'Servizi'),
+      d.servizi.map((s, i) => h('div', { 'data-servizio': String(i), stile: griglia + ';align-items:end' }, campo('Servizio', s, 'nome', 'text', { maxlength: 60 }), campo('Prezzo €', s, 'prezzo', 'text', { inputmode: 'decimal' }),
+        scelta('Si paga', s, 'unita', [['a prenotazione', 'a prenotazione'], ['a pilota', 'a pilota']]), h('button', { class: 'btn-testo', type: 'button', onClick: () => { d.servizi.splice(i, 1); c.ridisegna(); } }, 'Togli il servizio'))),
+      d.servizi.length < 12 ? h('div', null, h('button', { class: 'btn', type: 'button', 'data-piu-servizio': '', onClick: () => { d.servizi.push({ nome: '', prezzo: '', unita: 'a prenotazione' }); c.ridisegna(); } }, 'Aggiungi un servizio')) : null),
+    mod.err ? h('p', { role: 'alert', class: 'nota-ruolo' }, mod.err) : null,
+    h('div', { stile: 'display:flex;gap:8px' }, h('button', { class: 'btn', type: 'button', onClick: chiudi }, 'Annulla'),
+      h('button', { class: 'btn pieno', type: 'button', 'data-salva-modifica': '', disabled: mod.invio ? true : null, onClick: salva }, mod.invio ? 'Salvo…' : 'Salva')));
+}
 function rimuovi(c, p) {
   return conferma({ titolo: 'Rimuovere «' + p.nome + '»?', etichetta: 'Rimuovi', azione: (TIPI[p.tipo] || p.tipo) + ' · ' + p.nome, perimetro: 'KeiPaddock · professionisti',
     conseguenze: ['Sparisce da keipaddock.com, dalle piste e da questo elenco; le prenotazioni già fatte restano.', 'La scheda intera resta nel registro con il motivo: si può ricreare.'],
@@ -78,6 +138,7 @@ function decidi(c, p, stato) {
 }
 
 function scheda(c, p) {
+  if (mod.id === p.id) return formModifica(c, p);
   const b = (t, stato, pieno) => h('button', { class: pieno ? 'btn pieno' : 'btn', 'data-decidi': stato, onClick: () => decidi(c, p, stato) }, t);
   const azioni = p.stato === 'In attesa' ? [b('Approva', 'Approvato', true), b('Rifiuta', 'Rifiutato')]
     : p.stato === 'Approvato' ? [b('Sospendi', 'Sospeso')] : [b('Riattiva', 'Approvato', true)];
@@ -90,7 +151,8 @@ function scheda(c, p) {
     ...(p.servizi || []).map(s => h('span', { class: 'testo2' }, s.nome + ' · ' + eur(s.prezzo) + ' ' + s.unita + ' · ' + s.capacitaGiorno + ' al giorno')),
     (p.palmares || []).length ? h('span', { class: 'testo2' }, 'Palmarès: ' + p.palmares.map(x => (x.anno ? x.anno + ' ' : '') + x.titolo).join(' · ')) : null,
     p.motivo ? h('span', { class: 'testo2' }, 'Motivo: ' + p.motivo) : null,
-    h('div', { stile: 'display:flex;gap:8px;flex-wrap:wrap' }, azioni, h('button', { class: 'btn', 'data-rimuovi': p.id, stile: 'color:var(--stop, #B42318)', onClick: () => rimuovi(c, p) }, 'Rimuovi')));
+    h('div', { stile: 'display:flex;gap:8px;flex-wrap:wrap' }, h('button', { class: 'btn', type: 'button', 'data-modifica': p.id, onClick: () => apriModifica(c, p) }, 'Modifica'),
+      p.stato === 'Approvato' ? h('a', { class: 'btn', 'data-calendario': p.id, href: (CONFIG.modo === 'reale' && CONFIG.soloAdmin ? 'https://manager.keipaddock.com/' : '') + '#/pro/di/' + encodeURIComponent(p.id) + '/calendario' }, 'Calendario') : null, azioni, h('button', { class: 'btn', 'data-rimuovi': p.id, stile: 'color:var(--stop, #B42318)', onClick: () => rimuovi(c, p) }, 'Rimuovi')));
 }
 
 export default {

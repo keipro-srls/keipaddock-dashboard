@@ -4,6 +4,7 @@
 import { h } from '../../core/ui.js';
 import * as RM from '../../core/remoto.js';
 import { CONFIG } from '../../config.js';
+import { logoPng } from '../../core/logo-png.js';
 
 const reale = () => CONFIG.modo === 'reale';
 const TIPI = { meccanico: 'Meccanico', preparatore: 'Motorista e preparatore', team: 'Team con kart da competizione', coach: 'Coach di guida', foto: 'Foto e video' };
@@ -18,19 +19,23 @@ const DEMO_PRO = { id: 'pr1', tipo: 'meccanico', nome: 'Officina Rossi', telefon
   sito: null, instagram: null, stato: 'Approvato', slug: 'officina-rossi', piste: ['p13'], piste_dettaglio: [{ id: 'p13', nome: 'Circuito Internazionale Triscina' }],
   servizi: [{ id: 's1', nome: 'Assistenza meccanica', descrizione: '', prezzo: 70, unita: 'a prenotazione', per: 'tutti', capacitaGiorno: 3 }], palmares: [], foto: [], logo: null };
 
-const S = { carico: false, pro: null, f: null, piste: null, esito: '', ok: false, invio: false, foto: '' };
+const S = { pid: null, carico: false, pro: null, f: null, piste: null, esito: '', ok: false, invio: false, foto: '' };
 export function azzeraScheda() { S.carico = false; S.pro = null; S.f = null; S.piste = null; S.esito = ''; }
 async function rpc(nome, arg = {}) {
   if (reale()) return RM.rpc(nome, arg, { schema: 'keipaddock' });
   if (nome === 'professionista_mio') return S.demoSalvato || JSON.parse(JSON.stringify(DEMO_PRO));
+  if (nome === 'professionisti_direzione') return [S.demoSalvato || JSON.parse(JSON.stringify(DEMO_PRO))];
+  if (nome === 'professionista_modifica') { S.demoSalvato = { ...JSON.parse(JSON.stringify(DEMO_PRO)), ...arg.d }; return { ok: true }; }
   if (nome === 'professionista_salva_mio') { S.demoSalvato = { ...JSON.parse(JSON.stringify(DEMO_PRO)), ...arg.d }; return { ok: true }; }
   if (nome === 'circuiti_pubblici') return ['triscina'];
   if (nome === 'pubblico_sede') return { id: 'p13', nome: 'Circuito Internazionale Triscina' };
   return null;
 }
+/** La propria scheda oppure, per la Direzione, quella di S.pid (CALENDARIO-PRO-01: «modificabile come per le piste»). */
+const leggi = async () => { if (!S.pid) return rpc('professionista_mio'); const p = ((await rpc('professionisti_direzione')) || []).find(x => x.id === S.pid); if (!p) throw new Error('Professionista non trovato'); return p; };
 async function carica(c, email) {
   S.carico = true;
-  try { S.pro = await rpc('professionista_mio'); } catch (e) { S.esito = e.message; S.pro = null; }
+  try { S.pro = await leggi(); } catch (e) { S.esito = e.message; S.pro = null; }
   S.f = S.pro ? daPro(S.pro) : vuoto(email);
   // piste in cui si può lavorare: quelle pubblicate su keipaddock.com, più quelle che la scheda ha già
   try {
@@ -46,17 +51,17 @@ async function salva(c) {
   const f = S.f; S.ok = false;
   const err = (t) => { S.esito = t; c.ridisegna(); };
   if (!f.nome.trim()) return err('Scrivi il nome.');
-  if (f.telefono.replace(/\D/g, '').length < 6) return err('Scrivi il telefono: lo vede solo KeiPaddock.');
+  if (!S.pid && f.telefono.replace(/\D/g, '').length < 6) return err('Scrivi il telefono: lo vede solo KeiPaddock.');
   if (!f.consenso) return err('Serve il consenso al trattamento dei dati.');
   const servizi = f.servizi.filter(s => String(s.nome).trim() || String(s.prezzo).trim());
   if (servizi.some(s => !String(s.nome).trim() || !/^\d{1,4}([.,]\d{1,2})?$/.test(String(s.prezzo).trim()))) return err('Ogni servizio ha un nome e un prezzo (0 se è compreso).');
   if (S.invio) return; S.invio = true; S.esito = 'Salvo…'; c.ridisegna();
   const d = { ...f, servizi: servizi.map(s => ({ ...s, prezzo: String(s.prezzo).trim() })), palmares: f.palmares.filter(x => String(x.titolo).trim()) };
-  let r; try { r = await rpc('professionista_salva_mio', { d }); } catch (e) { r = { ok: false, motivo: e.message }; }
+  let r; try { r = await (S.pid ? rpc('professionista_modifica', { p_id: S.pid, d: { ...d, ...(S.pro.aggiornato ? { aggiornato: S.pro.aggiornato } : {}) } }) : rpc('professionista_salva_mio', { d })); } catch (e) { r = { ok: false, motivo: e.message }; }
   S.invio = false;
   if (!r || !r.ok) return err((r && r.motivo) || 'Salvataggio non riuscito');
-  S.ok = true; S.esito = r.nuovo ? 'Affiliazione inviata: la Direzione KeiPaddock la controlla. Intanto carica foto e logo.' : 'Salvato: la tua pagina pubblica è già aggiornata.';
-  try { S.pro = await rpc('professionista_mio'); S.f = daPro(S.pro); } catch { /* resta il modulo */ }
+  S.ok = true; S.esito = r.nuovo ? 'Affiliazione inviata: la Direzione KeiPaddock la controlla. Intanto carica foto e logo.' : 'Salvato: la pagina pubblica è già aggiornata.';
+  try { S.pro = await leggi(); S.f = daPro(S.pro); } catch { /* resta il modulo */ }
   c.ridisegna(); c.cambiata && c.cambiata();
 }
 async function riduci(file) {
@@ -71,8 +76,8 @@ async function caricaFoto(c, files, logo) {
     if (!reale()) throw new Error('Nella demo le foto non si caricano');
     const t = await RM.tokenFresco(); if (!t || !S.pro) throw new Error('Accedi di nuovo');
     for (const fl of [...files].slice(0, logo ? 1 : 10 - S.f.foto.length)) {
-      const nome = S.pro.id + '/' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + '.jpg';
-      const r = await fetch(CONFIG.supabase.url + '/storage/v1/object/professionisti/' + nome, { method: 'POST', headers: { apikey: CONFIG.supabase.chiave, Authorization: 'Bearer ' + t, 'Content-Type': 'image/jpeg', 'x-upsert': 'true' }, body: await riduci(fl) });
+      const nome = S.pro.id + '/' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + (logo ? '.png' : '.jpg');
+      const r = await fetch(CONFIG.supabase.url + '/storage/v1/object/professionisti/' + nome, { method: 'POST', headers: { apikey: CONFIG.supabase.chiave, Authorization: 'Bearer ' + t, 'Content-Type': logo ? 'image/png' : 'image/jpeg' }, body: await (logo ? logoPng(fl) : riduci(fl)) });
       if (!r.ok) throw new Error('Foto non caricata (' + r.status + ')');
       const u = CONFIG.supabase.url + '/storage/v1/object/public/professionisti/' + nome; if (logo) S.f.logo = u; else S.f.foto.push(u);
     }
@@ -81,8 +86,10 @@ async function caricaFoto(c, files, logo) {
 }
 
 /** La pagina «La tua pagina»: la stessa di keipaddock.com/#/area-pro, nel Manager. */
-export function vSchedaPro(c, email, solo) {   // solo: 'profilo' | 'servizi' (gestionale del professionista); senza, tutto (affiliazione)
+export function vSchedaPro(c, email, solo, pid = null) {   // solo: 'profilo' | 'servizi' (gestionale del professionista); senza, tutto (affiliazione)
+  if (S.pid !== pid) { azzeraScheda(); S.pid = pid; }   // la Direzione apre quella di un altro
   if (!S.carico) carica(c, email);
+  if (pid && S.carico && !S.pro && S.esito) return [h('p', { class: 'errore', role: 'alert' }, 'Scheda non letta: ' + S.esito)];
   if (!S.f) return [h('p', { role: 'status' }, 'Carico la tua scheda…')];
   const f = S.f, p = S.pro, st = p && STATI[p.stato], rd = () => c.ridisegna();
   const campo = (k, et, tipo, ac) => h('div', { class: 'campo' }, h('label', { for: 'sp-' + k }, et), h('input', { id: 'sp-' + k, type: tipo || 'text', autocomplete: ac || null, value: f[k] || '', onInput: e => { f[k] = e.target.value; } }));

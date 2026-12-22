@@ -916,6 +916,15 @@ export async function creaProfessionista(sessione, d) {   // PRO-DIR-01 (demo, i
     stato: 'Approvato', creato: new Date().toISOString() });
   return { ok: true, id };
 }
+export async function modificaProfessionista(sessione, id, d) {   // PRO-MODIFICA-01 (demo, in memoria)
+  const p = PRO_D.find(x => x.id === id); if (!p) return { ok: false, motivo: 'Professionista non trovato' };
+  if (String(d.nome || '').trim().length < 2) return { ok: false, motivo: 'Scrivi il nome (2-80 caratteri)' };
+  if (d.sito && !/^https:\/\/\S{3,200}$/.test(d.sito)) return { ok: false, motivo: 'Il sito deve cominciare con https://' };
+  Object.assign(p, d, { servizi: d.servizi.map((x, i) => ({ id: 's' + i, descrizione: '', per: 'tutti', capacitaGiorno: 5, ...x, prezzo: Number(String(x.prezzo).replace(',', '.')) })) });
+  return { ok: true, id };
+}
+export async function collegaProfessionista(sessione, id, email) { const p = PRO_D.find(x => x.id === id); p.account = email || null; return { ok: true }; }
+export async function caricaLogoProfessionista(sessione, id, blob) { return URL.createObjectURL(blob); }
 export async function rimuoviProfessionista(sessione, id, motivo) {
   if (!String(motivo || '').trim()) return { ok: false, motivo: 'Scrivi il motivo' };
   const i = PRO_D.findIndex(x => x.id === id); if (i < 0) return { ok: false, motivo: 'Professionista non trovato' };

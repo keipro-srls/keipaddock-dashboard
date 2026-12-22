@@ -4,6 +4,7 @@
 import { h, icona, ICONE } from '../../core/ui.js';
 import { AREA } from './area.js';
 import { vSchedaPro } from './scheda-pro.js';
+import { vCalendarioPro } from './calendario-pro.js';
 
 const G = {
   pro: { fn: 'area_pro', nome: 'Professionista', titolo: 'Area Professionista',
@@ -18,12 +19,13 @@ const G = {
 };
 let menuAperto = false;
 
-function corpo(tipo, sez, d, c, email) {
+function corpo(tipo, sez, d, c, email, pid, base) {
   const A = AREA;
   if (tipo === 'pro') {
-    if (sez === 'pagina') return vSchedaPro(c, email, 'profilo');
-    if (sez === 'servizi') return vSchedaPro(c, email, 'servizi');
-    return A.vPro(d, { oggi: ['stato', 'numeri', 'prossime'], calendario: ['calendario'], guadagni: ['guadagni', 'visite'], contratto: ['contratto', 'documenti'] }[sez] || ['stato', 'numeri', 'prossime']);
+    if (sez === 'pagina') return vSchedaPro(c, email, 'profilo', pid);
+    if (sez === 'servizi') return vSchedaPro(c, email, 'servizi', pid);
+    if (sez === 'calendario') return vCalendarioPro(c, pid);
+    return A.vPro(d, { oggi: ['stato', 'numeri', 'prossime'], guadagni: ['guadagni', 'visite'], contratto: ['contratto', 'documenti'] }[sez] || ['stato', 'numeri', 'prossime'], base);
   }
   if (tipo === 'scout') return A.vScout(d, true, c, { oggi: ['stato', 'numeri'], piste: ['piste'], segnala: ['segnala'], commissioni: ['numeri', 'commissioni'], accordo: ['accordo'], documenti: ['documenti'] }[sez] || ['stato', 'numeri']);
   return A.vKartlabber(d, { oggi: ['stato', 'numeri'], piloti: ['piloti'], pagamenti: ['pagamenti'] }[sez] || ['stato', 'numeri']);
@@ -31,17 +33,19 @@ function corpo(tipo, sez, d, c, email) {
 
 /** #/pro/<scheda> · #/scout/<scheda> · #/kartlabber/<scheda> */
 export function renderGestionale({ tipo, parti, sessione, ridisegna, esci, logo, banda }) {
-  const g = G[tipo], tutte = [...g.schede, ...g.menu], sez = tutte.some(([k]) => k === parti[1]) ? parti[1] : 'oggi';
-  const c = { ridisegna, cambiata: () => { delete AREA.ST.dati[tipo]; } };
-  AREA.carica(tipo, g.fn, {}, c);
-  const d = AREA.ST.dati[tipo];
+  // #/pro/di/<id>/<scheda>: la Direzione apre il gestionale di un professionista, come fa con le piste (il permesso lo dà il database)
+  const pid = tipo === 'pro' && parti[1] === 'di' && parti[2] ? parti[2] : null, base = '#/' + tipo + '/' + (pid ? 'di/' + encodeURIComponent(pid) + '/' : ''), chiesta = pid ? parti[3] : parti[1];
+  const g = G[tipo], tutte = [...g.schede, ...g.menu], sez = tutte.some(([k]) => k === chiesta) ? chiesta : 'oggi';
+  const kd = pid ? 'tutti:pro:' + pid : tipo, c = { ridisegna, cambiata: () => { delete AREA.ST.dati[kd]; } };
+  AREA.carica(kd, pid ? 'area_pro_di' : g.fn, pid ? { p_id: pid } : {}, c);
+  const d = AREA.ST.dati[kd];
   const titolo = (tutte.find(([k]) => k === sez) || [])[1];
   const nome = d && !d.errore ? (tipo === 'pro' ? (d.scheda || {}).nome : tipo === 'scout' ? (d.scheda || {}).nome : d.nome) : '';
   const slug = tipo === 'pro' && d && d.scheda && d.scheda.stato === 'Approvato' && d.scheda.slug;
   const chiudi = () => { menuAperto = false; };
   const testata = h('header', { class: 'host-testa' },
-    h('a', { class: 'host-logo', href: '#/' + tipo + '/oggi', 'aria-label': 'KeiPaddock Manager, Oggi' }, h('img', { src: logo, alt: 'KeiPaddock', width: 153, height: 22 }), h('span', null, 'Manager')),
-    h('nav', { class: 'host-schede', 'aria-label': 'Sezioni principali' }, g.schede.map(([k, t]) => h('a', { href: '#/' + tipo + '/' + k, 'aria-current': sez === k ? 'page' : null, 'data-scheda-g': k }, t))),
+    h('a', { class: 'host-logo', href: base + 'oggi', 'aria-label': 'KeiPaddock Manager, Oggi' }, h('img', { src: logo, alt: 'KeiPaddock', width: 153, height: 22 }), h('span', null, 'Manager')),
+    h('nav', { class: 'host-schede', 'aria-label': 'Sezioni principali' }, g.schede.map(([k, t]) => h('a', { href: base + k, 'aria-current': sez === k ? 'page' : null, 'data-scheda-g': k }, t))),
     h('div', { class: 'host-destra' }, h('span', { class: 'host-pista-nome' }, nome || g.nome),
       slug ? h('a', { class: 'host-mostra', href: 'https://keipaddock.com/#/professionisti/' + slug, target: '_blank', rel: 'noopener', 'data-vedi-pagina': '' }, 'Vedi la pagina') : null,
       h('button', { class: 'host-menu-btn', type: 'button', 'aria-label': 'Menu', 'aria-haspopup': 'dialog', 'aria-expanded': String(menuAperto), 'data-host-menu': '', onClick: () => { menuAperto = !menuAperto; ridisegna(); } },
@@ -49,17 +53,18 @@ export function renderGestionale({ tipo, parti, sessione, ridisegna, esci, logo,
   const menu = menuAperto ? h('div', { class: 'host-velo', onClick: e => { if (e.target === e.currentTarget) { chiudi(); ridisegna(); } } },
     h('aside', { class: 'host-menu', role: 'dialog', 'aria-label': 'Menu' },
       h('div', { class: 'host-menu-testa' }, h('h2', null, g.titolo), h('button', { class: 'host-chiudi', type: 'button', 'aria-label': 'Chiudi il menu', onClick: () => { chiudi(); ridisegna(); } }, '✕')),
-      h('nav', { class: 'host-voci', 'aria-label': 'Altre sezioni' }, [...g.schede, ...g.menu].map(([k, t, ic]) => h('a', { class: 'host-voce', href: '#/' + tipo + '/' + k, 'aria-current': sez === k ? 'page' : null, onClick: chiudi, 'data-voce-g': k }, icona(ic, 22), h('span', null, t)))),
+      h('nav', { class: 'host-voci', 'aria-label': 'Altre sezioni' }, [...g.schede, ...g.menu].map(([k, t, ic]) => h('a', { class: 'host-voce', href: base + k, 'aria-current': sez === k ? 'page' : null, onClick: chiudi, 'data-voce-g': k }, icona(ic, 22), h('span', null, t)))),
       h('div', { class: 'host-fondo' },
         h('a', { class: 'host-voce', href: '#/area', onClick: chiudi, 'data-cambia': '' }, icona('M4 7h13l-3-3M20 17H7l3 3', 22), h('span', null, 'Cambia area')),
         h('button', { class: 'host-voce', type: 'button', onClick: () => { chiudi(); esci(); } }, icona(ICONE.esci, 22), h('span', null, 'Esci'))))) : null;
   const contenuto = !d ? [h('p', { role: 'status' }, 'Carico…')]
     : d.errore ? [h('p', { class: 'errore', role: 'alert' }, 'Non riesco a leggere i tuoi dati: ' + d.errore), h('p', null, h('a', { href: '#/area' }, 'Torna alla scelta'))]
-    : corpo(tipo, sez, d, c, sessione.nome);
+    : corpo(tipo, sez, d, c, sessione.nome, pid, base);
   const basso = h('nav', { class: 'host-basso', 'aria-label': 'Sezioni principali' },
-    g.schede.map(([k, t, ic]) => h('a', { href: '#/' + tipo + '/' + k, 'aria-current': sez === k ? 'page' : null }, icona(ic, 22), t)),
+    g.schede.map(([k, t, ic]) => h('a', { href: base + k, 'aria-current': sez === k ? 'page' : null }, icona(ic, 22), t)),
     h('button', { type: 'button', 'data-host-menu': '', onClick: () => { menuAperto = true; ridisegna(); } }, icona('M3 6h18M3 12h18M3 18h18', 22, { spessore: '2' }), 'Menu'));
   document.body.classList.add('host');
   return [banda, h('a', { class: 'vh', href: '#contenuto' }, 'Vai al contenuto'), testata,
-    h('main', { class: 'host-pagina pagina ar-g', id: 'contenuto', tabindex: '-1', 'data-voce': sez, 'data-gestionale': tipo }, h('h1', { class: 'ar-g-tit' }, titolo), ...contenuto), basso, menu].filter(Boolean);
+    h('main', { class: 'host-pagina pagina ar-g', id: 'contenuto', tabindex: '-1', 'data-voce': sez, 'data-gestionale': tipo }, pid ? h('p', { class: 'ar-prova', 'data-per-conto': '' }, 'Stai modificando la scheda di ' + (nome || 'un professionista') + '. ', h('a', { href: '#/area/tutti/pro/' + encodeURIComponent(pid) }, 'Torna all’elenco')) : null,
+      h('h1', { class: 'ar-g-tit' }, titolo), ...contenuto), basso, menu].filter(Boolean);
 }
