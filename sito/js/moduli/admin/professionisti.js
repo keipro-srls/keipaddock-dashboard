@@ -2,52 +2,50 @@
 // Meccanici, team, coach e fotografi si affiliano da keipaddock.com; qui la Direzione li approva, rifiuta o sospende (con il motivo).
 // Il database (keipaddock.professionisti_direzione, professionista_decidi) rifiuta chi non è Direzione o Amministratore.
 import { h, conferma } from '../../core/ui.js';
-import * as L from '../../core/kartlab-lettura.js';
 import { logoPng } from '../../core/logo-png.js';
 import { vCalendarioPro } from '../area/calendario-pro.js';
 import { vPrenotazioniPro, azzeraPrenotazioni } from '../area/prenotazioni-pro.js';
+import { scegliPiste, statoPiste } from '../area/scegli-piste.js';
 import { testa } from './_kp.js';
+import { attivita, nomiAttivita, cambiaAttivita } from '../../core/attivita.js';
 
 const TIPI = { meccanico: 'Meccanico', preparatore: 'Motorista e preparatore', team: 'Team', coach: 'Coach', foto: 'Foto e video' };
 const eur = (v) => (Number.isInteger(Number(v)) ? String(Number(v)) : Number(v).toFixed(2).replace('.', ',')) + ' €';
+/** PIU-ATTIVITA-01: le attività si scelgono con le spunte, anche più di una. */
+const spunteAttivita = (c, d) => h('fieldset', { 'data-attivita': '', stile: 'border:0;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:4px 16px' }, h('legend', { stile: 'margin-bottom:6px' }, 'Che cosa fa (anche più di una)'),
+  Object.entries(TIPI).map(([k, t]) => h('label', { stile: 'display:flex;gap:8px;align-items:center;min-height:44px' },
+    h('input', { type: 'checkbox', value: k, checked: d.attivita.includes(k) ? true : null, onChange: (e) => { d.attivita = cambiaAttivita(d.attivita, k); e.target.checked = d.attivita.includes(k); } }), t)));
 let ultimo = '';
 // PRO-DIR-01 (Salvo, 13/12/2026 11:05: «devo avere la possibilità di creare e rimuovere i professionisti»)
-const nuovo = { aperto: false, err: '', piste: null, inCorso: false, d: { tipo: 'meccanico', nome: '', telefono: '', email: '', zona: '', regione: 'Sicilia', descrizione: '', piste: [], servizio: '', prezzo: '', unita: 'a prenotazione' } };
-function pisteAttive(c) {
-  if (nuovo.piste || nuovo.inCorso) return nuovo.piste;
-  if (L.stato() !== 'pronta') { nuovo.piste = [{ id: 'demo-1', nome: 'Circuito di esempio' }]; return nuovo.piste; }
-  nuovo.inCorso = true;
-  L.leggiTabella('comune.circuiti', 'id,nome,stato', 'nome.asc').then(l => { nuovo.piste = (l || []).filter(x => x.stato === 'attivo'); nuovo.inCorso = false; c.ridisegna(); },
-    () => { nuovo.piste = []; nuovo.inCorso = false; c.ridisegna(); });
-  return null;
+const nuovo = { aperto: false, err: '', piste: null, cerca: statoPiste(), inCorso: false, d: { attivita: ['meccanico'], nome: '', telefono: '', email: '', zona: '', regione: 'Sicilia', descrizione: '', piste: [], servizio: '', prezzo: '', unita: 'a prenotazione' } };
+/** PISTE-SCELTE-01: tutte le piste del catalogo, non solo quelle prenotabili; lette una volta sola. */
+function piste(c, scelte, note, stato) {
+  const leggi = () => { nuovo.piste = null; nuovo.inCorso = true; c.F.pisteDaScegliere().then(l => { nuovo.piste = l || []; }, () => { nuovo.piste = false; }).then(() => { nuovo.inCorso = false; c.ridisegna(); }); };
+  if (nuovo.piste === null && !nuovo.inCorso) leggi();
+  return h('fieldset', { stile: 'border:0;padding:0;margin:0' }, h('legend', { stile: 'margin-bottom:6px' }, 'Piste dove lavora'), scegliPiste({ elenco: nuovo.piste, scelte, note, stato, riprova: () => { leggi(); c.ridisegna(); } }));
 }
 function formNuovo(c) {
   const d = nuovo.d;
   const campo = (et, k, tipo = 'text', extra = {}) => h('label', { class: 'campo', stile: 'display:flex;flex-direction:column;gap:4px' }, h('span', null, et),
     h('input', { type: tipo, value: d[k], 'data-campo': k, onInput: (e) => { d[k] = e.target.value; }, ...extra }));
-  const piste = pisteAttive(c);
   const salva = async () => {
     nuovo.err = '';
     const servizi = d.servizio.trim() ? [{ nome: d.servizio.trim(), prezzo: String(d.prezzo || '').trim(), unita: d.unita }] : [];
-    const r = await c.F.creaProfessionista(c.sessione, { tipo: d.tipo, nome: d.nome, telefono: d.telefono, email: d.email, zona: d.zona, regione: d.regione, descrizione: d.descrizione, piste: d.piste, servizi });
+    const r = await c.F.creaProfessionista(c.sessione, { attivita: d.attivita, nome: d.nome, telefono: d.telefono, email: d.email, zona: d.zona, regione: d.regione, descrizione: d.descrizione, piste: d.piste, servizi });
     if (r && r.ok) { ultimo = '«' + d.nome.trim() + '»: creato e affiliato'; nuovo.aperto = false; nuovo.d = { ...nuovo.d, nome: '', telefono: '', email: '', zona: '', descrizione: '', piste: [], servizio: '', prezzo: '' }; }
     else nuovo.err = (r && r.motivo) || 'Non salvato';
     c.ridisegna();
   };
   return h('section', { 'data-nuovo-pro': '1', stile: 'display:flex;flex-direction:column;gap:10px;padding:16px;border-radius:16px;background:var(--card,#fff);box-shadow:0 1px 3px rgba(0,0,0,.06)' },
     h('h2', { stile: 'font-size:20px;margin:0' }, 'Nuovo professionista'),
-    h('p', { class: 'testo2', stile: 'margin:0' }, 'Nasce già approvato e compare su keipaddock.com nelle piste scelte. Telefono e mail li vede solo KeiPRO.'),
-    h('label', { class: 'campo', stile: 'display:flex;flex-direction:column;gap:4px' }, h('span', null, 'Che cosa fa'),
-      h('select', { 'data-campo': 'tipo', onChange: (e) => { d.tipo = e.target.value; } }, Object.entries(TIPI).map(([k, t]) => h('option', { value: k, selected: d.tipo === k ? true : null }, t)))),
+    h('p', { class: 'testo2', stile: 'margin:0' }, 'Nasce già approvato e compare su keipaddock.com. Telefono e mail li vede solo KeiPRO.'),
+    spunteAttivita(c, d),
     campo('Nome o nome del team', 'nome', 'text', { maxlength: 80, required: true }),
     h('div', { stile: 'display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px' },
       campo('Telefono', 'telefono', 'tel'), campo('Mail', 'email', 'email'), campo('Zona (città)', 'zona'), campo('Regione', 'regione')),
     h('label', { class: 'campo', stile: 'display:flex;flex-direction:column;gap:4px' }, h('span', null, 'Descrizione (facoltativa)'),
       h('textarea', { 'data-campo': 'descrizione', maxlength: 600, onInput: (e) => { d.descrizione = e.target.value; } }, d.descrizione)),
-    h('fieldset', { stile: 'border:0;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:12px' }, h('legend', { stile: 'margin-bottom:6px' }, 'Piste dove lavora'),
-      piste === null ? h('span', { class: 'testo2' }, 'Carico le piste…') : piste.length ? piste.map(p => h('label', { stile: 'display:flex;gap:6px;align-items:center' },
-        h('input', { type: 'checkbox', value: p.id, checked: d.piste.includes(p.id) ? true : null, onChange: (e) => { d.piste = e.target.checked ? [...d.piste, p.id] : d.piste.filter(x => x !== p.id); } }), p.nome))
-        : h('span', { class: 'testo2' }, 'Nessuna pista visibile su KeiPaddock.')),
+    piste(c, d.piste, [], nuovo.cerca),
     h('div', { stile: 'display:grid;grid-template-columns:2fr 1fr 1fr;gap:10px' },
       campo('Servizio (facoltativo, es. Assistenza per la giornata)', 'servizio'), campo('Prezzo €', 'prezzo', 'text', { inputmode: 'decimal' }),
       h('label', { class: 'campo', stile: 'display:flex;flex-direction:column;gap:4px' }, h('span', null, 'Si paga'),
@@ -57,17 +55,16 @@ function formNuovo(c) {
       h('button', { class: 'btn pieno', type: 'button', 'data-crea-pro': '1', onClick: salva }, 'Crea professionista')));
 }
 // PRO-MODIFICA-01 (Salvo, 22/12/2026: «prk e beccaria dove aggiorno i dati?»): la scheda si modifica da qui, logo compreso
-const mod = { id: null, d: null, err: '', logo: '', invio: false };
+const mod = { cerca: statoPiste(), id: null, d: null, err: '', logo: '', invio: false };
 function apriModifica(c, p) {
-  Object.assign(mod, { id: p.id, err: '', logo: '', invio: false, d: { tipo: p.tipo, nome: p.nome, telefono: p.telefono || '', email: p.email || '', zona: p.zona || '', regione: p.regione || '', descrizione: p.descrizione || '',
-    sito: p.sito || '', instagram: p.instagram || '', account: p.account || '', logo: p.logo || null, piste: (p.piste || []).slice(), servizi: (p.servizi || []).map(s => ({ ...s, prezzo: String(s.prezzo ?? '').replace('.', ',') })), ...(p.aggiornato ? { aggiornato: p.aggiornato } : {}) } });
+  Object.assign(mod, { cerca: statoPiste(), id: p.id, err: '', logo: '', invio: false, d: { attivita: attivita(p).slice(), nome: p.nome, telefono: p.telefono || '', email: p.email || '', zona: p.zona || '', regione: p.regione || '', descrizione: p.descrizione || '',
+    sito: p.sito || '', instagram: p.instagram || '', account: p.account || '', logo: p.logo || null, piste: (p.piste_dettaglio || []).map(x => x.id), servizi: (p.servizi || []).map(s => ({ ...s, prezzo: String(s.prezzo ?? '').replace('.', ','), descrizione: s.descrizione || '', capacitaGiorno: String(s.capacitaGiorno ?? '') })), ...(p.aggiornato ? { aggiornato: p.aggiornato } : {}) } });
   cal.id = null; ultimo = ''; c.ridisegna();
 }
 function formModifica(c, p) {
   const d = mod.d, col = 'display:flex;flex-direction:column;gap:4px', griglia = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px';
   const campo = (et, o, k, tipo = 'text', extra = {}) => h('label', { class: 'campo', stile: col }, h('span', null, et), h('input', { type: tipo, value: o[k], 'data-campo': k, onInput: (e) => { o[k] = e.target.value; }, ...extra }));
   const scelta = (et, o, k, voci) => h('label', { class: 'campo', stile: col }, h('span', null, et), h('select', { 'data-campo': k, onChange: (e) => { o[k] = e.target.value; } }, voci.map(([v, t]) => h('option', { value: v, selected: o[k] === v ? true : null }, t))));
-  const attive = pisteAttive(c), piste = attive && [...attive, ...(p.piste_dettaglio || []).filter(x => x.id && !attive.some(y => y.id === x.id))];
   const chiudi = () => { mod.id = null; mod.d = null; c.ridisegna(); };
   const cambiaLogo = async (file) => {
     mod.logo = 'Carico il logo…'; c.ridisegna();
@@ -98,24 +95,23 @@ function formModifica(c, p) {
       h('label', { class: 'btn' }, d.logo ? 'Cambia logo' : 'Carica logo', h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,image/svg+xml', 'data-logo-pro': '', hidden: true, onChange: (e) => { if (e.target.files.length) cambiaLogo(e.target.files[0]); } })),
       d.logo ? h('button', { class: 'btn-testo', type: 'button', onClick: () => { d.logo = null; mod.logo = ''; c.ridisegna(); } }, 'Togli') : null,
       mod.logo ? h('span', { class: 'testo2', role: 'status' }, mod.logo) : null),
-    h('div', { stile: griglia }, campo('Nome', d, 'nome', 'text', { maxlength: 80 }), scelta('Che cosa fa', d, 'tipo', Object.entries(TIPI)), campo('Città o zona', d, 'zona'), campo('Regione', d, 'regione'),
+    spunteAttivita(c, d),
+    h('div', { stile: griglia }, campo('Nome', d, 'nome', 'text', { maxlength: 80 }), campo('Città o zona', d, 'zona'), campo('Regione', d, 'regione'),
       campo('Telefono', d, 'telefono', 'tel'), campo('Mail', d, 'email', 'email'), campo('Sito (https://…)', d, 'sito', 'url'), campo('Instagram, solo il nome', d, 'instagram')),
     h('div', null, campo('Account con cui entra nel suo gestionale (mail registrata su keipaddock.com)', d, 'account', 'email'), h('p', { class: 'testo2', stile: 'margin:4px 0 0' }, 'Con l’account cambia da solo la sua pagina e il suo calendario. Vuoto: nessun accesso.')),
     h('label', { class: 'campo', stile: col }, h('span', null, 'Descrizione'), h('textarea', { 'data-campo': 'descrizione', maxlength: 600, stile: 'min-height:88px;padding:10px 12px', onInput: (e) => { d.descrizione = e.target.value; } }, d.descrizione)),
-    h('fieldset', { stile: 'border:0;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:12px' }, h('legend', { stile: 'margin-bottom:6px' }, 'Piste dove lavora'),
-      piste === null ? h('span', { class: 'testo2' }, 'Carico le piste…') : piste.length ? piste.map(x => h('label', { stile: 'display:flex;gap:6px;align-items:center' },
-        h('input', { type: 'checkbox', value: x.id, checked: d.piste.includes(x.id) ? true : null, onChange: (e) => { d.piste = e.target.checked ? [...d.piste, x.id] : d.piste.filter(y => y !== x.id); } }), x.nome))
-        : h('span', { class: 'testo2' }, 'Nessuna pista visibile su KeiPaddock.')),
+    piste(c, d.piste, p.piste_dettaglio || [], mod.cerca),
     h('div', { stile: 'display:flex;flex-direction:column;gap:10px' }, h('span', null, 'Servizi'),
       d.servizi.map((s, i) => h('div', { 'data-servizio': String(i), stile: griglia + ';align-items:end' }, campo('Servizio', s, 'nome', 'text', { maxlength: 60 }), campo('Prezzo €', s, 'prezzo', 'text', { inputmode: 'decimal' }),
-        scelta('Si paga', s, 'unita', [['a prenotazione', 'a prenotazione'], ['a pilota', 'a pilota']]), h('button', { class: 'btn-testo', type: 'button', onClick: () => { d.servizi.splice(i, 1); c.ridisegna(); } }, 'Togli il servizio'))),
-      d.servizi.length < 12 ? h('div', null, h('button', { class: 'btn', type: 'button', 'data-piu-servizio': '', onClick: () => { d.servizi.push({ nome: '', prezzo: '', unita: 'a prenotazione' }); c.ridisegna(); } }, 'Aggiungi un servizio')) : null),
+        scelta('Si paga', s, 'unita', [['a prenotazione', 'a prenotazione'], ['a pilota', 'a pilota']]), campo('Quanti al giorno', s, 'capacitaGiorno', 'text', { inputmode: 'numeric' }), h('label', { class: 'campo', stile: col + ';grid-column:1/-1' }, h('span', null, 'Cosa comprende (facoltativo)'), h('textarea', { 'data-campo': 'descrizione', maxlength: 400, rows: 3, onInput: (e) => { s.descrizione = e.target.value; } }, s.descrizione || '')),
+        h('button', { class: 'btn-testo', type: 'button', onClick: () => { d.servizi.splice(i, 1); c.ridisegna(); } }, 'Togli il servizio'))),
+      d.servizi.length < 12 ? h('div', null, h('button', { class: 'btn', type: 'button', 'data-piu-servizio': '', onClick: () => { d.servizi.push({ nome: '', prezzo: '', unita: 'a prenotazione', descrizione: '', capacitaGiorno: '1' }); c.ridisegna(); } }, 'Aggiungi un servizio')) : null),
     mod.err ? h('p', { role: 'alert', class: 'nota-ruolo' }, mod.err) : null,
     h('div', { stile: 'display:flex;gap:8px' }, h('button', { class: 'btn', type: 'button', onClick: chiudi }, 'Annulla'),
       h('button', { class: 'btn pieno', type: 'button', 'data-salva-modifica': '', disabled: mod.invio ? true : null, onClick: salva }, mod.invio ? 'Salvo…' : 'Salva')));
 }
 function rimuovi(c, p) {
-  return conferma({ titolo: 'Rimuovere «' + p.nome + '»?', etichetta: 'Rimuovi', azione: (TIPI[p.tipo] || p.tipo) + ' · ' + p.nome, perimetro: 'KeiPaddock · professionisti',
+  return conferma({ titolo: 'Rimuovere «' + p.nome + '»?', etichetta: 'Rimuovi', azione: nomiAttivita(p, TIPI) + ' · ' + p.nome, perimetro: 'KeiPaddock · professionisti',
     conseguenze: ['Sparisce da keipaddock.com, dalle piste e da questo elenco; le prenotazioni già fatte restano.', 'La scheda intera resta nel registro con il motivo: si può ricreare.'],
     responsabilita: 'Direzione', campoMotivo: 'Motivo' }).then(async r => {
     if (!r) return;
@@ -128,8 +124,8 @@ function rimuovi(c, p) {
 function decidi(c, p, stato) {
   const serveMotivo = stato === 'Rifiutato' || stato === 'Sospeso';
   const parola = { Approvato: p.stato === 'In attesa' ? 'Approvare' : 'Riattivare', Rifiutato: 'Rifiutare', Sospeso: 'Sospendere' }[stato];
-  return conferma({ titolo: parola + ' «' + p.nome + '»?', etichetta: { Approvare: 'Approva', Riattivare: 'Riattiva', Rifiutare: 'Rifiuta', Sospendere: 'Sospendi' }[parola], azione: (TIPI[p.tipo] || p.tipo) + ' · ' + p.nome, perimetro: 'KeiPaddock · professionisti',
-    conseguenze: [stato === 'Approvato' ? 'Compare su keipaddock.com e nelle piste che ha scelto; i piloti lo aggiungono alla prenotazione.' : 'Non compare più sul sito e non si prenota.', 'La decisione resta registrata con il tuo nome.'],
+  return conferma({ titolo: parola + ' «' + p.nome + '»?', etichetta: { Approvare: 'Approva', Riattivare: 'Riattiva', Rifiutare: 'Rifiuta', Sospendere: 'Sospendi' }[parola], azione: nomiAttivita(p, TIPI) + ' · ' + p.nome, perimetro: 'KeiPaddock · professionisti',
+    conseguenze: [stato === 'Approvato' ? 'Compare su keipaddock.com con le piste che ha scelto; i piloti gli chiedono la giornata.' : 'Non compare più sul sito e non si prenota.', 'La decisione resta registrata con il tuo nome.'],
     responsabilita: 'Direzione', campoMotivo: serveMotivo ? 'Motivo (lo legge il professionista)' : null }).then(async r => {
     if (!r) return;
     const e = await c.F.decidiProfessionista(c.sessione, p.id, stato, r.motivo || '');
@@ -158,7 +154,7 @@ function scheda(c, p) {
     : p.stato === 'Approvato' ? [b('Sospendi', 'Sospeso')] : [b('Riattiva', 'Approvato', true)];
   return h('article', { class: 'kp-scheda', 'data-pro': p.id, stile: 'display:flex;flex-direction:column;gap:6px;padding:16px;border-radius:16px;background:var(--card,#fff);box-shadow:0 1px 3px rgba(0,0,0,.06)' },
     h('div', { stile: 'display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap' }, h('b', { stile: 'font-size:17px' }, p.nome),
-      h('span', { class: 'testo2' }, [TIPI[p.tipo] || p.tipo, p.zona, p.regione].filter(Boolean).join(' · '))),
+      h('span', { class: 'testo2' }, [nomiAttivita(p, TIPI), p.zona, p.regione].filter(Boolean).join(' · '))),
     p.descrizione ? h('span', null, p.descrizione) : null,
     h('span', { class: 'testo2' }, [p.telefono, p.email].filter(Boolean).join(' · ') || 'Nessun contatto'),
     h('span', null, 'Piste: ' + ((p.piste_dettaglio || []).map(x => x.nome).join(', ') || 'nessuna scelta')),

@@ -613,6 +613,7 @@ export function richiestePiste() {
 export const statoRichiestaPista = (id, stato) => rpc('richiesta_pista_stato', { p_id: id, p_stato: stato }).then(() => caricaRichiestePiste()).then(() => notifica('richieste-piste'), () => {});
 // PRO-DIR-01 (Salvo 13/12 11:05): la Direzione crea e rimuove i professionisti
 const dopoPro = (r) => (r && r.ok ? caricaProfessionistiDirezione().then(() => { notifica('professionisti'); return r; }) : r);
+export const pisteDaScegliere = () => rpc('piste_da_scegliere');   // PISTE-SCELTE-01
 export const creaProfessionista = (sessione, d) => rpc('professionista_crea', { d }).then(dopoPro, e => ({ ok: false, motivo: e.message }));
 // PRO-MODIFICA-01 (Salvo 22/12/2026): la Direzione modifica la scheda e carica il logo nella cartella del professionista
 export const modificaProfessionista = (sessione, id, d) => rpc('professionista_modifica', { p_id: id, d }).then(dopoPro, e => ({ ok: false, motivo: e.message }));

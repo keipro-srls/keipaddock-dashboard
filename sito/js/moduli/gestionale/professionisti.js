@@ -2,6 +2,7 @@
 // Si devono affiliare a noi ed avere una loro pagina manager»).
 // Meccanici, team, coach e fotografi si affiliano a KeiPRO da keipaddock.com e scelgono loro le piste dove lavorano; l'ok lo dà la Direzione.
 // Qui la pista vede chi lavora da lei, in sola lettura e senza contatti. Il pilota li aggiunge alla prenotazione e li paga in pista, a loro.
+import { nomiAttivita } from '../../core/attivita.js';
 import { h } from '../../core/ui.js';
 import { testata } from './_voce.js';
 
@@ -17,7 +18,7 @@ const eur = (v) => (Number.isInteger(Number(v)) ? String(Number(v)) : Number(v).
 function scheda(p) {
   return h('article', { stile: S.scheda, 'data-pro': p.id },
     h('div', { stile: 'display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:baseline' },
-      h('b', { stile: 'font-size:19px' }, p.nome), h('span', { stile: 'font-size:15px;color:#636366' }, (TIPI[p.tipo] || p.tipo) + (p.zona ? ' · ' + p.zona : ''))),
+      h('b', { stile: 'font-size:19px' }, p.nome), h('span', { stile: 'font-size:15px;color:#636366' }, nomiAttivita(p, TIPI) + (p.zona ? ' · ' + p.zona : ''))),
     p.descrizione ? h('span', { stile: 'font-size:16px' }, p.descrizione) : null,
     ...(p.servizi || []).map(s => h('span', { stile: 'font-size:16px;color:#3A3A3C' }, s.nome + ' · ' + eur(s.prezzo) + ' ' + s.unita + ' · ' + (PER[s.per] || 'tutti') + ' · ' + s.capacitaGiorno + ' al giorno')),
     p.slug ? h('a', { href: 'https://keipaddock.com/nuovo/#pro-' + p.slug, target: '_blank', rel: 'noopener', stile: 'font-size:15px' }, 'Pagina su keipaddock.com') : null);

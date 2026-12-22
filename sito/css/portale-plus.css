@@ -313,6 +313,7 @@ body.ikm .gruppo-et{font-size:13px;color:var(--ink3);padding:16px 12px 6px}
 .cm-g:hover{background:var(--bg)}
 .cm-g:focus-visible{outline:2px solid var(--azione,#0071E3);outline-offset:-2px}
 .cm-g.chiuso{background:var(--card2,#EEF0F0)}
+.cm-g.chiuso:not(.passato):not(.fuori) .cm-num{color:var(--stop,#B42318);text-decoration:line-through}
 .cm-g.fuori .cm-num,.cm-g.fuori .cm-voce,.cm-g.passato .cm-voce{opacity:.5}
 .cm-num{font-size:13px;color:var(--ink2);width:24px;height:24px;display:flex;align-items:center;justify-content:center;border-radius:50%}
 .cm-num.oggi{background:var(--ink);color:var(--surf);font-weight:700}

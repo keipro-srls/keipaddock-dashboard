@@ -2,6 +2,7 @@
 // Ogni funzione riceve la sessione e restituisce solo ciò che il perimetro consente (rifiuto predefinito).
 // È una simulazione delle regole RLS di supabase/migrations: nel prodotto la protezione vera è nel database.
 
+import { PISTE_DEMO } from '../dati/piste-demo.js';
 import * as D from '../dati/demo.js';
 import { contestoPartner, vedeSezioneAdmin, vedeDatiPersonaliAdmin, ruoloInternoValido } from './permessi.js';
 import { invalida, attribuzione, turniVenduti, VALIDE, valore as valoreB } from './motore.js';
@@ -897,7 +898,7 @@ const PRO_D = [
 ];
 export async function caricaProfessionisti(pid) { return professionisti(pid); }
 export const professionisti = (pid) => PRO_D.filter(p => p.stato === 'Approvato' && p.tutte).map(p => ({ ...p, telefono: undefined, email: undefined, piste: [{ id: pid, slug: 'pista', nome: 'Questa pista' }] }));
-export const professionistiDirezione = () => PRO_D.map(p => ({ ...p, piste_dettaglio: p.tutte ? [{ id: 'x', slug: 'triscina', nome: 'Triscina' }] : [] }));
+export const professionistiDirezione = () => PRO_D.map(p => ({ ...p, piste_dettaglio: p.scelte ? PISTE_DEMO.filter(x => p.scelte.includes(x.id)) : p.tutte ? [PISTE_DEMO[0]] : [] }));
 // ESPERIENZE-01 (demo)
 const RE_D = {};
 export function richiesteEsperienze(pid) { return RE_D[pid] || (RE_D[pid] = []); }
@@ -906,12 +907,14 @@ export async function statoRichiestaEsperienza(pid, id, stato) { const r = (RE_D
 const RP_D = [{ id: 1, creato: new Date().toISOString(), pista: 'Kartodromo d’esempio', citta: 'Ragusa', nome: 'Mario', contatto: '333 0000000', kart: 12, attivita: ['Noleggio'], nota: null, stato: 'Nuova' }];
 export const richiestePiste = () => RP_D;
 export async function statoRichiestaPista(id, stato) { const r = RP_D.find(x => x.id === id); if (r) r.stato = stato; }
+export const pisteDaScegliere = async () => PISTE_DEMO;
 export async function creaProfessionista(sessione, d) {   // PRO-DIR-01 (demo, in memoria)
-  if (!['meccanico', 'preparatore', 'team', 'coach', 'foto'].includes(d.tipo)) return { ok: false, motivo: 'Scegli il tipo' };
+  const att = d.attivita || [d.tipo];
+  if (!att.length || !att.every(k => ['meccanico', 'preparatore', 'team', 'coach', 'foto'].includes(k))) return { ok: false, motivo: 'Scegli il tipo' };
   if (String(d.nome || '').trim().length < 2) return { ok: false, motivo: 'Scrivi il nome (2-80 caratteri)' };
   if (!String(d.telefono || '').trim() && !String(d.email || '').trim()) return { ok: false, motivo: 'Serve almeno il telefono o la mail' };
   const id = 'pro-demo-' + (PRO_D.length + 1);
-  PRO_D.push({ id, slug: id, tipo: d.tipo, nome: d.nome.trim(), descrizione: d.descrizione || '', zona: d.zona || '', regione: d.regione || '', telefono: d.telefono || null, email: d.email || null,
+  PRO_D.push({ id, slug: id, tipo: att[0], attivita: att, scelte: d.piste, nome: d.nome.trim(), descrizione: d.descrizione || '', zona: d.zona || '', regione: d.regione || '', telefono: d.telefono || null, email: d.email || null,
     foto: [], logo: null, palmares: [], servizi: (d.servizi || []).map((x, i) => ({ id: 's' + i, descrizione: '', unita: 'a pilota', per: 'tutti', capacitaGiorno: 5, ...x, prezzo: Number(String(x.prezzo).replace(',', '.')) })),
     stato: 'Approvato', creato: new Date().toISOString() });
   return { ok: true, id };
@@ -920,7 +923,7 @@ export async function modificaProfessionista(sessione, id, d) {   // PRO-MODIFIC
   const p = PRO_D.find(x => x.id === id); if (!p) return { ok: false, motivo: 'Professionista non trovato' };
   if (String(d.nome || '').trim().length < 2) return { ok: false, motivo: 'Scrivi il nome (2-80 caratteri)' };
   if (d.sito && !/^https:\/\/\S{3,200}$/.test(d.sito)) return { ok: false, motivo: 'Il sito deve cominciare con https://' };
-  Object.assign(p, d, { servizi: d.servizi.map((x, i) => ({ id: 's' + i, descrizione: '', per: 'tutti', capacitaGiorno: 5, ...x, prezzo: Number(String(x.prezzo).replace(',', '.')) })) });
+  Object.assign(p, d, { ...(d.attivita ? { tipo: d.attivita[0] } : {}), ...(d.piste ? { scelte: d.piste } : {}), servizi: d.servizi.map((x, i) => ({ id: 's' + i, descrizione: '', per: 'tutti', capacitaGiorno: 5, ...x, prezzo: Number(String(x.prezzo).replace(',', '.')) })) });
   return { ok: true, id };
 }
 export async function collegaProfessionista(sessione, id, email) { const p = PRO_D.find(x => x.id === id); p.account = email || null; return { ok: true }; }
