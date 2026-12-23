@@ -7,11 +7,12 @@ import { AREA } from './area.js';
 import { vSchedaPro } from './scheda-pro.js';
 import { vCalendarioPro } from './calendario-pro.js';
 import { vPrenotazioniPro } from './prenotazioni-pro.js';
+import { vQuotaPro } from './quota-pro.js';
 
 const G = {
   pro: { fn: 'area_pro', nome: 'Professionista', titolo: 'Area Professionista',
     schede: [['oggi', 'Oggi', ICONE.home || 'M3 11 12 4l9 7v9h-6v-6H9v6H3z'], ['calendario', 'Calendario', 'M4 6h16v14H4zM4 10h16M9 3v4M15 3v4'], ['pagina', 'La tua pagina', 'M4 4h16v16H4zM8 9h8M8 13h8M8 17h5'], ['prenotazioni', 'Prenotazioni', ICONE.prenotazioni]],
-    menu: [['servizi', 'Servizi', 'M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z'], ['guadagni', 'Guadagni e visite', 'M4 19h16M7 16V9M12 16V5M17 16v-4'], ['contratto', 'Contratto e fatture', 'M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6']] },
+    menu: [['servizi', 'Servizi', 'M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z'], ['guadagni', 'Guadagni e visite', 'M4 19h16M7 16V9M12 16V5M17 16v-4'], ['quota', 'Quota', 'M3 6h18v12H3zM3 10h18M7 15h4'], ['contratto', 'Contratto e fatture', 'M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6']] },
   scout: { fn: 'area_scout', nome: 'Scout', titolo: 'Area Scout',
     schede: [['oggi', 'Oggi', 'M3 11 12 4l9 7v9h-6v-6H9v6H3z'], ['piste', 'Le tue piste', 'M4 19h16M6 15l4-8 4 5 4-7'], ['segnala', 'Segnala', 'M12 5v14M5 12h14'], ['commissioni', 'Commissioni', 'M4 19h16M7 16V9M12 16V5M17 16v-4']],
     menu: [['accordo', 'Il tuo accordo', 'M7 3h7l5 5v13H7zM14 3v5h5'], ['documenti', 'Documenti', 'M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6']] },
@@ -21,13 +22,14 @@ const G = {
 };
 let menuAperto = false;
 
-function corpo(tipo, sez, d, c, email, pid, base) {
+function corpo(tipo, sez, d, c, email, pid, base, dopo) {
   const A = AREA;
   if (tipo === 'pro') {
     if (sez === 'pagina') return vSchedaPro(c, email, 'profilo', pid);
     if (sez === 'servizi') return vSchedaPro(c, email, 'servizi', pid);
     if (sez === 'calendario') return vCalendarioPro(c, pid);
     if (sez === 'prenotazioni') return vPrenotazioniPro(c, pid, d);
+    if (sez === 'quota') return vQuotaPro(c, pid, dopo);
     return A.vPro(d, { oggi: ['stato', 'attesa', 'numeri', 'prossime'], guadagni: ['guadagni', 'visite'], contratto: ['contratto', 'documenti'] }[sez] || ['stato', 'attesa', 'numeri', 'prossime'], base);
   }
   if (tipo === 'scout') return A.vScout(d, true, c, { oggi: ['stato', 'numeri'], piste: ['piste'], segnala: ['segnala'], commissioni: ['numeri', 'commissioni'], accordo: ['accordo'], documenti: ['documenti'] }[sez] || ['stato', 'numeri']);
@@ -37,9 +39,10 @@ function corpo(tipo, sez, d, c, email, pid, base) {
 /** #/pro/<scheda> · #/scout/<scheda> · #/kartlabber/<scheda> */
 export function renderGestionale({ tipo, parti, sessione, ridisegna, esci, logo, banda }) {
   // #/pro/di/<id>/<scheda>: la Direzione apre il gestionale di un professionista, come fa con le piste (il permesso lo dà il database)
-  const pid = tipo === 'pro' && parti[1] === 'di' && parti[2] ? parti[2] : null, base = '#/' + tipo + '/' + (pid ? 'di/' + encodeURIComponent(pid) + '/' : ''), chiesta = pid ? parti[3] : parti[1];
+  const pid = tipo === 'pro' && parti[1] === 'di' && parti[2] ? parti[2] : null, propria = !!pid && !['dir', 'adm'].includes(sessione.interno),   // DUE-SCHEDE-01: la seconda scheda dello stesso account
+    base = '#/' + tipo + '/' + (pid ? 'di/' + encodeURIComponent(pid) + '/' : ''), chiesta = pid ? parti[3] : parti[1];
   const g = G[tipo], tutte = [...g.schede, ...g.menu], sez = tutte.some(([k]) => k === chiesta) ? chiesta : 'oggi';
-  const kd = pid ? 'tutti:pro:' + pid : tipo, c = { ridisegna, cambiata: () => { delete AREA.ST.dati[kd]; } };
+  const kd = pid ? 'tutti:pro:' + pid : tipo, c = { ridisegna, propria, cambiata: () => { delete AREA.ST.dati[kd]; } };
   AREA.carica(kd, pid ? 'area_pro_di' : g.fn, pid ? { p_id: pid } : {}, c);
   const d = AREA.ST.dati[kd];
   const titolo = (tutte.find(([k]) => k === sez) || [])[1];
@@ -63,12 +66,12 @@ export function renderGestionale({ tipo, parti, sessione, ridisegna, esci, logo,
         h('button', { class: 'host-voce', type: 'button', onClick: () => { chiudi(); esci(); } }, icona(ICONE.esci, 22), h('span', null, 'Esci'))))) : null;
   const contenuto = !d ? [h('p', { role: 'status' }, 'Carico…')]
     : d.errore ? [h('p', { class: 'errore', role: 'alert' }, 'Non riesco a leggere i tuoi dati: ' + d.errore), h('p', null, h('a', { href: '#/area' }, 'Torna alla scelta'))]
-    : corpo(tipo, sez, d, c, sessione.nome, pid, base);
+    : corpo(tipo, sez, d, c, sessione.nome, pid, base, pid ? parti[4] : parti[2]);
   const basso = h('nav', { class: 'host-basso', 'aria-label': 'Sezioni principali' },
     g.schede.map(([k, t, ic]) => h('a', { href: base + k, 'aria-current': sez === k ? 'page' : null }, icona(ic, 22), t, conta(k))),
     h('button', { type: 'button', 'data-host-menu': '', onClick: () => { menuAperto = true; ridisegna(); } }, icona('M3 6h18M3 12h18M3 18h18', 22, { spessore: '2' }), 'Menu'));
   document.body.classList.add('host');
   return [banda, h('a', { class: 'vh', href: '#contenuto' }, 'Vai al contenuto'), testata,
-    h('main', { class: 'host-pagina pagina ar-g', id: 'contenuto', tabindex: '-1', 'data-voce': sez, 'data-gestionale': tipo }, pid ? h('p', { class: 'ar-prova', 'data-per-conto': '' }, 'Stai modificando la scheda di ' + (nome || 'un professionista') + '. ', h('a', { href: '#/area/tutti/pro/' + encodeURIComponent(pid) }, 'Torna all’elenco')) : null,
+    h('main', { class: 'host-pagina pagina ar-g', id: 'contenuto', tabindex: '-1', 'data-voce': sez, 'data-gestionale': tipo }, pid && !propria ? h('p', { class: 'ar-prova', 'data-per-conto': '' }, 'Stai modificando la scheda di ' + (nome || 'un professionista') + '. ', h('a', { href: '#/area/tutti/pro/' + encodeURIComponent(pid) }, 'Torna all’elenco')) : null,
       h('h1', { class: 'ar-g-tit' }, titolo), ...contenuto), basso, menu].filter(Boolean);
 }

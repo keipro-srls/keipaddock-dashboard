@@ -134,6 +134,24 @@ function decidi(c, p, stato) {
   });
 }
 
+// QUOTA-PRO-02 (Salvo, 23/12/2026): chi paga la quota, chi è incluso con Factory o Engine, chi è esentato dalla Direzione
+const dataT = (d) => (d ? new Date(d).toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' }) : '');
+function testoQuota(q) {
+  if (!q) return 'Quota: stato non letto';
+  if (q.stato === 'inclusa') return 'Quota: inclusa ' + ({ factory: 'con KartLab Factory', engine: 'con KartLab Engine', direzione: 'per decisione della Direzione · ' + (q.esente || '') }[q.con] || '') + (q.abbonamenti ? ' · ha ancora un abbonamento attivo su Stripe' : '');
+  if (q.stato === 'pagata') return 'Quota: pagata, ' + (q.piano === 'annuale' ? 'piano annuale' : 'piano mensile') + (q.fine ? (q.disdetta ? ', disdetta: finisce il ' : ', si rinnova il ') + dataT(q.fine) : '') + (q.abbonamenti > 1 ? ' · ATTENZIONE: ' + q.abbonamenti + ' abbonamenti su Stripe' : '');
+  return { non_riuscito: 'Quota: pagamento non riuscito, Stripe riprova', da_pagare: 'Quota: da pagare', non_dovuta: 'Quota: non dovuta, pagina non approvata' }[q.stato] || 'Quota: stato non letto';
+}
+function esenta(c, p, esente) {
+  return conferma({ titolo: esente ? 'Esentare «' + p.nome + '» dalla quota?' : 'Togliere l’esenzione a «' + p.nome + '»?', etichetta: esente ? 'Esenta' : 'Togli l’esenzione', azione: 'Quota · ' + p.nome, perimetro: 'KeiPaddock · professionisti',
+    conseguenze: [esente ? 'Non paga la quota finché non togli l’esenzione. Lui legge solo che la pagina è inclusa.' : 'Se non ha Factory o Engine la quota torna da pagare.'],
+    responsabilita: 'Direzione', campoMotivo: esente ? 'Motivo (lo legge solo la Direzione)' : null }).then(async r => {
+    if (!r) return;
+    const e = await c.F.esentaQuota(c.sessione, p.id, esente, r.motivo || '');
+    ultimo = e && e.ok ? '«' + p.nome + '»: ' + (esente ? 'esentato dalla quota' : 'esenzione tolta') : 'Non salvato: ' + ((e && e.motivo) || 'errore'); c.ridisegna();
+  });
+}
+
 // CALENDARIO-PRO-01: il calendario si apre qui, con l'accesso della Direzione (nel Manager ci può essere un altro account)
 // PRO-RICHIESTE-01: allo stesso modo le Prenotazioni, che per chi non ha ancora un account le legge solo la Direzione.
 const cal = { id: null, voce: 'calendario' };
@@ -161,9 +179,12 @@ function scheda(c, p) {
     ...(p.servizi || []).map(s => h('span', { class: 'testo2' }, s.nome + ' · ' + eur(s.prezzo) + ' ' + s.unita + ' · ' + s.capacitaGiorno + ' al giorno')),
     (p.palmares || []).length ? h('span', { class: 'testo2' }, 'Palmarès: ' + p.palmares.map(x => (x.anno ? x.anno + ' ' : '') + x.titolo).join(' · ')) : null,
     p.motivo ? h('span', { class: 'testo2' }, 'Motivo: ' + p.motivo) : null,
+    p.stato === 'Approvato' ? h('span', { 'data-quota': (p.quota || {}).stato || 'non-letta' }, testoQuota(p.quota)) : null,
     h('div', { stile: 'display:flex;gap:8px;flex-wrap:wrap' }, h('button', { class: 'btn', type: 'button', 'data-modifica': p.id, onClick: () => apriModifica(c, p) }, 'Modifica'),
       p.stato === 'Approvato' ? [h('button', { class: p.richieste_attesa ? 'btn pieno' : 'btn', type: 'button', 'data-prenotazioni': p.id, onClick: () => apriGestionale(c, p, 'prenotazioni') }, p.richieste_attesa ? 'Prenotazioni · ' + p.richieste_attesa + ' da gestire' : 'Prenotazioni'),
-        h('button', { class: 'btn', type: 'button', 'data-calendario': p.id, onClick: () => apriGestionale(c, p, 'calendario') }, 'Calendario')] : null, azioni, h('button', { class: 'btn', 'data-rimuovi': p.id, stile: 'color:var(--stop, #B42318)', onClick: () => rimuovi(c, p) }, 'Rimuovi')));
+        h('button', { class: 'btn', type: 'button', 'data-calendario': p.id, onClick: () => apriGestionale(c, p, 'calendario') }, 'Calendario'),
+        p.quota && p.quota.esente ? h('button', { class: 'btn', type: 'button', 'data-esenta': 'no', onClick: () => esenta(c, p, false) }, 'Togli l’esenzione')
+          : p.quota && p.quota.stato === 'da_pagare' ? h('button', { class: 'btn', type: 'button', 'data-esenta': 'si', onClick: () => esenta(c, p, true) }, 'Esenta dalla quota') : null] : null, azioni, h('button', { class: 'btn', 'data-rimuovi': p.id, stile: 'color:var(--stop, #B42318)', onClick: () => rimuovi(c, p) }, 'Rimuovi')));
 }
 
 export default {

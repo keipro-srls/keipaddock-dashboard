@@ -898,7 +898,7 @@ const PRO_D = [
 ];
 export async function caricaProfessionisti(pid) { return professionisti(pid); }
 export const professionisti = (pid) => PRO_D.filter(p => p.stato === 'Approvato' && p.tutte).map(p => ({ ...p, telefono: undefined, email: undefined, piste: [{ id: pid, slug: 'pista', nome: 'Questa pista' }] }));
-export const professionistiDirezione = () => PRO_D.map(p => ({ ...p, piste_dettaglio: p.scelte ? PISTE_DEMO.filter(x => p.scelte.includes(x.id)) : p.tutte ? [PISTE_DEMO[0]] : [] }));
+export const professionistiDirezione = () => PRO_D.map(p => ({ ...p, quota: p.esente ? { stato: 'inclusa', con: 'direzione', esente: p.esente } : { stato: p.stato === 'Approvato' ? 'da_pagare' : 'non_dovuta' }, piste_dettaglio: p.scelte ? PISTE_DEMO.filter(x => p.scelte.includes(x.id)) : p.tutte ? [PISTE_DEMO[0]] : [] }));
 // ESPERIENZE-01 (demo)
 const RE_D = {};
 export function richiesteEsperienze(pid) { return RE_D[pid] || (RE_D[pid] = []); }
@@ -928,6 +928,10 @@ export async function modificaProfessionista(sessione, id, d) {   // PRO-MODIFIC
 }
 export async function collegaProfessionista(sessione, id, email) { const p = PRO_D.find(x => x.id === id); p.account = email || null; return { ok: true }; }
 export async function caricaLogoProfessionista(sessione, id, blob) { return URL.createObjectURL(blob); }
+export async function esentaQuota(sessione, id, esente, motivo) {   // QUOTA-PRO-02 (demo)
+  if (esente && !String(motivo || '').trim()) return { ok: false, motivo: 'Scrivi il motivo' };
+  PRO_D.find(x => x.id === id).esente = esente ? motivo.trim() : null; return { ok: true };
+}
 export async function rimuoviProfessionista(sessione, id, motivo) {
   if (!String(motivo || '').trim()) return { ok: false, motivo: 'Scrivi il motivo' };
   const i = PRO_D.findIndex(x => x.id === id); if (i < 0) return { ok: false, motivo: 'Professionista non trovato' };

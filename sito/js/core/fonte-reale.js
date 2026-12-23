@@ -583,8 +583,9 @@ export const professionisti = (pid) => cachePro[pid] || null;
 const cacheProDir = { l: null, chiesto: false, errore: false };
 export async function caricaProfessionistiDirezione() {
   // PRO-RICHIESTE-01: quante richieste dei piloti aspettano; se non si leggono l'elenco resta, senza numero
-  const [l, n] = await Promise.all([rpc('professionisti_direzione'), rpc('pro_richieste_attese').catch(() => ({}))]);
-  cacheProDir.l = (l || []).map(p => ({ ...p, richieste_attesa: (n || {})[p.id] || 0 })); return cacheProDir.l;
+  // QUOTA-PRO-02: lo stato della quota; non letto resta null, mai «da pagare»
+  const [l, n, q] = await Promise.all([rpc('professionisti_direzione'), rpc('pro_richieste_attese').catch(() => ({})), rpc('pro_quote_elenco').catch(() => null)]);
+  cacheProDir.l = (l || []).map(p => ({ ...p, richieste_attesa: (n || {})[p.id] || 0, quota: (q || {})[p.id] || null })); return cacheProDir.l;
 }
 /** Dopo una risposta data dalla Dashboard: rilegge i numeri; se non riesce restano quelli di prima. */
 export const aggiornaProfessionistiDirezione = () => caricaProfessionistiDirezione().then(() => notifica('professionisti'), () => {});
@@ -625,6 +626,7 @@ export async function caricaLogoProfessionista(sessione, id, blob) {
   if (!r.ok) throw new Error('Logo non caricato (' + r.status + ')');
   return CONFIG.supabase.url + '/storage/v1/object/public/professionisti/' + nome;
 }
+export const esentaQuota = (sessione, id, esente, motivo) => rpc('pro_quota_esenta', { p_id: id, p_esente: esente, p_motivo: motivo || null }).then(dopoPro, e => ({ ok: false, motivo: e.message }));   // QUOTA-PRO-02
 export const rimuoviProfessionista = (sessione, id, motivo) => rpc('professionista_rimuovi', { p_id: id, p_motivo: motivo }).then(dopoPro, e => ({ ok: false, motivo: e.message }));
 export const decidiProfessionista = (sessione, id, stato, motivo) => rpc('professionista_decidi', { p_id: id, p_stato: stato, p_motivo: motivo || null })
   .then(r => (r && r.ok ? caricaProfessionistiDirezione().then(() => { notifica('professionisti'); return r; }) : r), e => ({ ok: false, motivo: e.message }));

@@ -147,7 +147,7 @@ function vPro(d, parte, base = '#/pro/') {
     calendario: sez('Calendario', cal.length + (cal.length === 1 ? ' prenotazione' : ' prenotazioni') + ' da oggi', cal.length ? h('div', { class: 'ar-lista' }, cal.map(b => riga(b.servizio + (b.qta > 1 ? ' × ' + b.qta : ''), giorno(b.data) + ' ' + (b.ora || '') + ' · ' + b.pista + (b.pilota ? ' · ' + b.pilota : ''), null, b.stato)))
       : vuoto('Nessuna prenotazione in arrivo. Quando un pilota ti aggiunge al suo turno compare qui.')),
     contratto: sez('Contratto e piano', null, c ? kv([['Contratto', c.codice], ['Piano', c.piano || '—'], ['Importo', c.importo != null ? euroE(c.importo) : '—'], ['Decorrenza', c.decorrenza ? giorno(c.decorrenza) : '—'], ['Stato', c.stato]])
-      : vuoto('La quota è di 29 € + IVA al mese oppure 290 € + IVA all’anno, senza commissioni; con KartLab Factory o KartLab Engine attivo è inclusa. Quando la Direzione prepara il contratto compare qui.')),
+      : vuoto('La quota è di 29 € + IVA al mese oppure 290 € + IVA all’anno, senza commissioni; con KartLab Factory o KartLab Engine attivo è inclusa. La trovi in Quota, nel Menu. Quando la Direzione prepara il contratto compare qui.')),
     documenti: sez('Fatture e documenti', null, documenti(d.documenti)),
   };
   return parte ? parte.map(k => P[k]) : [P.stato, P.numeri, P.guadagni, P.calendario, P.contratto, P.documenti];
@@ -211,10 +211,14 @@ function carica(k, nome, arg, c) {
   if (ST.dati[k] !== undefined) return;
   ST.dati[k] = null; rpc(nome, arg).then(r => { ST.dati[k] = r ?? { errore: 'Nessun dato' }; c.ridisegna(); }, e => { ST.dati[k] = { errore: e.message }; c.ridisegna(); });
 }
+const FA = { meccanico: 'Meccanico', preparatore: 'Motorista', team: 'Team', coach: 'Coach', foto: 'Foto e video' };
 function sezioniMie(m) {
   const l = [];
   (m.piste || []).forEach(p => l.push({ id: 'pista/' + p.id, t: p.nome, sub: 'Pista', k: 'pista:' + p.id, fn: 'area_pista', arg: { p_circuito: p.id }, v: (d) => vPista(p.id, d) }));
-  if (m.professionista) l.push({ id: 'pro', t: m.professionista.nome, sub: 'Professionista', k: 'pro', fn: 'area_pro', v: vPro });
+  const schede = m.professionisti || [], fa = (p) => ((p && p.attivita) || []).map(a => FA[a] || a).join(' e ');
+  if (m.professionista) l.push({ id: 'pro', t: m.professionista.nome, sub: 'Professionista', fa: schede.length > 1 ? fa(schede.find(p => p.id === m.professionista.id)) : '', k: 'pro', fn: 'area_pro', v: vPro });
+  // DUE-SCHEDE-01 (Salvo 23/12/2026: «beccaria ha anche bm sport»): le altre schede dello stesso account, ognuna con il suo gestionale
+  schede.filter(p => !m.professionista || p.id !== m.professionista.id).forEach(p => l.push({ id: 'pro/di/' + p.id, t: p.nome, sub: 'Professionista', fa: fa(p) }));
   if (m.scout) l.push({ id: 'scout', t: m.scout.nome || m.scout.codice, sub: 'Scout ' + m.scout.codice, k: 'scout', fn: 'area_scout', v: (d, c) => vScout(d, true, c) });
   if (m.kartlabber) l.push({ id: 'kartlabber', t: m.kartlabber.nome || m.kartlabber.codice, sub: 'KartLabber', k: 'kartlabber', fn: 'area_kartlabber', v: vKartlabber });
   return l;
@@ -260,6 +264,7 @@ export function renderArea({ parti, sessione, ridisegna, esci, logo, dir }) {
     // PROVA-REALE-01 (Salvo 14/12 21:20): «come per le app: entro con il mio profilo, scelgo cosa fare e mi porti nell'app reale»
     const piste = ST.mia.piste || [], altri = l.filter(x => !x.id.startsWith('pista/'));
     if (!dir && parti[1] === 'pista' && parti[2]) { location.replace('#/p/' + parti[2] + '/andamento'); return [testa]; }   // nel Manager della pista
+    if (parti[1] === 'pro' && parti[2] === 'di' && parti[3]) { location.replace('#/pro/di/' + encodeURIComponent(parti[3]) + '/oggi'); return [testa]; }
     if (['pro', 'scout', 'kartlabber'].includes(parti[1]) && (parti[1] !== 'pro' || ST.mia.professionista)) { location.replace('#/' + parti[1] + '/' + (parti[1] === 'pro' && parti[2] !== 'risultati' ? 'pagina' : 'oggi')); return [testa]; }
     if (!parti[1]) {
       const kl = giaScelto() ? [] : ST.mia.kartlab || []; if (giaScelto()) togliDa();
@@ -274,7 +279,7 @@ export function renderArea({ parti, sessione, ridisegna, esci, logo, dir }) {
               carta('#/p/' + piste[0].id + '/andamento', 'Andamento e fatture delle piste', 'andamento, contratto e fatture, pista per pista')] : null,
             !dir && piste.length <= 2 ? piste.map(p => carta('#/p/' + p.id + '/oggi', p.nome, 'Manager della pista')) : null,
             !dir && piste.length <= 2 ? piste.map(p => carta('#/p/' + p.id + '/andamento', p.nome, 'Andamento e fatture della pista')) : null,
-            altri.map(x => carta(['pro', 'scout', 'kartlabber'].includes(x.id) ? '#/' + x.id + '/oggi' : '#/area/' + x.id, x.id === 'tutti' ? 'Vedi tutto' : x.t, x.id === 'tutti' ? 'Risultati di piste, professionisti, Scout e KartLabber' : ({ pro: kl.length ? 'KeiPaddock Manager: la tua pagina, il calendario e le prenotazioni' : 'Gestionale del professionista', scout: 'Gestionale dello Scout', kartlabber: 'Gestionale del KartLabber' }[x.id] || x.sub))),
+            altri.map(x => carta(/^(pro|scout|kartlabber)(\/|$)/.test(x.id) ? '#/' + x.id + '/oggi' : '#/area/' + x.id, x.id === 'tutti' ? 'Vedi tutto' : x.t, x.id === 'tutti' ? 'Risultati di piste, professionisti, Scout e KartLabber' : ({ pro: x.fa ? x.fa + ': la pagina, il calendario e le prenotazioni' : kl.length ? 'KeiPaddock Manager: la tua pagina, il calendario e le prenotazioni' : 'Gestionale del professionista', scout: 'Gestionale dello Scout', kartlabber: 'Gestionale del KartLabber' }[x.id.split('/')[0]] || x.sub))),
             kl.map(x => carta(x.href, x.t, x.s)),
             dir ? carta('https://dashboard.keipaddock.com/', 'Dashboard', 'Direzione KeiPRO', true) : null)];
         return [testa, h('main', { class: 'ar-pagina', id: 'contenuto', tabindex: '-1' }, corpo)];

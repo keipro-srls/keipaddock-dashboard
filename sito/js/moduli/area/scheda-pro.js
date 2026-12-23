@@ -22,7 +22,7 @@ const DEMO_PRO = { id: 'pr1', tipo: 'meccanico', nome: 'Officina Rossi', telefon
   sito: null, instagram: null, stato: 'Approvato', slug: 'officina-rossi', piste: ['p13'], piste_dettaglio: [{ id: 'p13', nome: 'Circuito Internazionale Triscina' }],
   servizi: [{ id: 's1', nome: 'Assistenza meccanica', descrizione: '', prezzo: 70, unita: 'a prenotazione', per: 'tutti', capacitaGiorno: 3 }], palmares: [], foto: [], logo: null };
 
-const S = { pid: null, carico: false, pro: null, f: null, piste: null, cerca: statoPiste(), esito: '', ok: false, invio: false, foto: '' };
+const S = { pid: null, propria: false, carico: false, pro: null, f: null, piste: null, cerca: statoPiste(), esito: '', ok: false, invio: false, foto: '' };
 export function azzeraScheda() { S.carico = false; S.cerca = statoPiste(); S.pro = null; S.f = null; S.piste = null; S.esito = ''; }
 const salvataDemo = (d) => ({ ...JSON.parse(JSON.stringify(DEMO_PRO)), ...d, tipo: d.attivita[0], piste_dettaglio: PISTE_DEMO.filter(x => d.piste.includes(x.id)) });
 async function rpc(nome, arg = {}) {
@@ -35,7 +35,7 @@ async function rpc(nome, arg = {}) {
   return null;
 }
 /** La propria scheda oppure, per la Direzione, quella di S.pid (CALENDARIO-PRO-01: «modificabile come per le piste»). */
-const leggi = async () => { if (!S.pid) return rpc('professionista_mio'); const p = ((await rpc('professionisti_direzione')) || []).find(x => x.id === S.pid); if (!p) throw new Error('Professionista non trovato'); return p; };
+const leggi = async () => { if (!S.pid) return rpc('professionista_mio'); if (S.propria) return ((await rpc('area_pro_di', { p_id: S.pid })) || {}).scheda; const p = ((await rpc('professionisti_direzione')) || []).find(x => x.id === S.pid); if (!p) throw new Error('Professionista non trovato'); return p; };
 async function carica(c, email) {
   S.carico = true;
   try { S.pro = await leggi(); } catch (e) { S.esito = e.message; S.pro = null; }
@@ -51,7 +51,7 @@ async function salva(c) {
   const f = S.f; S.ok = false;
   const err = (t) => { S.esito = t; c.ridisegna(); };
   if (!f.nome.trim()) return err('Scrivi il nome.');
-  if (!S.pid && f.telefono.replace(/\D/g, '').length < 6) return err('Scrivi il telefono: lo vede solo KeiPaddock.');
+  if ((!S.pid || S.propria) && f.telefono.replace(/\D/g, '').length < 6) return err('Scrivi il telefono: lo vede solo KeiPaddock.');
   if (!f.consenso) return err('Serve il consenso al trattamento dei dati.');
   const servizi = f.servizi.filter(s => String(s.nome).trim() || String(s.prezzo).trim());
   if (servizi.some(s => !String(s.nome).trim() || !/^\d{1,4}([.,]\d{1,2})?$/.test(String(s.prezzo).trim()))) return err('Ogni servizio ha un nome e un prezzo (0 se è compreso).');
@@ -87,7 +87,7 @@ async function caricaFoto(c, files, logo) {
 
 /** La pagina «La tua pagina»: la stessa di keipaddock.com/#/area-pro, nel Manager. */
 export function vSchedaPro(c, email, solo, pid = null) {   // solo: 'profilo' | 'servizi' (gestionale del professionista); senza, tutto (affiliazione)
-  if (S.pid !== pid) { azzeraScheda(); S.pid = pid; }   // la Direzione apre quella di un altro
+  if (S.pid !== pid) { azzeraScheda(); S.pid = pid; } S.propria = !!c.propria;   // la Direzione apre quella di un altro
   if (!S.carico) carica(c, email);
   if (pid && S.carico && !S.pro && S.esito) return [h('p', { class: 'errore', role: 'alert' }, 'Scheda non letta: ' + S.esito)];
   if (!S.f) return [h('p', { role: 'status' }, 'Carico la tua scheda…')];
