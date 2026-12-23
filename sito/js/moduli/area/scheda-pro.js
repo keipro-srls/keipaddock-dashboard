@@ -107,7 +107,7 @@ export function vSchedaPro(c, email, solo, pid = null) {   // solo: 'profilo' | 
   return [
     !vedi('profilo') ? null : st ? h('div', { class: 'ar-carta', 'data-stato-pro': p.stato }, h('b', null, st[0]), h('p', { class: 'piccolo' }, p.motivo ? 'Motivo: ' + p.motivo : st[1]),
       p.stato === 'Approvato' && p.slug ? h('a', { href: 'https://keipaddock.com/#/professionisti/' + p.slug, target: '_blank', rel: 'noopener', 'data-pagina-pubblica': '' }, 'Guarda la tua pagina pubblica') : null)
-      : h('p', { class: 'ar-stato' }, '29 € + IVA al mese, nessuna commissione: i piloti ti trovano, ti chiedono la giornata e pagano te, in pista. Se hai KartLab Factory o KartLab Engine la pagina è inclusa.'),
+      : h('p', { class: 'ar-stato' }, '29 € + IVA al mese oppure 290 € + IVA all’anno, nessuna commissione: i piloti ti trovano, ti chiedono la giornata e pagano te, in pista. Se hai KartLab Factory o KartLab Engine la pagina è inclusa.'),
     !vedi('profilo') ? null : h('section', { class: 'ar-sez' }, h('div', { class: 'ar-sez-tit' }, h('h2', null, 'Che cosa fai'), h('span', null, 'anche più di una')), h('div', { class: 'ar-chips', role: 'group', 'aria-label': 'Che cosa fai', 'data-attivita': '' },
       Object.entries(TIPI).map(([k, t]) => { const on = f.attivita.includes(k); return chip(on, (on ? '✓ ' : '') + t, () => { f.attivita = cambiaAttivita(f.attivita, k); rd(); }); }))),
     !vedi('profilo') ? null : h('section', { class: 'ar-sez' }, h('div', { class: 'ar-sez-tit' }, h('h2', null, 'Chi sei')), h('div', { class: 'ar-form' }, campo('nome', 'Nome o nome del team', '', 'organization'),

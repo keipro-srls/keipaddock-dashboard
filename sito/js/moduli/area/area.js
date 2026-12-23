@@ -147,7 +147,7 @@ function vPro(d, parte, base = '#/pro/') {
     calendario: sez('Calendario', cal.length + (cal.length === 1 ? ' prenotazione' : ' prenotazioni') + ' da oggi', cal.length ? h('div', { class: 'ar-lista' }, cal.map(b => riga(b.servizio + (b.qta > 1 ? ' × ' + b.qta : ''), giorno(b.data) + ' ' + (b.ora || '') + ' · ' + b.pista + (b.pilota ? ' · ' + b.pilota : ''), null, b.stato)))
       : vuoto('Nessuna prenotazione in arrivo. Quando un pilota ti aggiunge al suo turno compare qui.')),
     contratto: sez('Contratto e piano', null, c ? kv([['Contratto', c.codice], ['Piano', c.piano || '—'], ['Importo', c.importo != null ? euroE(c.importo) : '—'], ['Decorrenza', c.decorrenza ? giorno(c.decorrenza) : '—'], ['Stato', c.stato]])
-      : vuoto('La quota è di 29 € + IVA al mese, senza commissioni; con KartLab Factory o KartLab Engine attivo è inclusa. Quando la Direzione prepara il contratto compare qui.')),
+      : vuoto('La quota è di 29 € + IVA al mese oppure 290 € + IVA all’anno, senza commissioni; con KartLab Factory o KartLab Engine attivo è inclusa. Quando la Direzione prepara il contratto compare qui.')),
     documenti: sez('Fatture e documenti', null, documenti(d.documenti)),
   };
   return parte ? parte.map(k => P[k]) : [P.stato, P.numeri, P.guadagni, P.calendario, P.contratto, P.documenti];
