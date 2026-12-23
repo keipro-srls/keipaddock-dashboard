@@ -25,6 +25,7 @@ import resaPisteSez from './admin/resa-piste.js';
 import calendarioPagamenti from './admin/calendario-pagamenti.js';
 import sagome from './admin/sagome.js';
 import controlRoom from './admin/control-room.js';
+import visiteSito from './admin/visite-sito.js';
 import approvazioni from './admin/approvazioni.js';
 import professionistiDir from './admin/professionisti.js';
 import richiestePiste from './admin/richieste-piste.js';
@@ -45,7 +46,7 @@ if (typeof document !== 'undefined' && !document.querySelector('link[data-kp]'))
 const g = (m, gruppo, titolo) => ({ ...m, gruppo, titolo: titolo || m.titolo });
 
 export const MODULI_ADMIN = [
-  controlRoom, approvazioni, ecosistema, g(home, undefined, 'Decisioni'),
+  controlRoom, visiteSito, approvazioni, ecosistema, g(home, undefined, 'Decisioni'),
   persone, g(partner, 'Persone', 'Circuiti'), professionistiDir, richiestePiste, contrattiPaddocker, scout, contrattiProfessionisti, listini, scoutPiste, documentiPiste, documentiPro, documentiScout,
   soldi, g(economia, 'Soldi', 'Gare e KeiPaddock'), resaPisteSez, g(calendarioPagamenti, 'Soldi'), prezzi,
   social, g(comunicazioni, 'Comunicazione'), sagome, ...MODULI_KLP, ikbCircuiti, preventivi,
@@ -62,7 +63,7 @@ const IC_SCOUT = 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-5-5';
 const IC_KLB = 'M12 3l2.6 5.3 5.9.9-4.2 4.1 1 5.8L12 16.4 6.7 19.1l1-5.8-4.2-4.1 5.9-.9z';
 const AREE_DASHBOARD = [
   { id: 'b0', n: '0', titolo: 'Control Room', breve: 'Control', icona: IC_CR,
-    sezioni: [['control-room', 'Control Room'], ['ecosistema', 'Stato dell’ecosistema'], ['home', 'Decisioni e anomalie']] },
+    sezioni: [['control-room', 'Control Room'], ['visite-sito', 'Visite al sito'], ['ecosistema', 'Stato dell’ecosistema'], ['home', 'Decisioni e anomalie']] },
   { id: 'b1', n: '1', titolo: 'Direzione ed Economia', breve: 'Economia', icona: ICONE_KP.soldi,
     sezioni: [['approvazioni', 'Approvazioni'], ['klp-soldi', 'Abbonamenti'], ['calendario-pagamenti', 'Calendario pagamenti'], ['soldi', 'Entrate e quote'], ['resa-piste', 'Resa delle piste'], ['economia', 'Gare e KeiPaddock'], ['preventivi', 'Preventivi']] },
   { id: 'b2', n: '2', titolo: 'Prodotti e Hardware', breve: 'Prodotti', icona: ICONE.catalogo,

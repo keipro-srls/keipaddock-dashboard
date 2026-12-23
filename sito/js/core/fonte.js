@@ -907,6 +907,16 @@ export async function statoRichiestaEsperienza(pid, id, stato) { const r = (RE_D
 const RP_D = [{ id: 1, creato: new Date().toISOString(), pista: 'Kartodromo d’esempio', citta: 'Ragusa', nome: 'Mario', contatto: '333 0000000', kart: 12, attivita: ['Noleggio'], nota: null, stato: 'Nuova' }];
 export const richiestePiste = () => RP_D;
 export async function statoRichiestaPista(id, stato) { const r = RP_D.find(x => x.id === id); if (r) r.stato = stato; }
+// VISITE-01 (demo)
+export function visiteSito(giorni) {
+  const oggi = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Rome' });
+  const serie = giorni === 1 ? Array.from({ length: 12 }, (_, i) => ({ t: i, visite: [0, 0, 0, 0, 0, 1, 2, 5, 9, 31, 44, 28][i], pagine: [0, 0, 0, 0, 0, 2, 5, 14, 22, 96, 120, 71][i] }))
+    : Array.from({ length: giorni }, (_, i) => { const d = new Date(oggi + 'T12:00:00'); d.setDate(d.getDate() - (giorni - 1 - i)); return { t: d.toLocaleDateString('sv-SE'), visite: 20 + (i * 7) % 60, pagine: 60 + (i * 19) % 170 }; });
+  const tot = (k) => serie.reduce((s, x) => s + x[k], 0), v = tot('visite');
+  return { giorni, dal: '2026-01-01T08:00:00Z', visite: v, pagine: tot('pagine'), mobile: Math.round(v * 0.8), visite_prima: Math.round(v / 1.25), serie,
+    piu_viste: [{ pagina: '/', pagine: 90 }, { pagina: '/piloti', pagine: 60 }, { pagina: '/classifiche/pilota', pagine: 41 }, { pagina: '/piste/kartodromo-esempio-it', pagine: 22 }, { pagina: '/iscriviti', pagine: 12 }],
+    provenienze: [{ da: 'mail-iscritti', visite: 50 }, { da: 'l.instagram.com', visite: 30 }, { da: 'instagram.com', visite: 8 }, { da: 'diretto', visite: 25 }, { da: 'google.com', visite: 7 }] };
+}
 export const pisteDaScegliere = async () => PISTE_DEMO;
 export async function creaProfessionista(sessione, d) {   // PRO-DIR-01 (demo, in memoria)
   const att = d.attivita || [d.tipo];

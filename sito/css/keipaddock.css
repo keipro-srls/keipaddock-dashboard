@@ -225,3 +225,10 @@ kbd{font:inherit;font-size:12px;border:1px solid var(--line2);border-radius:var(
 .kp-circ-filtri{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px;margin:8px 0}
 .kp-circ-filtri input[type=search]{height:38px;min-width:240px;border-radius:var(--r-el);border:1px solid var(--line2);background:var(--surf);color:var(--ink);padding:0 10px;font:inherit;font-size:14px}
 @media (max-width:767px){ .kp-circ-servizi{display:none} }
+/* VISITE-01: colonne delle visite, una serie sola */
+.kp-vis-col{display:flex;gap:2px;align-items:flex-end;margin-bottom:10px}
+.kp-vis-col .c{flex:1 1 0;min-width:0;height:166px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center}
+.kp-vis-col .b{width:100%;max-width:24px;background:var(--ink);border-radius:4px 4px 0 0}
+.kp-vis-col .c:hover .b{opacity:.65}
+.kp-vis-col .n{font-size:13px;font-weight:600;height:20px;font-variant-numeric:tabular-nums}
+.kp-vis-col .g{align-self:stretch;height:22px;padding-top:4px;border-top:1px solid var(--line);font-size:12px;color:var(--ink2);white-space:nowrap;overflow:visible}

@@ -25,7 +25,7 @@ export const PERMESSI_AGGIUNTIVI = ['prezzi', 'riapertura', 'catalogo', 'rapport
 // KeiPaddock, gestionale dell'ecosistema (1/12/2026): stessa logica D4
 /* KartLab Pro: il Box in sola lettura */
 const SEZIONI_KLP = ['klp-oggi', 'klp-persone', 'klp-soldi', 'klp-comunicazione', 'klp-sito', 'klp-piste', 'klp-tecnica', 'ikb-circuiti', 'preventivi', 'klp-kartlabber'];
-export const SEZIONI_ADMIN = ['control-room', 'approvazioni', 'ecosistema', 'home', 'persone', 'partner', 'professionisti-dir', 'richieste-piste', 'contratti-paddocker', 'scout', 'contratti-professionisti', 'listini', 'scout-piste', 'documenti-piste', 'documenti-pro', 'documenti-scout', 'soldi', 'economia', 'resa-piste', 'calendario-pagamenti', 'prezzi', 'social', 'sagome', 'comunicazioni', 'squadra', 'catalogo', 'operativita', 'conformita', 'configurazione', ...SEZIONI_KLP];
+export const SEZIONI_ADMIN = ['control-room', 'visite-sito', 'approvazioni', 'ecosistema', 'home', 'persone', 'partner', 'professionisti-dir', 'richieste-piste', 'contratti-paddocker', 'scout', 'contratti-professionisti', 'listini', 'scout-piste', 'documenti-piste', 'documenti-pro', 'documenti-scout', 'soldi', 'economia', 'resa-piste', 'calendario-pagamenti', 'prezzi', 'social', 'sagome', 'comunicazioni', 'squadra', 'catalogo', 'operativita', 'conformita', 'configurazione', ...SEZIONI_KLP];
 // CONTRATTI-PADDOCKER-01: i contratti delle piste li vedono solo Direzione e Amministratore
 // AREA-02: commissioni Scout e fatture dei partner solo Direzione e Amministratore
 const NASCOSTE = { ass: ['scout-piste', 'documenti-piste', 'documenti-pro', 'documenti-scout', 'contratti-paddocker', 'scout', 'contratti-professionisti', 'listini', 'economia', 'resa-piste', 'calendario-pagamenti', 'conformita', 'soldi', 'prezzi', 'squadra', 'klp-soldi', 'klp-tecnica', 'preventivi'],
@@ -36,7 +36,7 @@ const SOLO = {
   mkt: ['control-room', 'ecosistema', 'klp-persone', 'klp-kartlabber', 'klp-comunicazione', 'klp-sito', 'social', 'sagome', 'comunicazioni'],
 };
 // Margini, versamenti alle piste e approvazioni: solo la Direzione (Salvo, 10/12/2026, PADDOCK-DASHBOARD-01 punto 6).
-export const SOLO_DIREZIONE = ['approvazioni', 'resa-piste', 'professionisti-dir', 'richieste-piste'];
+export const SOLO_DIREZIONE = ['approvazioni', 'resa-piste', 'professionisti-dir', 'richieste-piste', 'visite-sito'];
 
 export function ruoloInternoValido(r) { return Object.prototype.hasOwnProperty.call(RUOLI_INTERNI, r); }
 

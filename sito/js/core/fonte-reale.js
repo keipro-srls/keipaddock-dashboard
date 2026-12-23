@@ -612,6 +612,13 @@ export function richiestePiste() {
   return cacheRP.l || undefined;
 }
 export const statoRichiestaPista = (id, stato) => rpc('richiesta_pista_stato', { p_id: id, p_stato: stato }).then(() => caricaRichiestePiste()).then(() => notifica('richieste-piste'), () => {});
+// VISITE-01 · visite di keipaddock.com (Direzione). Si rilegge da sola quando la pagina si ridisegna e il dato ha più di un minuto.
+const cacheVis = {};
+export function visiteSito(giorni) {
+  const c = cacheVis[giorni] || (cacheVis[giorni] = { d: undefined, letto: 0 });
+  if (Date.now() - c.letto > 60000) { c.letto = Date.now(); rpc('sito_visite_direzione', { p_giorni: giorni }).then(d => { c.d = d; notifica('visite'); }, () => { if (c.d === undefined) c.d = null; notifica('visite'); }); }
+  return c.d;
+}
 // PRO-DIR-01 (Salvo 13/12 11:05): la Direzione crea e rimuove i professionisti
 const dopoPro = (r) => (r && r.ok ? caricaProfessionistiDirezione().then(() => { notifica('professionisti'); return r; }) : r);
 export const pisteDaScegliere = () => rpc('piste_da_scegliere');   // PISTE-SCELTE-01
