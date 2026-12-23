@@ -101,12 +101,19 @@ export const sessioneAttiva = () => sessione;
 /** Token valido della sessione (rinnovato se sta per scadere): per le letture di KartLab Pro in KeiPaddock. */
 export async function tokenFresco() { await rinnova(); return sessione && sessione.access_token; }
 
+/** C'è almeno una riga? Lettura di una tabella con i permessi dell'utente (SCEGLI-MANAGER-01: i suoi turni KartLab). */
+export async function esiste(schema, tabella, filtri) {
+  await rinnova();
+  const r = await chiama('/rest/v1/' + tabella + '?' + new URLSearchParams({ select: 'id', limit: '1', ...filtri }), { headers: { ...intestazioni(sessione && sessione.access_token), 'Accept-Profile': schema } });
+  return Array.isArray(r) && r.length > 0;
+}
+
 /** Chiamata a una funzione del database. Senza sessione si usa il ruolo anonimo (pagina pubblica del circuito). */
 export async function rpc(nome, argomenti = {}, opz = {}) {
   if (!/^[a-z_][a-z0-9_]*$/.test(nome)) throw new Error('Nome di funzione non valido');
   if (!opz.anonimo) await rinnova();
   const token = opz.anonimo ? null : sessione && sessione.access_token;
   const schema = opz.schema || CONFIG.schema; /* RNT-02: il turno della pista del Rental vive nello schema comune */
-  if (!/^(keipaddock|comune)$/.test(schema)) throw new Error('Schema non ammesso');
+  if (!/^(keipaddock|comune|karting)$/.test(schema)) throw new Error('Schema non ammesso');
   return chiama('/rest/v1/rpc/' + nome, { method: 'POST', headers: { ...intestazioni(token), 'Content-Profile': schema, 'Accept-Profile': schema }, body: JSON.stringify(argomenti) });
 }

@@ -13,14 +13,13 @@ export const RUOLI = [['coach', 'Coach'], ['meccanico', 'Meccanico'], ['telemetr
 /** LISTINI-01: listino versionato (keipaddock.listini, tipo «professionista»), modificabile dalla Direzione in Listini.
  *  Questi sono i valori di partenza (Salvo, 12/12/2026), uguali alla versione 1 del database. Importi + IVA, anticipati. */
 export const LISTINO_BASE = () => ({ mensile: 29, annuale: 290, lancio: 246.5, lancio_max: 10, iva: 22 });
-export const VOCI_LISTINO = [['mensile', 'Piano mensile', '€ + IVA al mese'], ['annuale', 'Piano annuale', '€ + IVA all\'anno'],
-  ['lancio', 'Annuale di lancio', '€ + IVA all\'anno'], ['lancio_max', 'Contratti di lancio disponibili', 'contratti firmati'], ['iva', 'Aliquota IVA', '%']];
+export const VOCI_LISTINO = [['mensile', 'Piano mensile', '€ + IVA al mese'], ['annuale', 'Piano annuale', '€ + IVA all\'anno'], ['iva', 'Aliquota IVA', '%']];
 const NOMI = { mensile: ['Mensile', 'mese'], annuale: ['Annuale', 'anno'], lancio: ['Annuale lancio', 'anno'] };
-/** Piani con i prezzi del listino L. */
-export const pianiDi = (L = LISTINO_BASE()) => Object.keys(NOMI).map(id => ({ id, nome: NOMI[id][0], importo: Number(L[id]), periodo: NOMI[id][1] }));
+/** Piani con i prezzi del listino L. QUOTA-PRO-01 (Salvo, 23/12/2026: «niente sconto»): il piano «Annuale lancio» non si propone più;
+ *  i suoi valori restano nel listino del database, che li richiede. */
+const IN_VENDITA = ['mensile', 'annuale'];
+export const pianiDi = (L = LISTINO_BASE()) => IN_VENDITA.map(id => ({ id, nome: NOMI[id][0], importo: Number(L[id]), periodo: NOMI[id][1] }));
 export const PIANI = pianiDi();
-/** Il piano lancio vale per i primi N contratti lancio firmati (N = lancio_max del listino). */
-export const LANCIO_MAX = LISTINO_BASE().lancio_max;
 export const IVA = LISTINO_BASE().iva;
 export const DA_VALIDARE = '[DA VALIDARE – Direzione/legale]';
 
@@ -66,10 +65,10 @@ export const riepilogo = (piano, L = LISTINO_BASE()) => { const p = pianiDi(L).f
   const iva = cent(p.importo * Number(L.iva) / 100); return { ...p, aliquota: Number(L.iva), iva, totale: cent(p.importo + iva) }; };
 
 /**
- * Controllo del questionario. `piste` = id delle piste affiliate scegliibili; `lancioFirmati` = contratti lancio già firmati.
+ * Controllo del questionario. `piste` = id delle piste affiliate scegliibili; 
  * Restituisce { ok, errori: {campo: messaggio}, dati: normalizzati }.
  */
-export function controlla(q, { piste = [], lancioFirmati = 0, listino = LISTINO_BASE() } = {}) {
+export function controlla(q, { piste = [] } = {}) {
   const e = {}, d = {};
   const t = (k) => String((q && q[k]) || '').trim().replace(/\s+/g, ' ');
   CAMPI.forEach(([k, et]) => { d[k] = t(k); if (!d[k]) e[k] = 'Scrivi ' + et.charAt(0).toLowerCase() + et.slice(1); });
@@ -85,8 +84,7 @@ export function controlla(q, { piste = [], lancioFirmati = 0, listino = LISTINO_
   d.piste = [...new Set((q && q.piste || []).map(String))].filter(p => ammesse.has(p));
   if (!d.piste.length) e.piste = 'Scegli almeno una pista';
   d.piano = String((q && q.piano) || '');
-  if (!NOMI[d.piano]) e.piano = 'Scegli il piano';
-  else if (d.piano === 'lancio' && !lancioAperto(lancioFirmati, listino)) e.piano = 'Piano lancio esaurito: già ' + listino.lancio_max + ' contratti lancio approvati';
+  if (!IN_VENDITA.includes(d.piano)) e.piano = 'Scegli il piano';
   // PREZZI-SARTORIALI-01 (Salvo 14/12): prezzo di questo professionista; vuoto = quello del listino
   const pz = q && q.prezzo !== undefined && q.prezzo !== null && String(q.prezzo).trim() !== '' ? Number(String(q.prezzo).replace(',', '.')) : null;
   d.prezzo = pz;
@@ -133,7 +131,7 @@ export function componi(x) {
       ['PEC o email · telefono', d.contatto ? d.contatto + ' · ' + V(d.telefono, '[_____]') : '[_____]'],
       ['Ruoli', d.ruoli && d.ruoli.length ? d.ruoli.map(nomeRuolo).join(' · ') : RUOLI.map(([, n]) => '☐ ' + n).join('  ')],
       ['Piste in cui lavora', nomiPiste.length ? nomiPiste.join(' · ') : '[piste affiliate scelte]'],
-      ['Piano', r ? r.nome + ' · ' + euro(r.importo) + ' + IVA per ' + r.periodo + (sc ? ' · ' + testoSconto(d) + ': ' + euro(scontato(r.importo, sc)) + ' + IVA per ' + r.periodo : '') : '[Mensile / Annuale / Annuale lancio]'],
+      ['Piano', r ? r.nome + ' · ' + euro(r.importo) + ' + IVA per ' + r.periodo + (sc ? ' · ' + testoSconto(d) + ': ' + euro(scontato(r.importo, sc)) + ' + IVA per ' + r.periodo : '') : '[Mensile / Annuale]'],
       ['Decorrenza', d.decorrenza ? dataIt(d.decorrenza) : '[GG/MM/AAAA]'],
       ['Maggiore età', d.maggiorenne ? '☒ Confermata dal Professionista' : '☐ Da confermare']] },
     { k: 'sez', t: '— Le parti' },
@@ -153,7 +151,9 @@ export function componi(x) {
     sc && r ? P('3.3 Al Professionista è riconosciuto uno sconto del ' + pct(sc) + ' sul prezzo del Piano scelto, ' + (d.sconto_mesi ? 'per i primi ' + d.sconto_mesi + (d.sconto_mesi === 1 ? ' mese' : ' mesi') + ' dalla decorrenza' : 'per tutta la durata del Contratto, rinnovi compresi')
         + ': il prezzo scontato è di ' + euro(scontato(r.importo, sc)) + ' per ' + r.periodo + ', oltre all\'IVA di legge, come indicato nell\'Allegato A' + (d.sconto_mesi ? '; finito il periodo si applica il prezzo dell\'Allegato A' : '') + '. Non sono previsti periodi gratuiti.')
       : sart ? P('3.3 Il prezzo del Piano scelto è quello concordato e indicato nell\'Allegato A. Non sono previsti periodi gratuiti.')
-      : P('3.3 Non sono previsti periodi gratuiti né sconti, salvo il Piano Annuale lancio, riservato ai primi ' + L.lancio_max + ' contratti lancio firmati.'),
+      : P('3.3 Non sono previsti periodi gratuiti né sconti.'),
+    // QUOTA-PRO-01 (Salvo, 23/12/2026: «chi prende factory e engine ha la pagina inclusa»)
+    P('3.4 Il profilo è compreso, senza il corrispettivo dell\'art. 3.1, per il Professionista che ha un accesso attivo a KartLab Factory o a KartLab Engine, finché l\'accesso resta attivo.'),
     { k: 'art', t: 'Art. 4 · Nessuna commissione' },
     P('4.1 KeiPRO non trattiene commissioni sul lavoro del Professionista.'),
     P('4.2 Il rapporto economico tra il Professionista e il pilota è diretto: KeiPRO non ne è parte e non ne risponde.'),
@@ -178,7 +178,7 @@ export function componi(x) {
     P('Importi IVA esclusa, pagati in anticipo. Aliquota IVA ' + L.iva + '%. Listino KeiPaddock per i professionisti, versione ' + V(x.versione, '[N]') + '.'
       + (sc && r ? ' Per questo Contratto: ' + testoSconto(d) + ' sul Piano ' + r.nome + ', prezzo scontato ' + euro(scontato(r.importo, sc)) + ' + IVA (' + euro(scontato(r.importo, sc) + Math.round(scontato(r.importo, sc) * Number(L.iva)) / 100) + ') per ' + r.periodo + ' (art. 3.3).' : '')),
     { k: 'tab', col: [150, 80, 90, 90, 71.9], testa: true, destra: [2, 3], centro: [4], righe: [['Piano', 'Periodo', 'Imponibile', 'Totale con IVA', 'Scelta'],
-      ...piani.map(p => { const q = riepilogo(p.id, L); return [q.nome + (p.id === 'lancio' ? '\nprimi ' + L.lancio_max + ' contratti' : ''), 'per ' + q.periodo, euro(q.importo), euro(q.totale), d.piano === p.id ? '☒' : '☐']; })] },
+      ...piani.map(p => { const q = riepilogo(p.id, L); return [q.nome, 'per ' + q.periodo, euro(q.importo), euro(q.totale), d.piano === p.id ? '☒' : '☐']; })] },
     { k: 'linee', sotto: ['Firma KeiPRO', 'Firma del Professionista'] });
   return {
     blocchi: B, nomeDoc: 'Contratto Professionista', pista: nome, soggetto: 'Contratto Professionista KeiPaddock',

@@ -12,18 +12,18 @@ import { testa } from './_kp.js';
 
 const ICONA = 'M7 3h7l5 5v13H7zM14 3v5h5M12 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM9 17c.5-2 1.6-3 3-3s2.5 1 3 3';
 const VUOTO = () => ({ nome: '', codice_fiscale: '', indirizzo: '', contatto: '', telefono: '', ruoli: [], piste: [], piano: '', prezzo: '', sconto: '', sconto_mesi: '', decorrenza: '', maggiorenne: false });
-const st = { scheda: 'nuovo', q: VUOTO(), errori: {}, esito: '', errore: '', elenco: undefined, piste: undefined, lancio: undefined, listino: undefined, cond: undefined,
+const st = { scheda: 'nuovo', q: VUOTO(), errori: {}, esito: '', errore: '', elenco: undefined, piste: undefined, listino: undefined, cond: undefined,
   invio: false, ultimo: null, modifica: null, filtro: '', bozzaCond: null };
 const STATO_K = { Bozza: ['dec', 'Bozza'], Approvato: ['ok', 'Approvato da Salvo'], 'Per la firma': ['ok', 'Per la firma'] };
 
 function carica(c) {
   const s = c.sessione, leggi = (k, f) => { if (st[k] !== undefined) return; st[k] = null;
     f(s).then(r => { st[k] = r; c.ridisegna(); }, e => { st[k] = false; st.errore = e.message; c.ridisegna(); }); };
-  leggi('elenco', FC.elenco); leggi('piste', FC.piste); leggi('lancio', FC.lancio); leggi('listino', (s) => FL.attuale(s, 'professionista')); leggi('cond', FC.condizioni);
+  leggi('elenco', FC.elenco); leggi('piste', FC.piste); leggi('listino', (s) => FL.attuale(s, 'professionista')); leggi('cond', FC.condizioni);
 }
-const ricarica = (c) => { st.elenco = undefined; st.lancio = undefined; st.listino = undefined; st.cond = undefined; carica(c); };
+const ricarica = (c) => { st.elenco = undefined; st.listino = undefined; st.cond = undefined; carica(c); };
 /** LISTINI-01: chiamata da Listini dopo un salvataggio, perché il generatore usi subito la versione nuova. */
-export const dimenticaListino = () => { st.listino = undefined; st.lancio = undefined; };
+export const dimenticaListino = () => { st.listino = undefined; };
 
 // ───────── PDF (A4, stesso impaginato dei contratti Paddocker), con il listino della versione del contratto
 const nomeFile = (k) => (k.codice + ' Rev ' + (k.revisione || 0) + ' Contratto Professionista ' + ((k.dati && k.dati.nome) || '')).normalize('NFC')
@@ -69,13 +69,13 @@ function numPro(c, k, et, unita, o = {}) {
 }
 function questionario(c) {
   if (!puoAdmin(c.sessione, 'contratti.genera')) return h('p', { class: 'testo2' }, 'Generano i contratti la Direzione e l\'Amministratore.');
-  if (!st.piste || !st.lancio || !st.listino) return h('p', { class: 'testo2', role: 'status' }, st.piste === false || st.lancio === false || st.listino === false ? 'Dati non letti dal database. Ricarica la pagina.' : 'Carico piste, listino e contatore del piano lancio…');
-  const L = st.lancio, lancioChiuso = !L.aperto, LV = st.listino.valori;
-  if (lancioChiuso && st.q.piano === 'lancio') st.q.piano = '';
+  if (!st.piste || !st.listino) return h('p', { class: 'testo2', role: 'status' }, st.piste === false || st.listino === false ? 'Dati non letti dal database. Ricarica la pagina.' : 'Carico piste e listino…');
+  const LV = st.listino.valori;
+  if (st.q.piano === 'lancio') st.q.piano = '';   // QUOTA-PRO-01: revisione di una bozza con il vecchio piano lancio
   const invia = async () => {
     // uguale al listino = nessun prezzo sartoriale (il contratto segue il listino)
     const q = { ...st.q, prezzo: st.q.piano && Number(String(st.q.prezzo ?? '').replace(',', '.')) === Number(LV[st.q.piano]) ? '' : st.q.prezzo };
-    const r = K.controlla(q, { piste: st.piste.map(p => p.id), lancioFirmati: L.firmati, listino: LV });
+    const r = K.controlla(q, { piste: st.piste.map(p => p.id) });
     st.errori = { ...r.errori };
     if (!r.ok) { st.esito = ''; c.ridisegna(); setTimeout(() => document.querySelector('[aria-invalid="true"], [data-err]')?.focus(), 0); return; }
     st.invio = true; c.ridisegna();
@@ -106,13 +106,11 @@ function questionario(c) {
       errore('piste')),
     sez('4 · Piano (listino v' + st.listino.versione + ', pagamento anticipato)',
       h('div', { role: 'radiogroup', 'aria-label': 'Piano', 'data-err': st.errori.piano ? '1' : null, tabindex: st.errori.piano ? '-1' : null, stile: 'display:flex;flex-direction:column;gap:6px' },
-        K.pianiDi(LV).map(p => { const dis = p.id === 'lancio' && lancioChiuso;
-          return h('label', { stile: 'display:flex;gap:8px;align-items:center' + (dis ? ';opacity:.5' : '') },
-            h('input', { type: 'radio', name: 'piano', value: p.id, checked: st.q.piano === p.id ? true : null, disabled: dis ? true : null, 'data-scelta': 'piano-' + p.id,
+        K.pianiDi(LV).map(p =>
+          h('label', { stile: 'display:flex;gap:8px;align-items:center' },
+            h('input', { type: 'radio', name: 'piano', value: p.id, checked: st.q.piano === p.id ? true : null, 'data-scelta': 'piano-' + p.id,
               onChange: () => { st.q.piano = p.id; if (p.id !== 'mensile') st.q.sconto_mesi = ''; delete st.errori.piano; c.ridisegna(); } }),
-            h('span', null, h('b', null, p.nome), ' · ' + K.euro(p.importo) + ' + IVA/' + p.periodo)); })),
-      h('p', { 'data-lancio': L.firmati + '/' + L.limite, class: lancioChiuso ? 'avviso' : 'piccolo', stile: 'margin:0' },
-        'Piano lancio: ' + L.firmati + ' di ' + L.limite + ' contratti lancio approvati' + (lancioChiuso ? ' · esaurito, non si sceglie più' : ' · restano ' + (L.limite - L.firmati))),
+            h('span', null, h('b', null, p.nome), ' · ' + K.euro(p.importo) + ' + IVA/' + p.periodo)))),
       errore('piano'),
       r ? h('p', { 'data-riepilogo': '1', stile: 'margin:0;font-weight:600' }, K.euro(r.importo) + ' + IVA ' + r.aliquota + '% (' + K.euro(r.iva) + ') = ' + K.euro(r.totale) + ' anticipati per ' + r.periodo) : null,
       st.q.piano ? h('label', { class: 'campo', stile: 'display:flex;flex-direction:column;gap:4px;max-width:320px' }, h('span', null, 'Prezzo per questo professionista (+ IVA)'),

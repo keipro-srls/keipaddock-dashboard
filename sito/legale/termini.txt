@@ -35,7 +35,7 @@ Il circuito può chiedere in pista documenti, requisiti di età, altezza o esper
 - **Il turno si paga in pista, al circuito**, il giorno della prenotazione. Il prezzo mostrato è quello del listino del circuito, IVA inclusa.
 - **Le quote d'iscrizione alle gare si pagano online su KeiPaddock**, a KeiPRO srls, che le incassa per conto del circuito (punto 6).
 - **I servizi di KeiPaddock**, come il video on-board, si pagano online a KeiPRO. Il prezzo è indicato prima dell'acquisto.
-- **I servizi dei professionisti e dei partner** (per esempio coach, foto, gomme) si pagano a KeiPRO, che paga il professionista.
+- **I servizi dei professionisti** (per esempio coach, meccanici, foto) si pagano direttamente al professionista, in pista: KeiPaddock non li incassa e non trattiene commissioni.
 - **I buoni regalo** sono emessi da KeiPRO e si usano secondo le condizioni mostrate al momento dell'acquisto.
 - I pagamenti online passano da un fornitore di servizi di pagamento: KeiPaddock non vede e non conserva i dati della tua carta.
 

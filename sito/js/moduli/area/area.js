@@ -45,6 +45,33 @@ const DEMO = {
     pagamenti: [{ mese: '2026-11-01', importo_cent: 976, pagato_il: '2026-12-05' }] },
 };
 DEMO.area_pro_di = DEMO.area_pro; DEMO.area_scout_di = DEMO.area_scout; DEMO.area_kartlabber_di = DEMO.area_kartlabber;
+/* SCEGLI-MANAGER-01 (Salvo, 23/12/2026: «con beccaria@kartlabpro.com si aprono due manager, subito dopo l'accesso chiedi cosa vogliono
+   controllare e su quale manager vogliono entrare», «chi usa due app, chi ha più servizi, una volta loggato deve poter scegliere»): le app
+   KartLab che lo stesso account usa (Engine, Team, Factory, Pro, Rental) compaiono nella scelta. Stessa regola di js/dopo-accesso.js di KartLab.
+   scelto=1: KartLab non ripete la domanda. Se la lettura non risponde entro 4 secondi si entra come prima. */
+const ACCOUNT_KARTLAB = 'https://kartlabpro.com/account/?scelto=1&torna=';
+const KARTLAB = { engine: { href: ACCOUNT_KARTLAB + encodeURIComponent('https://engine.kartlabpro.com/'), t: 'KartLab Engine', s: 'I motori dell’officina: ore, noleggi, revisioni' },
+  factory: { href: ACCOUNT_KARTLAB + encodeURIComponent('https://factory.kartlabpro.com/app/?vista=factory'), t: 'KartLab Pro Factory', s: 'Il box del team: sessioni, confronti, carburazione' },
+  team: { href: ACCOUNT_KARTLAB + encodeURIComponent('https://team.kartlabpro.com/'), t: 'KartLab Pro Team', s: 'I piloti e i kart del tuo team' },
+  pro: { href: ACCOUNT_KARTLAB + encodeURIComponent('https://kartlabpro.com/app/'), t: 'KartLab Pro', s: 'I tuoi turni, i tuoi giri, dove perdi tempo' },
+  rental: { href: ACCOUNT_KARTLAB + encodeURIComponent('https://rental.kartlabpro.com/app-rental/'), t: 'KartLab Rental', s: 'I turni con il kart a noleggio e il KeiBox' } };
+async function gestionaliKartlab(utente) {
+  if (!reale()) return [];
+  const entro = (p) => Promise.race([p, new Promise(r => setTimeout(() => r(null), 4000))]).catch(() => null);
+  const leggi = (nome, schema = 'karting') => entro(RM.rpc(nome, {}, { schema }));
+  const turni = (f) => entro(RM.esiste('karting', 'turni', { user_id: 'eq.' + utente, ...f }));
+  const [officine, team, rental, tPro, tRental] = await Promise.all([leggi('engine_mie'), leggi('team_miei'), leggi('accesso_rental', 'comune'),
+    turni({ or: '(file_origine.is.null,file_origine.not.ilike.*TELEFONO_KLP*)' }), turni({ file_origine: 'ilike.*TELEFONO_KLP*' })]);
+  const gestiti = (team || []).filter(x => x.ruolo === 'manager' || x.ruolo === 'meccanico'), l = [];
+  if ((officine || []).some(o => o.attiva)) l.push(KARTLAB.engine);
+  if (gestiti.length) l.push(gestiti.some(x => x.factory_piloti != null) ? KARTLAB.factory : KARTLAB.team);
+  if (tPro || (rental && rental.motivo === 'pro')) l.push(KARTLAB.pro);
+  if (tRental || (rental && ['abbonamento_rental', 'pass', 'omaggio', 'campionato'].includes(rental.motivo))) l.push(KARTLAB.rental);
+  return l;
+}
+/* chi arriva dalla scelta di KartLab (?da=kartlab) ha già risposto: la prima volta non si richiede */
+const giaScelto = () => new URLSearchParams(location.search).get('da') === 'kartlab';
+const togliDa = () => { const q = new URLSearchParams(location.search); q.delete('da'); history.replaceState(history.state, '', location.pathname + (String(q) ? '?' + q : '') + location.hash); };
 async function rpc(nome, arg = {}) {
   if (reale()) return RM.rpc(nome, arg, { schema: 'keipaddock' });
   if (nome === 'scout_segnala') return { ok: true };
@@ -120,7 +147,7 @@ function vPro(d, parte, base = '#/pro/') {
     calendario: sez('Calendario', cal.length + (cal.length === 1 ? ' prenotazione' : ' prenotazioni') + ' da oggi', cal.length ? h('div', { class: 'ar-lista' }, cal.map(b => riga(b.servizio + (b.qta > 1 ? ' × ' + b.qta : ''), giorno(b.data) + ' ' + (b.ora || '') + ' · ' + b.pista + (b.pilota ? ' · ' + b.pilota : ''), null, b.stato)))
       : vuoto('Nessuna prenotazione in arrivo. Quando un pilota ti aggiunge al suo turno compare qui.')),
     contratto: sez('Contratto e piano', null, c ? kv([['Contratto', c.codice], ['Piano', c.piano || '—'], ['Importo', c.importo != null ? euroE(c.importo) : '—'], ['Decorrenza', c.decorrenza ? giorno(c.decorrenza) : '—'], ['Stato', c.stato]])
-      : vuoto('Nessun contratto da firmare. Quando la Direzione te lo prepara compare qui.')),
+      : vuoto('La quota è di 29 € + IVA al mese, senza commissioni; con KartLab Factory o KartLab Engine attivo è inclusa. Quando la Direzione prepara il contratto compare qui.')),
     documenti: sez('Fatture e documenti', null, documenti(d.documenti)),
   };
   return parte ? parte.map(k => P[k]) : [P.stato, P.numeri, P.guadagni, P.calendario, P.contratto, P.documenti];
@@ -217,7 +244,7 @@ const sottoPro = (att) => h('nav', { class: 'ar-sotto', 'aria-label': 'Professio
 /** #/area[/pista/<id>|/pro|/scout|/kartlabber|/tutti/<tipo>/<id>] */
 export function renderArea({ parti, sessione, ridisegna, esci, logo, dir }) {
   const c = { ridisegna };
-  if (ST.mia === undefined) { ST.mia = null; rpc('area_mia').then(r => { ST.mia = r || {};
+  if (ST.mia === undefined) { ST.mia = null; Promise.all([rpc('area_mia'), gestionaliKartlab(sessione.id)]).then(([r, kl]) => { ST.mia = r || {}; ST.mia.kartlab = kl;
     if (!reale()) ST.mia.piste = (sessione.membri || []).map(m => ({ id: m.partnerId, nome: { p13: 'Circuito Internazionale Triscina', p14: 'Kartodromo Gilles Villeneuve' }[m.partnerId] || m.partnerId, ruolo: m.ruolo }));   // demo: le piste del profilo scelto
     ridisegna(); }, e => { ST.mia = { errore: e.message }; ridisegna(); }); }
   const testa = h('header', { class: 'ar-testa' }, h('a', { class: 'ar-logo', href: '#/area' }, h('img', { src: logo, alt: 'KeiPaddock', width: 153, height: 22 }), h('span', null, 'Manager')),
@@ -235,18 +262,20 @@ export function renderArea({ parti, sessione, ridisegna, esci, logo, dir }) {
     if (!dir && parti[1] === 'pista' && parti[2]) { location.replace('#/p/' + parti[2] + '/andamento'); return [testa]; }   // nel Manager della pista
     if (['pro', 'scout', 'kartlabber'].includes(parti[1]) && (parti[1] !== 'pro' || ST.mia.professionista)) { location.replace('#/' + parti[1] + '/' + (parti[1] === 'pro' && parti[2] !== 'risultati' ? 'pagina' : 'oggi')); return [testa]; }
     if (!parti[1]) {
-      if (!dir && !piste.length && altri.length === 1 && altri[0].id !== 'tutti') { location.replace('#/' + altri[0].id + '/oggi'); return [testa]; }
-      if (!dir && piste.length === 1 && !altri.length) { location.replace('#/p/' + piste[0].id + '/oggi'); return [testa]; }   // solo una pista: dritto al Manager
-      if (piste.length + altri.length + (dir ? 1 : 0) > 1) {
+      const kl = giaScelto() ? [] : ST.mia.kartlab || []; if (giaScelto()) togliDa();
+      if (!dir && !piste.length && altri.length === 1 && altri[0].id !== 'tutti' && !kl.length) { location.replace('#/' + altri[0].id + '/oggi'); return [testa]; }
+      if (!dir && piste.length === 1 && !altri.length && !kl.length) { location.replace('#/p/' + piste[0].id + '/oggi'); return [testa]; }   // solo una pista: dritto al Manager
+      if (piste.length + altri.length + kl.length + (dir ? 1 : 0) > 1) {
         const carta = (href, tit, sotto, ext) => h('a', { href, target: ext ? '_blank' : null, rel: ext ? 'noopener' : null }, h('b', null, tit), h('span', null, sotto));
-        corpo = [h('p', { class: 'ar-occ' }, sessione.nome || ''), h('h1', null, 'Cosa vuoi aprire?'), h('p', { class: 'ar-ruolo' }, 'Scegli dove entrare: sono le pagine vere, con i tuoi dati.'),
+        corpo = [h('p', { class: 'ar-occ' }, sessione.nome || ''), h('h1', null, kl.length ? 'Cosa vuoi controllare?' : 'Cosa vuoi aprire?'), h('p', { class: 'ar-ruolo' }, kl.length ? (kl.some(x => x === KARTLAB.pro || x === KARTLAB.rental) ? 'Scegli dove entrare.' : 'Scegli in quale manager entrare.') : 'Scegli dove entrare: sono le pagine vere, con i tuoi dati.'),
           h('div', { class: 'ar-scelta', 'data-scegli': '' },
             dir && piste.length ? carta('#/p/' + piste[0].id + '/oggi', 'Gestisci le piste (' + piste.length + ')', 'Manager di ogni pista, come gestore: in alto scegli quale') : null,
             !dir && piste.length > 2 ? [carta('#/p/' + piste[0].id + '/oggi', 'Le tue piste (' + piste.length + ')', 'Manager delle piste: in alto scegli quale'),
               carta('#/p/' + piste[0].id + '/andamento', 'Andamento e fatture delle piste', 'andamento, contratto e fatture, pista per pista')] : null,
             !dir && piste.length <= 2 ? piste.map(p => carta('#/p/' + p.id + '/oggi', p.nome, 'Manager della pista')) : null,
             !dir && piste.length <= 2 ? piste.map(p => carta('#/p/' + p.id + '/andamento', p.nome, 'Andamento e fatture della pista')) : null,
-            altri.map(x => carta(['pro', 'scout', 'kartlabber'].includes(x.id) ? '#/' + x.id + '/oggi' : '#/area/' + x.id, x.id === 'tutti' ? 'Vedi tutto' : x.t, x.id === 'tutti' ? 'Risultati di piste, professionisti, Scout e KartLabber' : ({ pro: 'Gestionale del professionista', scout: 'Gestionale dello Scout', kartlabber: 'Gestionale del KartLabber' }[x.id] || x.sub))),
+            altri.map(x => carta(['pro', 'scout', 'kartlabber'].includes(x.id) ? '#/' + x.id + '/oggi' : '#/area/' + x.id, x.id === 'tutti' ? 'Vedi tutto' : x.t, x.id === 'tutti' ? 'Risultati di piste, professionisti, Scout e KartLabber' : ({ pro: kl.length ? 'KeiPaddock Manager: la tua pagina, il calendario e le prenotazioni' : 'Gestionale del professionista', scout: 'Gestionale dello Scout', kartlabber: 'Gestionale del KartLabber' }[x.id] || x.sub))),
+            kl.map(x => carta(x.href, x.t, x.s)),
             dir ? carta('https://dashboard.keipaddock.com/', 'Dashboard', 'Direzione KeiPRO', true) : null)];
         return [testa, h('main', { class: 'ar-pagina', id: 'contenuto', tabindex: '-1' }, corpo)];
       }
