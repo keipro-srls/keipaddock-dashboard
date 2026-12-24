@@ -369,6 +369,9 @@ body.host #app{display:block}
 /* pannelli e schede del contenuto più ariosi, come Airbnb */
 body.host .h-pag{font-size:32px;font-weight:600;letter-spacing:-.02em}
 @media(max-width:900px){
+  .mz-v{white-space:normal}
+  .host-destra{min-width:0}
+  .host-pista-nome{font-size:14px;line-height:1.25;text-align:right;min-width:0;text-wrap:balance}
   .host-testa{grid-template-columns:auto 1fr;height:64px}
   .host-schede,.host-mostra,.host-menu-btn{display:none}
   .host-pista select{max-width:52vw}
@@ -544,3 +547,4 @@ span.tf-tab{flex:none;padding:14px 18px}
 .tf-g-testa,.tf-g-riga{grid-template-columns:1.5fr 1.6fr 1.3fr}
 .tf-g-tutti>span:last-child{gap:10px}
 @media(max-width:900px){.tf-wiz .tf-wiz-griglia{grid-template-columns:1fr;padding:16px}}
+fieldset.sc-sez{min-width:0}

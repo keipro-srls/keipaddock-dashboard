@@ -25,7 +25,7 @@ export function prepara() {
     logoDati = 'data:image/svg+xml;base64,' + b64(logo);
     // la pagina non accetta caratteri da data: (Content-Security-Policy): il nome si misura con gli stessi caratteri già
     // caricati dal modulo (Big Shoulders Display 900 «BigS9» e Barlow 600, file in assets/fonts), uguali a quelli del modello
-    await Promise.all([document.fonts.load("110px 'BigS9'"), document.fonts.load('600 22px Barlow')]).catch(() => null);
+    await Promise.all([document.fonts.load("110px 'BigS9'"), document.fonts.load('600 22px BarlowStampa')]).catch(() => null);
     misura = document.createElement('canvas').getContext('2d');
     return svg;
   });
@@ -95,7 +95,7 @@ export async function componi(v) {
     const righe = [[T[0], v.riga1, 'riga1'], [T[1], v.riga2, 'riga2']];
     righe.forEach(([el, t, id]) => {
       el.textContent = t || '';
-      const w = larghezza(t || '', '600 22px Barlow', 3);
+      const w = larghezza(t || '', '600 22px BarlowStampa', 3);
       if (w > RU.nomeLargo) { el.setAttribute('font-size', (22 * RU.nomeLargo / w).toFixed(2)); ridotto[id] = true; }
     });
     const nome = (v.nome || '').trim();

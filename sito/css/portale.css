@@ -2,7 +2,7 @@
    Vale solo nel portale pubblico (.portale) e nel gestionale dei circuiti (body.ikm).
    L'Admin KeiPaddock resta con i token KEI-GRA-09.1 di tokens.css. */
 
-@font-face{font-family:'BigS';font-style:normal;font-weight:800;font-display:swap;src:url(../assets/fonts/big-shoulders-display-latin-800-normal.woff2) format('woff2');unicode-range:U+0020-007E,U+00B7,U+20AC,U+2013,U+2212,U+00D7}
+@font-face{font-family:'BigS';font-style:normal;font-weight:800;font-display:swap;src:url(../assets/fonts/inter-titoli-latin.woff2) format('woff2');unicode-range:U+0020-007E,U+00B7,U+20AC,U+2013,U+2212,U+00D7}
 
 /* ---------- colori: scuro (nero) e chiaro (bianco), un solo colore d'azione ---------- */
 .portale,body.ikm{
@@ -36,6 +36,10 @@ body.ikm{background:var(--bg);color:var(--ink)}
 .portale h2,.portale .h-sez{font-size:clamp(1.5rem,3vw,2.25rem);font-weight:600;letter-spacing:-.02em;line-height:1.1}
 .ik-tenue{color:var(--ink3)}
 .ik-num,.portale .num,body.ikm .num{font-family:'BigS','Barlow',sans-serif;font-weight:800;letter-spacing:0;line-height:1}
+/* FONT-APP-01: Inter dei titoli è ridotto al 76%: nelle tabelle i numeri usano quello del testo, se no sono troppo piccoli */
+.portale table.dati :is(th,td),body.ikm table.dati :is(th,td){padding-left:9px;padding-right:8px}
+.portale table.dati .num,body.ikm table.dati .num{padding-left:4px}
+.portale table .num,body.ikm table .num{font-family:"Barlow",system-ui,sans-serif;font-weight:600;font-variant-numeric:tabular-nums}
 .ik-occ{display:flex;align-items:center;gap:10px;font-size:13px;font-weight:600;letter-spacing:.02em;color:var(--ink2)}
 .ik-occ::before{content:"";width:18px;height:2px;background:var(--rosso);flex:none}
 .portale .piccolo,body.ikm .piccolo{font-size:14px}

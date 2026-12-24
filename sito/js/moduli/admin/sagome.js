@@ -85,9 +85,9 @@ function prepara() {
     document.head.append(s);
   }
   pronto = Promise.all([carica(A + 'logo-pro-chiaro.svg'), carica(A + 'logo-rental-chiaro.svg'), carica('assets/logo/logo-C-chiaro.svg'),
-    document.fonts.load("171px 'BigS9'").catch(() => null), document.fonts.load('600 51px Barlow').catch(() => null), carica(A + 'max.jpg'), carica(A + 'klp_light.png'), carica(A + 'k.svg'), carica(A + 'ak.png'), carica(A + 'ov.png'),
+    document.fonts.load("171px 'BigS9'").catch(() => null), document.fonts.load('600 51px BarlowStampa').catch(() => null), carica(A + 'max.jpg'), carica(A + 'klp_light.png'), carica(A + 'k.svg'), carica(A + 'ak.png'), carica(A + 'ov.png'),
     fetch(A + 'k.svg').then(r => r.text()).then(t => { KSVG = t; }),
-    document.fonts.load("100px 'Anton'").catch(() => null), document.fonts.load('400 26px Barlow').catch(() => null)]);
+    document.fonts.load("100px 'Anton'").catch(() => null), document.fonts.load('400 26px BarlowStampa').catch(() => null)]);
   return pronto;
 }
 
@@ -159,12 +159,12 @@ function disegna(ctx, s) {
     else {
       ctx.strokeStyle = C.rule; ctx.lineWidth = 3; ctx.setLineDash([10, 8]); rr(ctx, x0, 3414, w, 74, 8); ctx.stroke(); ctx.setLineDash([]);
       riga(ctx, (sp.name || 'SPONSOR').toUpperCase(), (x0 + x1) / 2, 3452, 26, w - 30, C.grey, null, 'center');
-      riga(ctx, 'spazio sponsor · da definire', (x0 + x1) / 2, 3478, 11, w - 30, '#5E666C', null, 'center', 'Barlow');
+      riga(ctx, 'spazio sponsor · da definire', (x0 + x1) / 2, 3478, 11, w - 30, '#5E666C', null, 'center', 'BarlowStampa');
     }
   });
   const fw = riga(ctx, T.f1 + ' ', L, 3574, 60, CW * 0.62, C.ink, 'f1');
   riga(ctx, T.f2, L + fw, 3574, 60, CW * 0.62 - fw, C.red, 'f2');
-  ctx.font = '400 26px Barlow'; ctx.fillStyle = C.grey; ctx.textAlign = 'right'; ctx.fillText(T.n1, R, 3530); ctx.fillText(T.n2, R, 3566);
+  ctx.font = '400 26px BarlowStampa'; ctx.fillStyle = C.grey; ctx.textAlign = 'right'; ctx.fillText(T.n1, R, 3530); ctx.fillText(T.n2, R, 3566);
   ctx.restore();
   return n;
 }
@@ -183,8 +183,8 @@ function disegnaPista(ctx, s) {
   const wa = ctx.measureText(a).width, wb = ctx.measureText(b).width;
   if (wa + wb > CW) { size *= CW / (wa + wb); ctx.font = `${size}px 'BigS9'`; warn['p2b'] = true; }
   ctx.textAlign = 'left'; ctx.fillStyle = ink; ctx.fillText(a, L, 760); ctx.fillStyle = P.acc; ctx.fillText(b, L + ctx.measureText(a).width, 760);
-  ctx.font = '400 57px Barlow'; ctx.fillStyle = '#6B7378'; ctx.fillText(T('en'), L, 856);
-  let px = L; ctx.font = '600 51px Barlow';
+  ctx.font = '400 57px BarlowStampa'; ctx.fillStyle = '#6B7378'; ctx.fillText(T('en'), L, 856);
+  let px = L; ctx.font = '600 51px BarlowStampa';
   ['q1', 'q2', 'q3', 'q4'].map(T).filter(t => t.trim()).forEach(t => {
     const w = ctx.measureText(t).width + 120; if (px + w > 2150) return;
     ctx.lineWidth = 5; ctx.strokeStyle = ink; rr(ctx, px, 946, w, 104, 52); ctx.stroke();
@@ -200,7 +200,7 @@ function disegnaPista(ctx, s) {
     const [x0, x1] = sl[i], w = x1 - x0, im = sp.img && IMG[sp.img];
     if (im) { const k = Math.min((w - 40) / im.width, 150 / im.height); ctx.drawImage(im, (x0 + x1) / 2 - im.width * k / 2, 1259 - im.height * k / 2, im.width * k, im.height * k); return; }
     ctx.strokeStyle = '#5E666C'; ctx.lineWidth = 4; ctx.setLineDash([14, 10]); rr(ctx, x0, 1164, w, 190, 12); ctx.stroke(); ctx.setLineDash([]);
-    ctx.font = '600 50px Barlow'; ctx.fillStyle = '#8A9399'; ctx.textAlign = 'center';
+    ctx.font = '600 50px BarlowStampa'; ctx.fillStyle = '#8A9399'; ctx.textAlign = 'center';
     if ('letterSpacing' in ctx) ctx.letterSpacing = '8px';
     ctx.fillText((sp.name || 'SPONSOR ' + (i + 1)).toUpperCase(), (x0 + x1) / 2, 1277);
     if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
@@ -273,7 +273,7 @@ function disegnaBanner(ctx, s) {
   riga(ctx, T.c2, qx + iw, 730, 58, Math.max(60, qs - iw), C.ink, 'c2');
   riga(ctx, T.c3, qx, 805, 58, qs, C.red, 'c3');
   riga(ctx, T.c4, qx, 850, 28, qs, C.grey, 'c4');
-  ctx.font = '400 26px Barlow'; ctx.fillStyle = C.grey; ctx.textAlign = 'left'; ctx.fillText(T.n2, qx, 900);
+  ctx.font = '400 26px BarlowStampa'; ctx.fillStyle = C.grey; ctx.textAlign = 'left'; ctx.fillText(T.n2, qx, 900);
   ctx.restore();
   return n;
 }
