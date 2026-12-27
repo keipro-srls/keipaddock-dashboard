@@ -512,7 +512,7 @@ export function ikbEsiti(sessione, partnerId) {
   const s = sedeOriginale(partnerId); if (!s) return [];
   const da = MM.piuGiorni(D.OGGI, -1), a = MM.piuGiorni(D.OGGI, 1), now = adesso();
   const nascosto = ctx.tipo === 'delega' && !(ctx.permessi || []).includes('dati_personali');
-  return s.prenotazioni.filter(b => b.provenienza && b.provenienza.tecnica === 'ikerbs' && b.esito && b.data >= da && b.data <= a)
+  return s.prenotazioni.filter(b => IK.daKeiPaddock(b) && b.esito && b.data >= da && b.data <= a)
     .sort((x, y) => (x.data + x.ora).localeCompare(y.data + y.ora))
     .map(b => { const cl = s.clienti.find(k => k.id === b.cliente); const eff = IK.esitoEffettivo(b, now, R);
       return { id: b.id, data: b.data, ora: b.ora, servizio: MM.servizio(s, b.servizio).nome, piloti: b.piloti, presenti: b.presenti || null, cliente: nascosto ? null : (cl ? cl.nome : null),
@@ -523,7 +523,7 @@ export function ikbSegna(sessione, partnerId, id, esito, presenti, motivo) {
   const ctx = contestoPartner(sessione, partnerId, stato.deleghe);
   if (!puoPartner(ctx, 'prenotazione.modifica')) return { ok: false, motivo: 'Permesso negato' };
   const s = sedeOriginale(partnerId), b = s && s.prenotazioni.find(x => x.id === id);
-  if (!b || !b.provenienza || b.provenienza.tecnica !== 'ikerbs') return { ok: false, motivo: 'Prenotazione non trovata' };
+  if (!b || !IK.daKeiPaddock(b)) return { ok: false, motivo: 'Prenotazione non trovata' };
   if (!['presentato', 'no_show'].includes(esito)) return { ok: false, motivo: 'Esito non ammesso' };
   const now = adesso(), eff = IK.esitoEffettivo(b, now, R);
   if (eff !== 'prenotata') return { ok: false, bloccata: true, motivo: 'Prenotazione già chiusa: ' + IK.ESITI[eff][0] };
@@ -690,7 +690,7 @@ export function ikbValore(sessione, partnerId, mese) {
   const s = sedeOriginale(partnerId); if (!s) return null;
   const chiuso = stato.ikb.chiusi[s.id + ':' + mese];
   const m = chiuso ? copia(chiuso) : IK.calcolaMese(s, mese, { condizioni: stato.ikb.condizioni, codici: stato.ikb.codici, adesso: adesso(), R });
-  const ikbMese = s.prenotazioni.filter(b => b.data.startsWith(mese) && b.provenienza && b.provenienza.tecnica === 'ikerbs' && b.esito);
+  const ikbMese = s.prenotazioni.filter(b => b.data.startsWith(mese) && IK.daKeiPaddock(b) && b.esito);
   const eff = (b) => IK.esitoEffettivo(b, adesso(), R);
   m.prenotazioni = ikbMese.length;
   m.noShow = ikbMese.filter(b => eff(b) === 'no_show').length;
@@ -916,6 +916,30 @@ export function visiteSito(giorni) {
   return { giorni, dal: '2026-01-01T08:00:00Z', visite: v, pagine: tot('pagine'), mobile: Math.round(v * 0.8), visite_prima: Math.round(v / 1.25), serie,
     piu_viste: [{ pagina: '/', pagine: 90 }, { pagina: '/piloti', pagine: 60 }, { pagina: '/classifiche/pilota', pagine: 41 }, { pagina: '/piste/kartodromo-esempio-it', pagine: 22 }, { pagina: '/iscriviti', pagine: 12 }],
     provenienze: [{ da: 'mail-iscritti', visite: 50 }, { da: 'l.instagram.com', visite: 30 }, { da: 'instagram.com', visite: 8 }, { da: 'diretto', visite: 25 }, { da: 'google.com', visite: 7 }] };
+}
+// PRENOTAZIONI-DIR-01 (demo): stesse regole di keipaddock.prenotazioni_direzione
+export function prenotazioniPiste(dal, al) {
+  ikb();
+  const quote = new Map(), dubbi = new Map(), righe = [], chiave = (s, id) => s.id + '|' + id;
+  for (const s of pubbliche()) {
+    // nel prodotto l'esito e l'aliquota li mette il database alla scrittura; le prenotazioni di base della demo non li hanno
+    const ESITO = { Confermata: 'prenotata', Arrivata: 'presentato', 'In pista': 'presentato', Completata: 'presentato', 'Mancata presentazione': 'no_show' };
+    const tutte = s.prenotazioni.map(b => ({ ...b, esito: b.esito || ESITO[b.stato] || null, aliquotaIva: b.aliquotaIva ?? R.aliquotaTurniDemo }));
+    const nel = tutte.filter(b => b.data >= dal && b.data <= al);
+    for (const mese of new Set(nel.filter(IK.daKeiPaddock).map(b => b.data.slice(0, 7)))) {
+      const m = IK.calcolaMese({ ...s, prenotazioni: tutte }, mese, { condizioni: stato.ikb.condizioni, codici: stato.ikb.codici, adesso: adesso(), R });
+      m.righe.forEach(r => quote.set(chiave(s, r.prenotazione), r.quotaCent)); m.anomalie.forEach(a => dubbi.set(chiave(s, a.prenotazione), a.motivo));
+    }
+    for (const b of nel) {
+      const eff = IK.esitoEffettivo(b, adesso(), R), t = b.provenienza.tecnica;
+      righe.push({ id: b.id, circuito_id: s.id, circuito: s.nome, data: b.data, ora: b.ora, servizio: MM.servizio(s, b.servizio).nome, piloti: b.piloti, presenti: b.presenti || null, origine: t,
+        a_mano: !!b.aMano || ['cassa', 'telefono', 'whatsapp'].includes(t), keipaddock: IK.daKeiPaddock(b), stato: b.stato, esito: eff, creata: b.creata,
+        valore_cent: b.prezzo && b.prezzo.modo === 'importo' ? Math.round(b.prezzo.euro * 100) * (eff === 'presentato' ? b.presenti || b.piloti : b.piloti) : null,
+        quota_cent: quote.has(chiave(s, b.id)) ? quote.get(chiave(s, b.id)) : null, manca: dubbi.get(chiave(s, b.id)) || null });
+    }
+  }
+  righe.sort((x, y) => (x.data + x.ora + x.circuito).localeCompare(y.data + y.ora + y.circuito));
+  return { dal, al, dimostrative: 0, righe };
 }
 export const pisteDaScegliere = async () => PISTE_DEMO;
 export async function creaProfessionista(sessione, d) {   // PRO-DIR-01 (demo, in memoria)

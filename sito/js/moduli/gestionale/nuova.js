@@ -85,7 +85,7 @@ export default {
         let cid = b.anonimo ? null : b.clienteId;
         if (!b.anonimo && !cid) { cid = s.id + '-cn' + (++progressivo); s.clienti.push({ id: cid, nome: b.nome.trim(), prefisso: b.prefisso, telefono: b.telefono.trim(), email: b.email.trim(), lingua, note: b.noteCliente, marcatori: [], consensi: { servizio: true, commerciali: false }, tag: [] }); }
         creata = { id: s.id + '-n' + (++progressivo), data: b.data, ora: b.ora, servizio: sv.id, tipologia: sv.tipologia, risorsa: sv.risorsa, piloti: b.piloti, turni: b.turni, stato: b.stato, blocco: b.stato === 'In attesa' ? true : undefined,
-          priorita: b.stato === 'In attesa' ? 'P3' : undefined, cliente: cid, provenienza: { tecnica: b.provenienza, dichiarata: b.dichiarata || null }, prezzo: variante.prezzo, creata: oggi,
+          priorita: b.stato === 'In attesa' ? 'P3' : undefined, cliente: cid, aMano: true, provenienza: { tecnica: b.provenienza, dichiarata: b.dichiarata || null }, prezzo: variante.prezzo, creata: oggi,
           note: b.note, tag: b.tag.slice(), occasione: b.occasione || null, comunicazione: { esito: 'non inviata (dimostrativo)', lingua, canali: Object.keys(b.com).filter(k => b.com[k] === true) } };
         s.prenotazioni.push(creata);
       });

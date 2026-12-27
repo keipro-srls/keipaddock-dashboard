@@ -619,6 +619,13 @@ export function visiteSito(giorni) {
   if (Date.now() - c.letto > 60000) { c.letto = Date.now(); rpc('sito_visite_direzione', { p_giorni: giorni }).then(d => { c.d = d; notifica('visite'); }, () => { if (c.d === undefined) c.d = null; notifica('visite'); }); }
   return c.d;
 }
+// PRENOTAZIONI-DIR-01 · prenotazioni di tutte le piste (Direzione), senza dati dei clienti
+const cachePren = {};
+export function prenotazioniPiste(dal, al) {
+  const c = cachePren[dal + al] || (cachePren[dal + al] = { d: undefined, letto: 0 });
+  if (Date.now() - c.letto > 60000) { c.letto = Date.now(); rpc('prenotazioni_direzione', { p_dal: dal, p_al: al }).then(d => { c.d = d; notifica('prenotazioni-piste'); }, () => { if (c.d === undefined) c.d = null; notifica('prenotazioni-piste'); }); }
+  return c.d;
+}
 // PRO-DIR-01 (Salvo 13/12 11:05): la Direzione crea e rimuove i professionisti
 const dopoPro = (r) => (r && r.ok ? caricaProfessionistiDirezione().then(() => { notifica('professionisti'); return r; }) : r);
 export const pisteDaScegliere = () => rpc('piste_da_scegliere');   // PISTE-SCELTE-01

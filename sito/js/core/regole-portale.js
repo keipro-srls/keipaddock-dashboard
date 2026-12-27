@@ -20,6 +20,9 @@ export const inizio = (b) => minuti(b.data, b.ora);
 export const scadenza = (b, R) => inizio(b) + R.finestraEsitoOre * 60;
 export const limiteDisdetta = (b, R) => inizio(b) - R.disdettaOre * 60;
 
+/** PRENOTAZIONI-DIR-01 (Salvo, 27/12/2026: «portale è kei paddock»): stessa regola di keipaddock._da_keipaddock. Scritta a mano dalla pista = fuori. */
+export const daKeiPaddock = (b) => { const t = b.provenienza && b.provenienza.tecnica; return t === 'ikerbs' || (t === 'portale' && !b.aMano && !b.creata_da); };
+
 /** Esito che vale adesso: «prenotata» oltre la scadenza conta già come svolta. */
 export function esitoEffettivo(b, adesso, R) {
   if (b.esito === 'prenotata' && adesso >= scadenza(b, R)) return 'svolta_automatica';
@@ -44,7 +47,7 @@ export const pctDel = (condizioni, sede, data) => {
 export function calcolaMese(sede, mese, { condizioni, codici, adesso, R }) {
   const righe = [], anomalie = [];
   for (const b of sede.prenotazioni) {
-    if (!b.data.startsWith(mese) || !b.provenienza || b.provenienza.tecnica !== 'ikerbs') continue;
+    if (!b.data.startsWith(mese) || !daKeiPaddock(b)) continue;
     const eff = esitoEffettivo(b, adesso, R);
     if (!['presentato', 'svolta_automatica'].includes(eff)) continue;
     const prezzoCent = b.prezzo && b.prezzo.modo === 'importo' ? arr(b.prezzo.euro * 100) : null;
