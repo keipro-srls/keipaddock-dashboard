@@ -284,7 +284,7 @@ export function scarica(testo, nome, tipo) {
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
 let jspdf = null;
-export const caricaPdf = () => jspdf || (jspdf = new Promise((ok, ko) => { if (window.jspdf) return ok(window.jspdf); const s = document.createElement('script'); s.src = 'js/vendor/jspdf.umd.min.js'; s.onload = () => ok(window.jspdf); s.onerror = ko; document.head.append(s); }));
+export const caricaPdf = () => jspdf || (jspdf = new Promise((ok, ko) => { if (window.jspdf) return ok(window.jspdf); const s = document.createElement('script'); s.src = new URL('../../vendor/jspdf.umd.min.js', import.meta.url).href; s.onload = () => ok(window.jspdf); s.onerror = ko; document.head.append(s); }));
 /** PDF «prova del risultato»: data, gara, circuito, e per ogni riga posizione, nome, cognome e soprannome (o nome completo della squadra) ed esito. */
 export async function pdfRisultati(c, g, cat, righe) {
   const { jsPDF } = await caricaPdf();

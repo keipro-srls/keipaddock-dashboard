@@ -10,15 +10,17 @@ import * as RM from '../../core/remoto.js';
 
 const FILE = ['js/vendor/leaflet/leaflet.js', 'js/vendor/supabase.js', 'js/box/ktr.js', 'js/box/admin-motore.js', 'js/box/admin-nuova-pista.js', 'js/box/admin-piste-coda.js', 'js/box/admin-tracciati.js'];
 const MONTA = { nuovapista: 'nuovaPistaBox', tracciati: 'tracciatiBox', pistecoda: 'pisteCodaBox' };
+// Alla pubblicazione js/ cambia nome (js-v…): l'indirizzo si ricava da questo file, mai dalla pagina
+const indirizzo = (f) => new URL('../../../' + f, import.meta.url).href;
 let pronti = null;
 
 function script(src) {
   return new Promise((ok, ko) => { if (document.querySelector('script[data-box="' + src + '"]')) return ok();
-    const s = document.createElement('script'); s.src = src; s.dataset.box = src; s.onload = ok; s.onerror = () => ko(new Error('File non caricato: ' + src)); document.head.append(s); });
+    const s = document.createElement('script'); s.src = indirizzo(src); s.dataset.box = src; s.onload = ok; s.onerror = () => ko(new Error('File non caricato: ' + src)); document.head.append(s); });
 }
 function stile() {
   if (document.querySelector('link[data-box-css]')) return;
-  const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'js/vendor/leaflet/leaflet.css'; l.dataset.boxCss = ''; document.head.append(l);
+  const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = indirizzo('js/vendor/leaflet/leaflet.css'); l.dataset.boxCss = ''; document.head.append(l);
 }
 /** Prepara una sola volta Leaflet, supabase-js, il client del Box e i moduli. */
 export function prepara() {

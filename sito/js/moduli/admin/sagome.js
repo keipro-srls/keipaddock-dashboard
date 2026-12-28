@@ -283,7 +283,7 @@ const nome = (ext) => st.fmt === 'rollup' ? `Roll-up KartLab Rental 85x200 · ${
 function scarica(blob, file) { const u = URL.createObjectURL(blob), a = h('a', { href: u, download: file }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); }
 function tela() { const F = FMT[st.fmt], s = +st.scala, c = document.createElement('canvas'); c.width = Math.round(F.W * s); c.height = Math.round(F.H * s); disegna(c.getContext('2d'), s); return c; }
 let jspdf = null;
-const caricaPdf = () => jspdf || (jspdf = new Promise((ok, ko) => { const s = document.createElement('script'); s.src = 'js/vendor/jspdf.umd.min.js'; s.onload = () => ok(window.jspdf); s.onerror = ko; document.head.append(s); }));
+const caricaPdf = () => jspdf || (jspdf = new Promise((ok, ko) => { const s = document.createElement('script'); s.src = new URL('../../vendor/jspdf.umd.min.js', import.meta.url).href; s.onload = () => ok(window.jspdf); s.onerror = ko; document.head.append(s); }));
 function svgQR() {
   const { n, dark } = qrM(), tot = n + 8, kw = n * 0.23, kh = kw * 124 / 176.1, c0 = tot / 2, p = 0.6; let d = '';
   for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {

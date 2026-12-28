@@ -402,11 +402,12 @@ function disegna(J, fonti, d, totale) {
 }
 
 // ───────── Browser: carica jsPDF, i tre file Barlow e il logo KeiPRO solo quando serve
+// Alla pubblicazione js/ cambia nome (js-v…): jsPDF si cerca a partire da questo file, mai dalla pagina
 let pronti = null;
 export function caricaStrumenti() {
   if (pronti) return pronti;
   const jsp = window.jspdf ? Promise.resolve(window.jspdf) : new Promise((ok, ko) => {
-    const s = document.createElement('script'); s.src = 'js/vendor/jspdf.umd.min.js'; s.onload = () => ok(window.jspdf); s.onerror = () => ko(new Error('jsPDF non caricato')); document.head.append(s);
+    const s = document.createElement('script'); s.src = new URL('../vendor/jspdf.umd.min.js', import.meta.url).href; s.onload = () => ok(window.jspdf); s.onerror = () => ko(new Error('jsPDF non caricato')); document.head.append(s);
   });
   const b64 = (buf) => { const u = new Uint8Array(buf); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
   const leggi = (url, chiave) => fetch(url).then(r => { if (!r.ok) throw new Error('File ' + url + ' non caricato'); return r.arrayBuffer(); }).then(b => [chiave, b64(b)]);
