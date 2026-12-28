@@ -76,7 +76,7 @@ export const PUNTI = [
   [8, 'Ruoli privacy e accordo di nomina ex art. 28 GDPR (art. 13)', 'Legale'],
   [9, 'Schema SEPA Core o B2B e CID di KeiPRO (Allegato B)', 'Banca · commercialista'],
   [10, 'Prenotazioni future alla cessazione del Contratto (art. 16.3)', 'Salvo'],
-  [11, 'Coordinamento con gli altri contratti per le piste (Contratto quadro Programma piste, accordo gare, partnership Triscina 2027) per evitare doppioni o condizioni diverse', 'Direzione'],
+  [11, 'Coordinamento con gli altri contratti per le piste (Contratto quadro Programma piste, accordo gare, eventuali partnership) per evitare doppioni o condizioni diverse', 'Direzione'],
   [12, 'REA e PEC di KeiPRO; eventuale adeguamento dei canoni al rinnovo; valori dei termini dell\'art. 5.3 (verifiche); redazione delle Linee guida KeiPaddock (art. 5.4) prima della prima firma', 'Salvo'],
 ];
 
@@ -261,7 +261,7 @@ export function componi(x) {
   const annuale = d.periodo === 'annuale', unita = annuale ? ' l\'anno' : ' al mese';
   const PP = pianiDi(c);
   const quota = d.quota !== undefined && d.quota !== null ? pct(d.quota) : null;
-  const quotaSeg = '[' + c.quote.standard + '% · ' + c.quote.triscina + '% solo per Triscina]';
+  const quotaSeg = '[' + c.quote.standard + '%]';
   const sc = d.sconto > 0 ? d.sconto : 0;
   const scTesto = sc ? 'sconto del ' + pct(sc) + ' sul canone ' + (d.sconto_mesi ? 'per i primi ' + d.sconto_mesi + (d.sconto_mesi === 1 ? ' mese' : ' mesi') : 'per tutta la durata del Contratto') : '';
   const cfPiva = !d.piva ? null : (d.cf && d.cf !== d.piva ? 'C.F. ' + d.cf + ' e P.IVA ' + d.piva : 'C.F. e P.IVA ' + d.piva);
@@ -449,7 +449,7 @@ export function componi(x) {
     P('19.1 Il Paddocker non può cedere il Contratto senza il consenso scritto di KeiPRO.'),
     P('19.2 La nullità di una clausola non comporta la nullità dell\'intero Contratto.'),
     P('19.3 Il Contratto sostituisce ogni precedente intesa tra le Parti sullo stesso oggetto, salvo gli accordi seguenti, che restano in vigore e prevalgono per quanto da essi regolato: '
-      + (x.dati ? (d.accordi_nessuno ? 'nessuno' : d.accordi) : '[elenco degli accordi esistenti con la pista, ad es. per Triscina la partnership 2027; se nessuno, «nessuno»]') + '.'),
+      + (x.dati ? (d.accordi_nessuno ? 'nessuno' : d.accordi) : '[elenco degli accordi esistenti con la pista; se nessuno, «nessuno»]') + '.'),
     { k: 'art', t: 'Art. 20 · Legge applicabile e foro' + R },
     P('20.1 Il Contratto è regolato dalla legge italiana.'),
     P('20.2 Per ogni controversia relativa al Contratto è competente in via esclusiva il Foro di ' + foro + '.'));

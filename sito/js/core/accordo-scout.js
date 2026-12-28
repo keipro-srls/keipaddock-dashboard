@@ -305,7 +305,7 @@ export function componi(x) {
     P('Percentuali sul Netto incassato da KeiPRO (art. 1.4) previste dal presente Accordo. Pagamento mensile, solo sull\'incassato.'),
     { k: 'tab', col: [160, 170, 151.9], testa: true, destra: [1], righe: [['Prodotto', 'Commissione', 'Per quanto tempo'],
       ['Canone KeiPaddock della Pista portata (Paddock 49 € · Paddock Live 99 € + IVA al mese)', pc(C.pista), 'Per tutta la durata dell\'Accordo'],
-      ['Quota sulle prenotazioni KeiPaddock della Pista portata (15% · 10% Triscina)', pc(C.pista), 'Per tutta la durata dell\'Accordo'],
+      ['Quota sulle prenotazioni KeiPaddock della Pista portata (15%)', pc(C.pista), 'Per tutta la durata dell\'Accordo'],
       ['Abbonamenti e pass KartLab Rental e KartLab Pro dal QR della Pista portata', pc(C.qr), 'Primi 12 mesi dalla firma della pista'],
       ['KartLab Pro venduto con il Codice Scout', pc(C.pro), 'Primi 12 mesi dell\'abbonato'],
       ['Team', pc(C.team), 'Primi 12 mesi'],
