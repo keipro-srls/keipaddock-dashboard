@@ -305,7 +305,7 @@
   function libreria() {
     if (window.jspdf && window.jspdf.jsPDF) return Promise.resolve(window.jspdf.jsPDF);
     if (JSP) return JSP;
-    JSP = new Promise(function (ok, ko) { var sc = document.createElement("script"); sc.src = "../js/vendor/jspdf.umd.min.js"; sc.onload = function () { ok(window.jspdf.jsPDF); }; sc.onerror = function () { JSP = null; ko(new Error("libreria PDF non caricata")); }; document.head.appendChild(sc); });
+    JSP = new Promise(function (ok, ko) { var sc = document.createElement("script"); sc.src = "comuni/vendor/jspdf.umd.min.js"; sc.onload = function () { ok(window.jspdf.jsPDF); }; sc.onerror = function () { JSP = null; ko(new Error("libreria PDF non caricata")); }; document.head.appendChild(sc); });
     return JSP;
   }
   /* logo ufficiale (scritta bianca) in PNG per il PDF */
