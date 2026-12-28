@@ -1,0 +1,3 @@
+/* BOX-DASH-01 · il Box dentro la Dashboard: accesso e uscita sono quelli della Dashboard */
+#esci, .acc label, .acc form button { display: none; }
+.ponte-fuori { padding: 24px; }

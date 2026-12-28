@@ -1,0 +1,2 @@
+Copia del Box di controllo di KartLab Pro (keipro-srls/karting-lab-sicilia, commit 4ec4bf16, 28/12/2026).
+Non modificare i file qui, tranne ponte.js e ponte.css: si cambia in karting-lab-sicilia e si rifà la copia con node strumenti/porta-box.mjs.

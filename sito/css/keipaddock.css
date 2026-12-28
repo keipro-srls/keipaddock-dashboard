@@ -232,3 +232,6 @@ kbd{font:inherit;font-size:12px;border:1px solid var(--line2);border-radius:var(
 .kp-vis-col .c:hover .b{opacity:.65}
 .kp-vis-col .n{font-size:13px;font-weight:600;height:20px;font-variant-numeric:tabular-nums}
 .kp-vis-col .g{align-self:stretch;height:22px;padding-top:4px;border-top:1px solid var(--line);font-size:12px;color:var(--ink2);white-space:nowrap;overflow:visible}
+/* BOX-DASH-01 · il Box di KartLab Pro sopra l'area della sezione */
+iframe.box-kartlab{position:fixed;border:0;background:var(--surf)}
+iframe.box-kartlab[hidden]{display:none}

@@ -942,6 +942,15 @@ export function prenotazioniPiste(dal, al) {
   righe.sort((x, y) => (x.data + x.ora + x.circuito).localeCompare(y.data + y.ora + y.circuito));
   return { dal, al, dimostrative: 0, righe };
 }
+// TENTATIVI-01 (demo): persone inventate, stesse colonne di keipaddock.tentativi_pagamento
+export function tentativiPagamento(dal, al) {
+  const q = (g, ora) => MM.piuGiorni(oggi(), -g) + 'T' + ora + ':00+01:00';
+  const r = (nome, prodotto, piano, importo_cent, g, volte, da, esito, altro) => ({ user_id: 'demo-' + nome, nome, email: nome.toLowerCase().replace(/ /g, '.') + '@esempio.it', telefono: '3330000000', prodotto, piano, importo_cent,
+    primo: q(g, '18:10'), ultimo: q(g, '18:40'), volte, da, esito, pagato_il: null, mail_il: null, ...altro });
+  return [r('Prova Uno', 'pro', 'pro-1-fondatore', 1043, 1, 3, 'keipaddock', 'non pagato'), r('Prova Due', 'rental', 'mensile', null, 2, 1, 'kartlab', 'non pagato', { telefono: null, mail_il: q(1, '19:00') }),
+    r('Prova Tre', 'pro', 'pro-12', 11900, 4, 2, 'kartlab', 'pagato', { pagato_il: q(3, '09:00') }), r('Prova Quattro', 'pass', 'pass24', null, 5, 1, null, 'fallito'),
+    { ...r('Prova', 'quota', null, 3538, 6, 1, null, 'prova'), user_id: null, nome: null, email: null, telefono: null }].filter(x => x.ultimo.slice(0, 10) >= dal && x.ultimo.slice(0, 10) <= al);
+}
 export const pisteDaScegliere = async () => PISTE_DEMO;
 export async function creaProfessionista(sessione, d) {   // PRO-DIR-01 (demo, in memoria)
   const att = d.attivita || [d.tipo];

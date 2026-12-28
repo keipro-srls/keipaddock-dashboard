@@ -1,0 +1,289 @@
+/* Box di controllo · ridisegno «stile Apple» (BOX-UI-01, 30/11/2026, ramo ridisegno/box-apple).
+   Solo grafica e navigazione: nessuna funzione cambia. Si attiva con la classe .bxa sul body (messa da guscio()).
+   Font e colori del sistema ufficiale (CLAUDE.md, palette KD-04.1 di css/kd.css): Big Shoulders Display per titoli e numeri,
+   Barlow per i testi, nero #0E1012, bianco, rosso #E31B23, verde e arancio di KD-04.1. «Apple» indica il metodo, non il marchio. */
+body.bxa{
+  --bg:#F3F3F0;--card:#FFFFFF;--fg:#121416;--muted:#4B5257;--linea:#D5D6D1;--soft:#E7E8E3;
+  --k:#E31B23;--k2:#C8161D;--ok:#126B42;--warn:#A35600;--info:#3B4650;--ico:#4B5257;
+  --titolo:"Big Shoulders Display","Barlow Condensed",sans-serif;
+  --r-sch:22px;--r-pic:14px;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) body.bxa{--bg:#0E1012;--card:#1C2024;--fg:#F5F5F5;--muted:#A0A8AE;--linea:#30363B;--soft:#2B3035;--ok:#2FB45A;--warn:#F5A524;--info:#C3CBD0;--ico:#A0A8AE}}
+:root[data-theme="dark"] body.bxa{--bg:#0E1012;--card:#1C2024;--fg:#F5F5F5;--muted:#A0A8AE;--linea:#30363B;--soft:#2B3035;--ok:#2FB45A;--warn:#F5A524;--info:#C3CBD0;--ico:#A0A8AE}
+body.bxa{background:var(--bg);-webkit-font-smoothing:antialiased}
+body.bxa .top{background:#0E1012}
+
+/* titoli grandi e decisi, numeri a cifre della stessa larghezza */
+body.bxa main h1{font:900 clamp(2.2rem,5vw,3.1rem)/.86 var(--titolo);text-transform:uppercase;letter-spacing:-.005em;margin:4px 0 8px}
+body.bxa .sub{font-size:1rem}
+body.bxa .box h2{font:800 1.35rem/1 var(--titolo);text-transform:uppercase;letter-spacing:0}
+body.bxa .kpi b,body.bxa .bxa-v{font-family:var(--titolo);font-style:normal;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+body.bxa td.num,body.bxa .riga .m{font-variant-numeric:tabular-nums}
+
+/* schede: angoli molto arrotondati, bordo sottile, tanto spazio */
+body.bxa main{padding-top:30px;padding-bottom:80px}
+body.bxa .box,body.bxa .kpi .c,body.bxa .og-gc,body.bxa .tw,body.bxa .srp-kc{border-radius:var(--r-sch);border:1px solid var(--linea);box-shadow:none}
+body.bxa .box{padding:22px 22px 18px}
+body.bxa .kpi{gap:14px}
+body.bxa .kpi .c{padding:20px 22px 18px}
+body.bxa .kpi .c::before{display:none}
+body.bxa .kpi small{letter-spacing:.04em;text-transform:none;font-size:.85rem;font-weight:600}
+body.bxa .kpi b{font-size:2.9rem;line-height:1;margin-top:10px}
+body.bxa .due{gap:14px}
+body.bxa .og-graf{gap:14px;margin:0 0 14px}
+body.bxa .og-gc{padding:16px 18px 12px}
+body.bxa .btn{border-radius:999px;padding:8px 14px}
+body.bxa .pill{border-radius:999px}
+body.bxa .pan.centro .f{border-radius:var(--r-sch)}
+
+/* ---------- menu stile Impostazioni ---------- */
+body.bxa .lay{grid-template-columns:250px minmax(0,1fr)}
+body.bxa nav.side{background:transparent;padding:30px 0 30px 16px;gap:0}
+body.bxa nav.side .bxa-gr{background:var(--card);border:1px solid var(--linea);border-radius:var(--r-pic);overflow:hidden;display:flex;flex-direction:column;position:sticky;top:calc(var(--toph,60px) + 16px)}
+body.bxa nav.side button{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:12px;padding:9px 12px;color:var(--fg);font:500 1rem/1.2 var(--testo);text-transform:none;letter-spacing:0;position:relative;min-height:46px}
+body.bxa nav.side button+button::before{content:"";position:absolute;top:0;left:50px;right:0;border-top:1px solid var(--linea)}
+body.bxa nav.side button:hover{background:var(--soft);color:var(--fg)}
+body.bxa nav.side button:focus-visible{outline:2px solid var(--fg);outline-offset:-2px}
+body.bxa nav.side button[aria-current="page"]{background:color-mix(in srgb,var(--k) 8%,var(--card));color:var(--k);font-weight:600;box-shadow:none}
+body.bxa nav.side button[aria-current="page"] .bxa-ico{color:var(--k)}
+body.bxa nav.side button[aria-current="page"]::before,body.bxa nav.side button[aria-current="page"]+button::before{border-top-color:transparent}
+body.bxa nav.side .lb{flex:1;min-width:0}
+body.bxa nav.side .n{font:700 .75rem/1 var(--testo);background:var(--k);color:#fff;border-radius:999px;padding:4px 8px;font-variant-numeric:tabular-nums}
+body.bxa nav.side .chev{width:8px;height:13px;flex:none;stroke:currentColor;stroke-width:2;fill:none;opacity:.35}
+body.bxa nav.side a.ext{margin:14px 0 0;border:1px solid var(--linea);border-radius:var(--r-pic);background:var(--card);color:var(--fg);font:500 1rem/1.2 var(--testo);text-transform:none;letter-spacing:0;padding:12px 14px}
+body.bxa nav.side a.ext:hover{background:var(--soft);color:var(--fg)}
+.bxa-ico{width:26px;height:26px;display:grid;place-items:center;flex:none;color:var(--ico)}
+.bxa-ico svg{width:22px;height:22px;stroke:currentColor;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round}
+
+/* ---------- prima schermata di una sezione: griglia di schede ---------- */
+.bxa-sez h1{margin-bottom:6px}
+.bxa-griglia{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px;margin-top:22px}
+.bxa-t{all:unset;box-sizing:border-box;cursor:pointer;position:relative;display:flex;flex-direction:column;background:var(--card);border:1px solid var(--linea);border-radius:var(--r-sch);padding:20px 20px 18px;min-height:140px;transition:border-color .15s,transform .15s}
+.bxa-t:hover{border-color:var(--fg)}
+.bxa-t:active{transform:scale(.985)}
+.bxa-t:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
+.bxa-t .k{font:600 .95rem/1.2 var(--testo);color:var(--muted);margin:0 44px 12px 0}
+.bxa-t .bxa-v{font-size:2.8rem;line-height:1;color:var(--fg)}
+.bxa-t .u{font-size:.88rem;color:var(--muted);margin-top:8px}
+.bxa-t .nota{font-size:.85rem;color:var(--muted);font-weight:600;margin-top:4px}
+.bxa-t .nota.lv-u{color:var(--k)}
+.bxa-t .bxa-v.zero{color:var(--muted);opacity:.55}
+/* pallino: rosso solo per l'urgente, grigio per il lavoro normale, punto quando il numero grande dice già quanti sono */
+.bxa-pal{position:absolute;top:16px;right:16px;min-width:26px;height:26px;padding:0 8px;border-radius:999px;background:var(--k);color:#fff;font:700 .8rem/26px var(--testo);text-align:center;font-variant-numeric:tabular-nums}
+.bxa-pal.lv-a{background:var(--soft);color:var(--fg)}
+.bxa-pal.punto{min-width:0;width:12px;height:12px;padding:0;top:20px;right:20px}
+.bxa-ind{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:6px;color:var(--k);font-weight:600;font-size:.95rem;margin:0 0 12px}
+.bxa-ind:hover{text-decoration:underline}
+.bxa-ind:focus-visible{outline:2px solid var(--fg);outline-offset:3px;border-radius:4px}
+.bxa-ind svg{width:8px;height:13px;stroke:currentColor;stroke-width:2.2;fill:none}
+
+/* ---------- Oggi ---------- */
+.og-sint{display:flex;flex-wrap:wrap;gap:6px 22px;font-size:1.1rem;line-height:1.35;color:var(--muted);margin:-2px 0 20px}
+.og-sint:empty{display:none}
+.og-sint b{color:var(--fg);font:800 1.7rem/1 var(--titolo);font-variant-numeric:tabular-nums;margin-right:2px;vertical-align:-2px}
+.og-sint small{display:block;font-size:.8rem;color:var(--muted)}
+body.bxa .og-fare,body.bxa .og-piste{margin:0 0 14px}
+body.bxa .og-fare h2,body.bxa .og-piste h2{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.og-fc{display:inline-flex;gap:6px;margin-left:auto}
+.og-fc .pill{font-size:.72rem;text-transform:none;letter-spacing:0}
+body.bxa .og-dot.ag{background:var(--linea)}
+body.bxa .og-fare .og-r{padding:10px 0;align-items:center}
+body.bxa .og-fare .og-dot{margin-top:0}
+.og-vuoto{margin:0!important}
+.og-h2s{font:500 .85rem var(--testo);color:var(--muted);text-transform:none}
+body.bxa .og-piste h2 .btn{margin-left:auto}
+.og-pt{width:100%;border-collapse:collapse;font-size:.92rem;font-variant-numeric:tabular-nums}
+.og-pt th{text-align:left;font:600 .78rem var(--testo);color:var(--muted);padding:6px 8px;border-bottom:1px solid var(--linea);position:static;background:none;text-transform:none;letter-spacing:0}
+.og-pt td{padding:8px;border-top:1px solid var(--linea)}
+.og-pt tr:first-child td{border-top:0}
+.og-pt .n{text-align:right;width:70px}
+.og-bar{height:5px;border-radius:3px;background:var(--soft);margin-top:5px}
+.og-bar i{display:block;height:5px;border-radius:3px;background:var(--k)}
+/* appuntamenti compatti (vcHome) */
+body.bxa .vcgrp{margin:0 0 14px;background:var(--card);border:1px solid var(--linea);border-radius:var(--r-sch);padding:14px 18px 6px}
+body.bxa .vcg{font:800 1.1rem/1 var(--titolo);text-transform:uppercase;margin:4px 0 8px}
+body.bxa .vcav{border:0;border-top:1px solid var(--linea);border-radius:0;box-shadow:none!important;padding:9px 0;margin:0;gap:10px}
+body.bxa .vcg+.vcav{border-top:0}
+body.bxa .vcav-i{display:none}
+body.bxa .vcav-t{flex-direction:row;flex-wrap:wrap;align-items:baseline;gap:2px 10px}
+body.bxa .vcav-t small{order:3;flex-basis:100%;font-size:.7rem;color:var(--muted)!important}
+body.bxa .vcav.ric .vcav-t small{color:var(--k)!important}
+body.bxa .vcav-t b{font-size:1rem}
+body.bxa .vcav-t span{font-size:.9rem}
+body.bxa .vcav-b .btn{padding:6px 12px}
+/* informazioni secondarie, chiuse in una sezione apribile e compatta */
+.og-altro{margin:8px 0 0}
+.og-altro>summary{cursor:pointer;list-style:none;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;padding:14px 18px;border:1px solid var(--linea);border-radius:var(--r-sch);background:var(--card);font:800 1.1rem/1 var(--titolo);text-transform:uppercase}
+.og-altro>summary::-webkit-details-marker{display:none}
+.og-altro>summary::after{content:"";width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin-left:auto;align-self:center;opacity:.5}
+.og-altro[open]>summary::after{transform:rotate(-135deg)}
+.og-altro>summary span{font:500 .85rem var(--testo);text-transform:none;color:var(--muted)}
+.og-altro>summary:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
+.og-altro[open]>summary{margin-bottom:14px}
+body.bxa .og-altro .box{padding:16px 18px 12px}
+body.bxa .og-altro .box h2{font-size:1.1rem;margin-bottom:6px}
+body.bxa .og-altro .due{gap:10px}
+
+/* ---------- Persone › Messaggi sul telefono: elenco come Mail ---------- */
+@media (max-width:760px){
+  body.bxa .v-messaggi .tw{border-radius:var(--r-sch)}
+  body.bxa .v-messaggi thead{display:none}
+  body.bxa .v-messaggi table,body.bxa .v-messaggi tbody{display:block}
+  body.bxa .v-messaggi tr.clic{display:grid;grid-template-columns:14px minmax(0,1fr) auto;grid-template-areas:"st da ora" ". ogg ogg" ". mot mot";column-gap:8px;row-gap:2px;padding:12px 14px;border-top:1px solid var(--linea)}
+  body.bxa .v-messaggi tr.clic:first-child{border-top:0}
+  body.bxa .v-messaggi tr.clic td{display:block;border:0;padding:0;min-width:0;background:none!important}
+  body.bxa .v-messaggi tr.clic td:nth-child(1){grid-area:st;align-self:center}
+  body.bxa .v-messaggi tr.clic td:nth-child(1) .pill{font-size:0;padding:0;width:10px;height:10px;display:block;border-radius:50%;background:transparent}
+  body.bxa .v-messaggi tr.clic td:nth-child(1) .pill.ko{background:var(--k)}
+  body.bxa .v-messaggi tr.clic td:nth-child(2){grid-area:ora;font-size:.8rem;color:var(--muted);white-space:nowrap}
+  body.bxa .v-messaggi tr.clic td:nth-child(3){grid-area:da;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  body.bxa .v-messaggi tr.clic td:nth-child(3) br,body.bxa .v-messaggi tr.clic td:nth-child(3) span{display:none}
+  body.bxa .v-messaggi tr.clic td:nth-child(5){grid-area:ogg;max-width:none;font-size:.95rem}
+  body.bxa .v-messaggi tr.clic td:nth-child(4){grid-area:mot;font-size:.85rem;color:var(--muted)}
+  body.bxa .v-messaggi tr.clic td:nth-child(4):empty{display:none}
+  body.bxa .v-messaggi tr.clic td:nth-child(6){display:none}
+}
+
+/* ---------- telefono: niente ☰, il menu è la barra in basso (sotto) ---------- */
+@media (max-width:860px){
+  body.bxa .burger{display:none!important}
+  body.bxa .lay{grid-template-columns:minmax(0,1fr)}
+  body.bxa nav.side,body.bxa main{min-width:0;max-width:100vw}
+  body.bxa nav.side,body.bxa.menu-on nav.side{display:block;position:sticky;top:var(--toph,57px);z-index:15;left:auto;right:auto;bottom:auto;box-shadow:none;padding:8px 0;background:color-mix(in srgb,var(--bg) 92%,transparent);-webkit-backdrop-filter:saturate(1.6) blur(14px);backdrop-filter:saturate(1.6) blur(14px);border-bottom:1px solid var(--linea);overflow:visible}
+  body.bxa nav.side .bxa-gr{flex-direction:row;position:static;overflow-x:auto;scrollbar-width:none;background:transparent;border:0;border-radius:0;gap:6px;padding:0 max(14px,env(safe-area-inset-left,0px))}
+  body.bxa nav.side .bxa-gr::-webkit-scrollbar{display:none}
+  body.bxa nav.side button{flex:none;min-height:40px;padding:7px 14px 7px 7px;border-radius:999px;background:var(--card);border:1px solid var(--linea);font-size:.95rem;gap:8px;white-space:nowrap}
+  body.bxa nav.side button+button::before{display:none}
+  body.bxa nav.side .chev{display:none}
+  body.bxa nav.side a.ext{display:none}
+  body.bxa main{padding-top:20px}
+  body.bxa .kpi b{font-size:2.2rem}
+  .bxa-griglia{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:14px}
+  .bxa-t{min-height:0;padding:12px 12px 11px;border-radius:18px}
+  .bxa-t .k{font-size:.85rem;margin:0 30px 6px 0}
+  .bxa-t .bxa-v{font-size:2rem}
+  .bxa-t .u{font-size:.8rem;margin-top:4px;line-height:1.25}
+  .bxa-t .nota{font-size:.78rem;line-height:1.25}
+  .bxa-pal{top:10px;right:10px;min-width:22px;height:22px;line-height:22px;font-size:.72rem;padding:0 6px}
+  .bxa-pal.punto{top:15px;right:15px;width:10px;height:10px}
+  .og-sint{font-size:1.05rem}
+}
+/* ---------- telefono: barra in basso fissa (Oggi, Persone, Comunicazione, Pagamenti, Altro), approvata il 30/11 ---------- */
+body.bxa nav.side .bxa-altro-b{display:none}
+@media (max-width:860px){
+  body.bxa.nav-basso nav.side,body.bxa.nav-basso.menu-on nav.side{position:fixed;top:auto;left:0;right:0;bottom:0;z-index:30;padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--linea);border-bottom:0}
+  body.bxa.nav-basso nav.side .bxa-gr{overflow:visible;justify-content:space-around;gap:0;padding:0}
+  body.bxa.nav-basso nav.side .bxa-gr>button{flex:1 1 0;flex-direction:column;gap:3px;min-height:52px;padding:4px 2px;border:0;border-radius:12px;background:transparent;font-size:.7rem;font-weight:600;color:var(--muted)}
+  body.bxa.nav-basso nav.side .bxa-gr>button .lb{flex:none;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+  body.bxa.nav-basso nav.side .bxa-ico{width:26px;height:26px}
+  body.bxa.nav-basso nav.side .bxa-gr>button[aria-current="page"],body.bxa.nav-basso nav.side .bxa-gr>button[aria-current="page"] .bxa-ico{background:transparent;color:var(--k)}
+  body.bxa.nav-basso nav.side .n{position:absolute;top:0;left:calc(50% + 6px);padding:2px 6px;font-size:.66rem}
+  body.bxa.nav-basso nav.side .bxa-altro-b{display:flex;position:relative}
+  body.bxa.nav-basso nav.side .bxa-gr>button[data-g="pistegare"],body.bxa.nav-basso nav.side .bxa-gr>button[data-g="catalogo"],body.bxa.nav-basso nav.side .bxa-gr>button[data-g="sito"]{display:none}
+  /* foglio «Altro»: le tre sezioni restano gli stessi pulsanti del menu, mostrati sopra la barra */
+  body.bxa.nav-basso.altro-on nav.side .bxa-gr>button[data-g="pistegare"],body.bxa.nav-basso.altro-on nav.side .bxa-gr>button[data-g="catalogo"],body.bxa.nav-basso.altro-on nav.side .bxa-gr>button[data-g="sito"]{display:flex;align-items:center;position:fixed;left:12px;right:12px;flex-direction:row;justify-content:flex-start;gap:12px;min-height:52px;padding:8px 14px;background:var(--card);border:1px solid var(--linea);border-radius:14px;font-size:1rem;color:var(--fg);box-shadow:0 10px 30px rgba(0,0,0,.18)}
+  body.bxa.nav-basso.altro-on nav.side .bxa-gr>button[data-g="pistegare"]{bottom:calc(196px + env(safe-area-inset-bottom,0px))}
+  body.bxa.nav-basso.altro-on nav.side .bxa-gr>button[data-g="catalogo"]{bottom:calc(136px + env(safe-area-inset-bottom,0px))}
+  body.bxa.nav-basso.altro-on nav.side .bxa-gr>button[data-g="sito"]{bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+  body.bxa.nav-basso.altro-on::after{content:"";position:fixed;inset:0;background:rgba(10,12,14,.35);z-index:29}
+  body.bxa.nav-basso main{padding-bottom:calc(110px + env(safe-area-inset-bottom,0px))}
+}
+@media (prefers-reduced-motion:reduce){.bxa-t{transition:none}.bxa-t:active{transform:none}}
+
+/* ---------- semplificazione (BOX-UI-01, 30/11/2026): una sola scala tipografica con i font approvati ----------
+   Big Shoulders Display 900: titolo della pagina (50/38 px) e titoli dei riquadri (22 px), maiuscolo.
+   Big Shoulders Display 800: numeri (44 px; 28 px nella sintesi).
+   Barlow: testo 16 px 400; etichette e pulsanti 14 px 600; note 14 px 400 grigie; pallini 12 px 700.
+   Vale per Oggi, Persone e il menu; le altre sezioni restano come sono finché non si ridisegnano. */
+body.bxa .v-panoramica,body.bxa .bxa-sez{font:400 16px/1.45 var(--testo)}
+body.bxa :is(.v-panoramica,.bxa-sez,.v-utenti) h1{font:900 3.1rem/.86 var(--titolo);letter-spacing:-.005em;text-transform:uppercase}
+body.bxa .v-panoramica :is(.box h2,.vcg,.og-altro>summary){font:900 1.375rem/1 var(--titolo);letter-spacing:-.005em;text-transform:uppercase}
+body.bxa :is(.v-panoramica .kpi b,.bxa-sez .bxa-v){font:800 2.75rem/1 var(--titolo);letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+body.bxa .v-panoramica .og-sint b{font:800 1.75rem/1 var(--titolo)}
+body.bxa .v-panoramica :is(.og-t,.og-s,.og-pt td,.vcav-t b,.vcav-t span,p:not(.sub)){font-size:1rem;font-weight:400}
+body.bxa .v-panoramica .vcav-t b{font-weight:600}
+body.bxa :is(.v-panoramica,.bxa-sez) :is(.btn,.btn.g,.btn.p,.kpi small,.og-pt th,.bxa-t .k,.bxa-t .nota){font:600 .875rem/1.25 var(--testo);letter-spacing:0;text-transform:none}
+body.bxa :is(.v-panoramica,.bxa-sez) :is(small,.sub,.og-piu,.og-h2s,.bxa-t .u,.og-altro>summary span){font:400 .875rem/1.35 var(--testo);color:var(--muted);text-transform:none;letter-spacing:0}
+body.bxa :is(.v-panoramica,.bxa-sez) :is(.pill,.bxa-pal),body.bxa #menu .n{font:700 .75rem/1 var(--testo);letter-spacing:0;text-transform:none}
+body.bxa .bxa-sez .bxa-pal{line-height:26px}
+@media (max-width:860px){body.bxa .bxa-sez .bxa-pal{line-height:22px}}
+body.bxa #menu :is(button,a.ext){font:500 1rem/1.2 var(--testo)}
+/* meno testo: lo stato degli appuntamenti lo dice già il titolo del gruppo */
+body.bxa .v-panoramica .vcav-t small{display:none}
+/* Da fare: una riga per voce, tutta toccabile, freccia a destra */
+body.bxa .og-fr{all:unset;box-sizing:border-box;cursor:pointer;width:100%;display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--linea)}
+body.bxa .og-fare h2+.og-fr{border-top:0}
+body.bxa .og-fr:hover .og-t{text-decoration:underline}
+body.bxa .og-fr:focus-visible{outline:2px solid var(--fg);outline-offset:2px;border-radius:6px}
+body.bxa .og-fr .og-dot{margin:0;flex:none}
+body.bxa .og-fr .chev{width:8px;height:13px;flex:none;stroke:currentColor;stroke-width:2;fill:none;opacity:.35}
+@media (max-width:860px){body.bxa :is(.v-panoramica,.bxa-sez) h1{font-size:2.4rem}body.bxa :is(.v-panoramica .kpi b,.bxa-sez .bxa-v){font-size:2.1rem}body.bxa .v-panoramica .og-sint b{font-size:1.5rem}}
+
+/* ---------- Utenti: iscritti, con giri, senza giri, abbonati paganti (filtro con un tocco) ---------- */
+.ut-sint{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0 0 14px}
+.ut-c{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:4px;background:var(--card);border:1px solid var(--linea);border-radius:18px;padding:14px 16px}
+.ut-c:hover{border-color:var(--fg)}
+.ut-c:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
+.ut-c[aria-pressed="true"]{border-color:var(--k);box-shadow:inset 0 0 0 1px var(--k)}
+.ut-c .ut-k{font:600 .875rem/1.2 var(--testo);color:var(--muted)}
+.ut-c b{font:800 2.1rem/1 var(--titolo);font-variant-numeric:tabular-nums;color:var(--fg)}
+.ut-c small{font:400 .8rem/1.3 var(--testo);color:var(--muted)}
+@media (max-width:860px){.ut-sint{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.ut-c{padding:12px}.ut-c b{font-size:1.75rem}}
+/* in Oggi i riquadri ereditati (es. «Mail · ultime 24 ore») usavano --display = Barlow Condensed per i numeri: qui valgono i numeri del manuale */
+body.bxa .v-panoramica{--display:var(--titolo)}
+body.bxa .v-panoramica .mlc b{font-weight:800;font-variant-numeric:tabular-nums}
+
+/* ---------- pagine interne delle sezioni ridisegnate (Persone, Comunicazione): stessa scala di Oggi ----------
+   Il contenuto e le funzioni restano quelli di sempre; cambiano solo grandezze, pesi e pallini, per coerenza. */
+body.bxa .bxa-int{font:400 16px/1.45 var(--testo)}
+body.bxa .bxa-int :is(b,strong){font-weight:700}
+body.bxa .bxa-int :is(small,label,.muted,.conta,.sot,td,td span){font-size:.875rem}
+body.bxa .bxa-int .pill{font:700 .75rem/1 var(--testo);letter-spacing:0;text-transform:none;padding:4px 8px}
+body.bxa .bxa-int th{font:600 .8rem/1.2 var(--testo);letter-spacing:0;text-transform:none}
+body.bxa .bxa-int :is(.btn,.btn.g,.btn.p){font:600 .875rem/1.25 var(--testo);letter-spacing:0;text-transform:none}
+body.bxa .bxa-int :is(h2,.box h2){font:900 1.375rem/1 var(--titolo);letter-spacing:-.005em;text-transform:uppercase}
+/* selettore a segmenti come nelle Impostazioni: fondo grigio, scelta in bianco */
+body.bxa .bxa-int .srp-sw{background:var(--soft);border:0;border-radius:12px;padding:3px;gap:2px}
+body.bxa .bxa-int .srp-sw button{font:600 .875rem/1 var(--testo);border-radius:9px;min-height:34px;padding:8px 16px;color:var(--fg)}
+body.bxa .bxa-int .srp-sw button[aria-selected=true]{background:var(--card);color:var(--fg);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+body.bxa .bxa-int .srp-sw button:focus-visible{outline:2px solid var(--fg);outline-offset:1px}
+/* BOX-DASH-01 (06/12/2026) · Pro e Rental: numero principale, barre segmentate e andamento (metodo dataviz).
+   Solo i rossi del marchio, validati: chiaro Pro #E31B23 / Rental #9A1218 su #FFFFFF; scuro Pro #FF4D53 / Rental #C2181F su #1C2024
+   (contrasto sotto 3:1 compensato da quote scritte, legenda e tabella). «Pro e Rental» = righe dei due colori, non un terzo colore. */
+.dv-card{--dv-pro:#E31B23;--dv-ren:#9A1218;background:var(--card);border:1px solid var(--linea);border-radius:var(--r-sch,22px);padding:22px 24px;margin:0 0 18px}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .dv-card{--dv-pro:#FF4D53;--dv-ren:#C2181F}}
+:root[data-theme="dark"] .dv-card{--dv-pro:#FF4D53;--dv-ren:#C2181F}
+.dv-top{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:16px}
+.dv-lab{display:block;font:600 .875rem/1.25 var(--testo,"Barlow",sans-serif);color:var(--muted)}
+.dv-hero{display:block;font:800 clamp(3rem,7vw,4.5rem)/.95 var(--titolo);letter-spacing:-.01em;color:var(--fg);margin-top:6px}
+.dv-num{display:block;font:800 2.4rem/1 var(--titolo);letter-spacing:-.01em;color:var(--fg);margin-top:6px}
+.dv-nota{display:block;font:500 .875rem/1.35 var(--testo,"Barlow",sans-serif);color:var(--muted);margin-top:6px}
+.dv-sel{font:600 .875rem/1.2 var(--testo,"Barlow",sans-serif);color:var(--fg);background:var(--card);border:1px solid var(--linea);border-radius:10px;padding:8px 30px 8px 12px;min-height:40px}
+.dv-seg{display:flex;gap:2px;height:28px;border-radius:4px;overflow:hidden}
+.dv-seg .dv-b{display:flex;align-items:center;padding:0 8px;min-width:0;font:700 .8rem/1 var(--testo,"Barlow",sans-serif);color:#fff;font-variant-numeric:tabular-nums;border-radius:4px;white-space:nowrap;overflow:hidden}
+.dv-vuota{align-items:center;padding:0 12px;background:var(--soft);font:500 .85rem var(--testo,"Barlow",sans-serif);color:var(--muted)}
+.dv-b.pro,.dv-sw.pro{background:var(--dv-pro)}.dv-b.ren,.dv-sw.ren{background:var(--dv-ren)}
+.dv-b.due,.dv-sw.due{background:repeating-linear-gradient(135deg,var(--dv-pro) 0 6px,var(--dv-ren) 6px 12px)}
+.dv-leg{display:flex;flex-wrap:wrap;gap:6px 18px;list-style:none;margin:10px 0 0;padding:0;font:500 .875rem/1.3 var(--testo,"Barlow",sans-serif);color:var(--fg)}
+.dv-leg li{display:flex;align-items:center;gap:8px}.dv-leg b{font-weight:700;font-variant-numeric:tabular-nums}
+.dv-sw{display:inline-block;width:12px;height:12px;border-radius:3px;flex:none}
+.dv-due{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-top:20px;padding-top:18px;border-top:1px solid var(--linea)}
+.dv-h{margin-top:28px}.dv-h3{font:700 1rem/1.3 var(--testo,"Barlow",sans-serif);margin:22px 0 10px;color:var(--fg)}
+.dv-ch{display:flex;gap:10px;height:190px;margin-top:6px}
+.dv-asse{position:relative;margin-bottom:22px;min-width:48px;font:500 .75rem/1 var(--testo,"Barlow",sans-serif);color:var(--muted);font-variant-numeric:tabular-nums}
+.dv-asse span{position:absolute;right:0;transform:translateY(50%);white-space:nowrap}
+.dv-plot{position:relative;flex:1;display:flex;gap:10px;padding-bottom:22px}
+.dv-griglia{position:absolute;left:0;right:0;top:0;bottom:22px}
+.dv-g{position:absolute;left:0;right:0;border-top:1px solid var(--linea)}
+.dv-col{position:relative;flex:1;display:flex;flex-direction:column;align-items:center;cursor:pointer;border-radius:6px;outline-offset:2px}
+.dv-col:hover .dv-pila,.dv-col:focus-visible .dv-pila{filter:brightness(1.1)}
+.dv-pila{flex:1;width:100%;max-width:44px;display:flex;flex-direction:column;justify-content:flex-end;gap:2px}
+.dv-pila .dv-b{display:block;padding:0;border-radius:0}.dv-pila .dv-b:first-child{border-radius:4px 4px 0 0}
+.dv-col:not(.on) .dv-pila{opacity:.55}
+.dv-col small{position:absolute;bottom:-20px;font:600 .75rem/1 var(--testo,"Barlow",sans-serif);color:var(--muted);text-transform:capitalize}
+.dv-col.on small{color:var(--fg)}
+.dv-val{position:absolute;top:-2px;transform:translateY(-100%);font:700 .8rem/1 var(--testo,"Barlow",sans-serif);color:var(--fg);white-space:nowrap;font-variant-numeric:tabular-nums}
+.dv-tab{margin-top:30px}.dv-tab summary{cursor:pointer;font:600 .875rem var(--testo,"Barlow",sans-serif);color:var(--muted)}.dv-tab .tw{margin-top:10px}
+.dv-piede{font:500 .8rem/1.4 var(--testo,"Barlow",sans-serif);color:var(--muted);margin:14px 0 0}
+.dv-avviso{border-color:var(--warn)}
+@media (max-width:640px){.dv-card{padding:18px 16px}.dv-ch{height:160px}.dv-plot{gap:6px}}

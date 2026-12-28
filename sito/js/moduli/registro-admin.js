@@ -23,6 +23,8 @@ import ikbCircuiti from './admin/ikb-circuiti.js';
 import preventivi from './admin/preventivi.js';
 import resaPisteSez from './admin/resa-piste.js';
 import calendarioPagamenti from './admin/calendario-pagamenti.js';
+import tentativiPagamento from './admin/tentativi-pagamento.js';
+import boxKartlab from './admin/box-kartlab.js';
 import sagome from './admin/sagome.js';
 import controlRoom from './admin/control-room.js';
 import visiteSito from './admin/visite-sito.js';
@@ -49,8 +51,8 @@ const g = (m, gruppo, titolo) => ({ ...m, gruppo, titolo: titolo || m.titolo });
 export const MODULI_ADMIN = [
   controlRoom, visiteSito, approvazioni, ecosistema, g(home, undefined, 'Decisioni'),
   persone, g(partner, 'Persone', 'Circuiti'), professionistiDir, prenotazioniPiste, richiestePiste, contrattiPaddocker, scout, contrattiProfessionisti, listini, scoutPiste, documentiPiste, documentiPro, documentiScout,
-  soldi, g(economia, 'Soldi', 'Gare e KeiPaddock'), resaPisteSez, g(calendarioPagamenti, 'Soldi'), prezzi,
-  social, g(comunicazioni, 'Comunicazione'), sagome, ...MODULI_KLP, ikbCircuiti, preventivi,
+  soldi, g(economia, 'Soldi', 'Gare e KeiPaddock'), resaPisteSez, g(calendarioPagamenti, 'Soldi'), tentativiPagamento, prezzi,
+  social, g(comunicazioni, 'Comunicazione'), sagome, ...MODULI_KLP, boxKartlab, ikbCircuiti, preventivi,
   squadra, g(operativita, 'Sistema'), g(catalogo, 'Sistema'), g(conformita, 'Sistema'), g(configurazione, 'Sistema'),
 ];
 
@@ -61,12 +63,13 @@ export const MODULI_ADMIN = [
 const IC_CR = 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 12l4-4M12 7v1M7 12h1M16 12h1';
 const IC_PRO = 'M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z';
 const IC_SCOUT = 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-5-5';
+const IC_BOX = 'M4 7h16v13H4zM4 11h16M9 4h6v3H9zM10 15h4';
 const IC_KLB = 'M12 3l2.6 5.3 5.9.9-4.2 4.1 1 5.8L12 16.4 6.7 19.1l1-5.8-4.2-4.1 5.9-.9z';
 const AREE_DASHBOARD = [
   { id: 'b0', n: '0', titolo: 'Control Room', breve: 'Control', icona: IC_CR,
     sezioni: [['control-room', 'Control Room'], ['visite-sito', 'Visite al sito'], ['ecosistema', 'Stato dell’ecosistema'], ['home', 'Decisioni e anomalie']] },
   { id: 'b1', n: '1', titolo: 'Direzione ed Economia', breve: 'Economia', icona: ICONE_KP.soldi,
-    sezioni: [['approvazioni', 'Approvazioni'], ['klp-soldi', 'Abbonamenti'], ['calendario-pagamenti', 'Calendario pagamenti'], ['soldi', 'Entrate e quote'], ['resa-piste', 'Resa delle piste'], ['economia', 'Gare e KeiPaddock'], ['preventivi', 'Preventivi']] },
+    sezioni: [['approvazioni', 'Approvazioni'], ['klp-soldi', 'Abbonamenti'], ['calendario-pagamenti', 'Calendario pagamenti'], ['tentativi-pagamento', 'Tentativi di pagamento'], ['soldi', 'Entrate e quote'], ['resa-piste', 'Resa delle piste'], ['economia', 'Gare e KeiPaddock'], ['preventivi', 'Preventivi']] },
   { id: 'b2', n: '2', titolo: 'Prodotti e Hardware', breve: 'Prodotti', icona: ICONE.catalogo,
     sezioni: [['klp-oggi', 'KartLab Pro'], ['klp-piste', 'Piste e gare'], ['klp-tecnica', 'Telai, motori e sistema'], ['ikb-circuiti', 'KeiPaddock e Manager'], ['catalogo', 'Catalogo']] },
   // AREA-02 (Salvo 14/12/2026 18:50): «Piste, professionisti, scout e kartlabber devono avere sezioni dedicate»
@@ -82,6 +85,9 @@ const AREE_DASHBOARD = [
     sezioni: [['klp-persone', 'Piloti e team'], ['klp-comunicazione', 'Posta e messaggi'], ['comunicazioni', 'Avvisi e libreria'], ['social', 'Social'], ['klp-sito', 'Sito e blog']] },
   { id: 'b5', n: '8', titolo: 'Configurazione, Sicurezza, Legale e Privacy', breve: 'Sistema', icona: ICONE_KP.squadra,
     sezioni: [['squadra', 'Squadra e ruoli'], ['configurazione', 'Configurazione'], ['operativita', 'Incidenti e qualità'], ['conformita', 'Privacy e conformità']] },
+  // BOX-DASH-01 (Salvo 28/12/2026): il Box di kartlabpro.com intero, che resta anche dov'è
+  { id: 'b9', n: '9', titolo: 'Box di controllo KartLab', breve: 'Box', icona: IC_BOX,
+    sezioni: [['box-kartlab', 'Box di controllo']] },
 ];
 /* ═════════ admin.keipaddock.com · gestione delle piste (ADMIN-PISTE-01, Salvo 13/12/2026 10:23) ═════════
    «La gestione mia delle piste deve lavorare su una branca dedicata solo a quello. Dashboard comprende tutto l'ecosistema.»

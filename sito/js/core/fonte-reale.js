@@ -626,6 +626,13 @@ export function prenotazioniPiste(dal, al) {
   if (Date.now() - c.letto > 60000) { c.letto = Date.now(); rpc('prenotazioni_direzione', { p_dal: dal, p_al: al }).then(d => { c.d = d; notifica('prenotazioni-piste'); }, () => { if (c.d === undefined) c.d = null; notifica('prenotazioni-piste'); }); }
   return c.d;
 }
+// TENTATIVI-01 · chi ha aperto un pagamento di Pro, Rental o Pass 24H, con l'esito (Direzione e Amministratore)
+const cacheTent = {};
+export function tentativiPagamento(dal, al) {
+  const c = cacheTent[dal + al] || (cacheTent[dal + al] = { d: undefined, letto: 0 });
+  if (Date.now() - c.letto > 60000) { c.letto = Date.now(); rpc('tentativi_pagamento', { p_da: dal, p_a: al }).then(d => { c.d = d || []; notifica('tentativi'); }, () => { if (c.d === undefined) c.d = null; notifica('tentativi'); }); }
+  return c.d;
+}
 // PRO-DIR-01 (Salvo 13/12 11:05): la Direzione crea e rimuove i professionisti
 const dopoPro = (r) => (r && r.ok ? caricaProfessionistiDirezione().then(() => { notifica('professionisti'); return r; }) : r);
 export const pisteDaScegliere = () => rpc('piste_da_scegliere');   // PISTE-SCELTE-01

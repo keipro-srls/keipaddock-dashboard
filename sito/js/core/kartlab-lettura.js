@@ -184,6 +184,7 @@ export async function edge(fn, corpo) {
   if (!edgeAmmessa(fn, corpo)) throw new Error('Bloccato: azione non prevista (' + fn + ')');
   if (stato() !== 'pronta') throw new Error('Serve l’accesso ai dati veri di KartLab Pro');
   let r;
+  if (fn === 'news-invia') { corpo = { fn, corpo }; fn = 'box-ponte'; }   // BOX-DASH-01: news-invia accetta solo kartlabpro.com
   try { r = await fetch(base() + '/functions/v1/' + fn, { method: 'POST', headers: { apikey: chiave(), Authorization: 'Bearer ' + await tok(), 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) }); }
   catch { throw new Error('KartLab Pro non raggiungibile: controlla la connessione e riprova'); }
   const testo = await r.text(); let d = null; try { d = testo ? JSON.parse(testo) : null; } catch { d = testo; }
