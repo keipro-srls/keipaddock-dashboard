@@ -276,8 +276,8 @@ FUNZIONI.team.push(
   { id: 'pilota', t: 'Chiedi: aggiungi un pilota al team', edge: { fn: 'team-spazio', azione: 'admin_aggiungi_pilota' },
     campi: [['nome', 'Nome del pilota', 'testo'], ['email', 'Email (se è già iscritto)', 'testo'], ['numero', 'Numero di gara', 'testo'], ['categoria', 'Categoria', 'testo'], ['telaio', 'Telaio', 'testo'], ['motore', 'Motore', 'testo'], ['logger', 'Cronometro', 'testo']],
     obbl: ['nome'], corpo: (r, v) => Object.fromEntries(Object.entries({ team: r.id, ...v }).filter(([, x]) => x !== null && x !== '')), quando: r => !!r.id },
-  { id: 'codice', t: 'Chiedi: codice sconto Stripe del team', edge: { fn: 'stripe-team', azione: 'crea' }, campi: [['codice', 'Codice (maiuscole e numeri)', 'testo']], obbl: ['codice'],
-    controlla: v => /^[A-Z0-9]{3,30}$/.test(v.codice || '') ? null : 'Il codice va in maiuscole e numeri, da 3 a 30', corpo: (r, v) => ({ team: r.id, codice: v.codice }), quando: r => !!r.id },
+  { id: 'codice', t: 'Chiedi: codice sconto Stripe del team', edge: { fn: 'stripe-team', azione: 'crea' }, campi: [['codice', 'Codice (maiuscole e numeri)', 'testo'], ['sconto', 'Sconto % (lo decide Salvo, da 1 a 90)', 'testo']], obbl: ['codice', 'sconto'],
+    controlla: v => /^[A-Z0-9]{3,30}$/.test(v.codice || '') ? (/^[1-9][0-9]?$/.test(String(v.sconto || '')) && +v.sconto <= 90 ? null : 'Lo sconto è un numero intero da 1 a 90') : 'Il codice va in maiuscole e numeri, da 3 a 30', corpo: (r, v) => ({ team: r.id, codice: v.codice, sconto: +v.sconto }), quando: r => !!r.id },
 );
 FUNZIONI.teamcontatti = [
   { id: 'crea', t: 'Chiedi: crea lo spazio del team', edge: { fn: 'team-spazio', azione: 'admin_crea_team' }, corpo: r => ({ nome: r.nome, manager_email: null, livello: 0, posti: 0, nota: 'Da Team da contattare' }), quando: r => !!r.nome },
@@ -307,7 +307,7 @@ export const EDGE = Object.freeze({
   'admin-utenti': { ruolo: ['user_id', 'admin'], piano: ['user_id', 'piano', 'fino'], togli_piano: ['user_id'], fondatore: ['user_id', 'numero', 'nome', 'categoria', 'mostra'],
     togli_fondatore: ['user_id', 'conferma'], sospendi: ['user_id', 'conferma'], elimina: ['user_id', 'conferma', 'forza'] },
   'team-spazio': { admin_crea_team: ['nome', 'manager_email', 'livello', 'posti', 'nota'], admin_aggiungi_pilota: ['team', 'nome', 'email', 'numero', 'categoria', 'telaio', 'motore', 'logger'] },
-  'stripe-team': { crea: ['team', 'codice'] },
+  'stripe-team': { crea: ['team', 'codice', 'sconto'] },
   'news-invia': { invia: [] },
 });
 

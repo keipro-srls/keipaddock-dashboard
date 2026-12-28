@@ -376,6 +376,8 @@ body.host .h-pag{font-size:32px;font-weight:600;letter-spacing:-.02em}
   .host-schede,.host-mostra,.host-menu-btn{display:none}
   .host-pista select{max-width:52vw}
   .host-pagina{padding:20px 16px 110px}
+  /* main.pagina (app.css) vince su .host-pagina: senza questa riga l'ultimo pulsante finisce sotto la barra fissa */
+  body.host main.host-pagina{padding-bottom:calc(110px + env(safe-area-inset-bottom))}
   .host-basso{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:40;background:var(--bg);border-top:1px solid var(--line);justify-content:space-around;padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
   .host-basso a,.host-basso button{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;font-weight:600;color:var(--ink2);text-decoration:none;border:0;background:none;min-width:60px;min-height:52px;justify-content:center;cursor:pointer;font-family:inherit}
   .host-basso [aria-current="page"]{color:var(--host-rosso)}

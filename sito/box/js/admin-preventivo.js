@@ -17,10 +17,14 @@
     pro: "tutto il Racing, più i due giri sulla mappa satellitare con gas e freno; giro teorico e simulazione del giro obiettivo; assistenza prioritaria"
   };
   var DUR = [[1, "Mensile"], [3, "Trimestrale"], [6, "Semestrale"], [12, "Annuale"]], PAGATI = { 1: 1, 3: 3, 6: 5, 12: 10 };
-  /* Magazzino Plus (extra del team, listino del 12/11: 24,90 € al mese, l'annuale ne paghi 10 = 249 €). Sconto dedicato, di partenza 20%. */
-  var MAG = { nome: "Magazzino Plus", m: 24.90, sconto: 20,
+  /* Magazzino Plus (extra del team, listino del 12/11: 24,90 € al mese, l'annuale ne paghi 10 = 249 €). Sconto dedicato, di partenza zero (Salvo, 28/12/2026: «Zero sconti a meno che non li decida io»). */
+  var MAG = { nome: "Magazzino Plus", m: 24.90, sconto: 0,
     d: "il magazzino di tutto il team: valore, scorte minime, gomme per pilota, carichi e scarichi, conti dei piloti, carico dalla fattura; lo usano manager, meccanici e magazzinieri" };
-  var SC_PILOTI = 30; /* codice del team: ogni pilota che paga da solo paga il 30% in meno, finché resta abbonato */
+  /* codice del team: lo sconto di ogni pilota che paga da solo (scPil) parte da zero e lo scrive chi fa il preventivo.
+     I preventivi salvati prima del 28/12/2026 non hanno scPil: valevano il 30%, e il Magazzino Plus senza sconto scritto il 20%. */
+  var PRIMA = { piloti: 30, mag: 20 };
+  function perc(x) { return Math.max(0, Math.min(90, +x || 0)); }
+  function scontoDi(o) { return perc(o.chi === "piloti" ? o.scPil : o.sconto); }
   var LETTERE = "ABCDEFGH";
   var STATI = { bozza: "Bozza", inviato: "Inviato", accettato: "Accettato", rifiutato: "Non accettato" };
 
@@ -32,7 +36,7 @@
   function durNome(m) { return (DUR.filter(function (d) { return d[0] === m; })[0] || [0, ""])[1]; }
   /* modo «confronto»: tutti i piloti con lo stesso livello, si mostrano i totali di ogni livello scelto (Base, Racing, Pro).
      modo «misto»: piloti con livelli diversi nello stesso team, si sommano. */
-  function nuovaOpz(base) { return base ? JSON.parse(JSON.stringify(base)) : { chi: "team", mesi: 12, modo: "confronto", np: 0, liv: { base: true, racing: true, pro: true }, n: { base: 0, racing: 0, pro: 0 }, sconto: 30, titolo: "", mag: false, scMag: MAG.sconto }; }
+  function nuovaOpz(base) { return base ? JSON.parse(JSON.stringify(base)) : { chi: "team", mesi: 12, modo: "confronto", np: 0, liv: { base: true, racing: true, pro: true }, n: { base: 0, racing: 0, pro: 0 }, sconto: 0, scPil: 0, titolo: "", mag: false, scMag: MAG.sconto }; }
   function per(m) { return m === 1 ? "al mese" : m === 12 ? "l'anno" : "ogni " + m + " mesi"; }
   function r2(x) { return Math.round(x * 100 + 1e-6) / 100; } /* arrotonda al centesimo per eccesso sul mezzo (5,775 → 5,78) */
   function nomeAuto(o) { return (o.chi === "piloti" ? "Pilota " : "Team ") + durNome(o.mesi).toLowerCase(); }
@@ -54,7 +58,7 @@
   /* etichetta del totale con il magazzino: se pagano i piloti il magazzino lo paga il team, quindi è «in tutto» */
   function nomeTotMag(o) { return o.chi === "piloti" ? "In tutto, piloti e " + MAG.nome : "Totale per il team con il " + MAG.nome; }
   function calcola0(o) {
-    var sc0 = o.chi === "piloti" ? SC_PILOTI : Math.max(0, Math.min(90, +o.sconto || 0));
+    var sc0 = scontoDi(o);
     if (o.modo === "confronto") {
       var np = Math.max(0, Math.min(99, parseInt(o.np, 10) || 0)), alt = [];
       if (np) LIV.forEach(function (l) {
@@ -70,12 +74,12 @@
       var un = r2(l.m * PAGATI[o.mesi]);
       righe.push({ l: l, n: n, un: un, tot: un * n }); listino += un * n; piloti += n;
     });
-    var sc = o.chi === "piloti" ? SC_PILOTI : Math.max(0, Math.min(90, +o.sconto || 0));
+    var sc = scontoDi(o);
     var totale = r2(listino * (1 - sc / 100));
     return { righe: righe, listino: listino, piloti: piloti, sconto: sc, totale: totale, risparmio: listino - totale, alMese: piloti ? r2(totale / piloti / o.mesi) : 0 };
   }
   function totTxt(c) { return (c.conf ? c.righe.map(function (a) { return a.l.nome + " " + eur(a.totale); }).join(", ") : eur(c.totale)) + (c.mag ? " + Magazzino Plus " + eur(c.mag.totale) : ""); }
-  function norm(op) { var b = nuovaOpz(); for (var k in op) b[k] = op[k]; if (!op.modo) b.modo = "misto"; return b; }
+  function norm(op) { var b = nuovaOpz(); for (var k in op) b[k] = op[k]; if (!op.modo) b.modo = "misto"; if (op.scPil == null && op.chi === "piloti") b.scPil = PRIMA.piloti; if (op.scMag == null && op.mag) b.scMag = PRIMA.mag; return b; }
   function nomeOpz(i) { return "Opzione " + LETTERE[i]; }
 
   /* messaggio unico con tutte le opzioni, tono serio, niente emoji */
@@ -91,15 +95,15 @@
       if (C.conf) {
         var tutti = C.piloti === 1 ? "per il pilota" : "per i " + C.piloti + " piloti";
         if (o.chi === "piloti") {
-          t += "Ogni pilota si abbona da solo su kartlabpro.com con il codice del team e paga meno finché resta abbonato" + (C.righe.length > 1 ? ". Scegliete il livello:" : ":") + "\n";
-          C.righe.forEach(function (a) { t += "• " + a.l.nome + ": " + eur(a.unSc) + " " + per(o.mesi) + " a pilota invece di " + eur(a.un) + " (" + eur(a.totale) + " " + tutti + (o.mesi > 1 ? ", " + eur(a.alMese) + " al mese a pilota" : "") + ")\n"; });
+          t += "Ogni pilota si abbona da solo su kartlabpro.com" + (C.sconto ? " con il codice del team e paga meno finché resta abbonato" : "") + (C.righe.length > 1 ? ". Scegliete il livello:" : ":") + "\n";
+          C.righe.forEach(function (a) { t += "• " + a.l.nome + ": " + eur(a.unSc) + " " + per(o.mesi) + " a pilota" + (C.sconto ? " invece di " + eur(a.un) : "") + " (" + eur(a.totale) + " " + tutti + (o.mesi > 1 ? ", " + eur(a.alMese) + " al mese a pilota" : "") + ")\n"; });
         } else {
           if (C.righe.length > 1) t += "Il livello è lo stesso per tutti, scegliete quale:\n";
           C.righe.forEach(function (a) { t += "• " + a.l.nome + ": " + eur(a.totale) + " " + per(o.mesi) + " " + tutti + (C.sconto ? " invece di " + eur(a.listino) : "") + " (" + eur(a.alMese) + " al mese a pilota)\n"; });
         }
       } else if (o.chi === "piloti") {
-        t += "Ogni pilota si abbona da solo su kartlabpro.com con il codice del team e paga meno finché resta abbonato:\n";
-        C.righe.forEach(function (r) { t += "• " + r.n + " " + (r.n === 1 ? "pilota" : "piloti") + " " + r.l.nome + ": " + eur(r2(r.un * (1 - SC_PILOTI / 100))) + " a pilota invece di " + eur(r.un) + "\n"; });
+        t += "Ogni pilota si abbona da solo su kartlabpro.com" + (C.sconto ? " con il codice del team e paga meno finché resta abbonato" : "") + ":\n";
+        C.righe.forEach(function (r) { t += "• " + r.n + " " + (r.n === 1 ? "pilota" : "piloti") + " " + r.l.nome + ": " + eur(r2(r.un * (1 - C.sconto / 100))) + " a pilota" + (C.sconto ? " invece di " + eur(r.un) : "") + "\n"; });
         t += "In tutto per il team: " + eur(C.totale) + ", cioè " + eur(C.alMese) + " al mese per pilota.\n";
       } else {
         C.righe.forEach(function (r) { t += "• " + r.n + " " + (r.n === 1 ? "pilota" : "piloti") + " " + r.l.nome + "\n"; });
@@ -195,16 +199,16 @@
     var dIn = DUR.map(function (d) { return '<button type="button" data-pd="' + d[0] + '" aria-pressed="' + (o.mesi === d[0]) + '">' + d[1] + '</button>'; }).join("");
     var tab = C.conf ? (C.righe.length ? '<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;margin-top:6px"><thead><tr><th style="text-align:left">Livello</th><th style="text-align:right">A pilota</th><th style="text-align:right">Totale ' + C.piloti + ' piloti</th><th style="text-align:right">Al mese/pilota</th></tr></thead><tbody>'
       + C.righe.map(function (a) { return '<tr><td><b>' + a.l.nome + '</b></td><td style="text-align:right;white-space:nowrap">' + eur(a.unSc) + (C.sconto ? '<br><small class="muted"><s>' + eur(a.un) + '</s></small>' : '') + '</td><td style="text-align:right;white-space:nowrap"><b>' + eur(a.totale) + '</b>' + (C.sconto ? '<br><small class="muted"><s>' + eur(a.listino) + '</s></small>' : '') + '</td><td style="text-align:right;white-space:nowrap">' + eur(a.alMese) + '</td></tr>'; }).join("")
-      + '</tbody></table></div><p class="muted" style="font-size:.85rem;margin:6px 0 0">' + durNome(o.mesi) + ' · ' + (o.chi === "piloti" ? "codice del team" : "riduzione per il team") + ' ' + C.sconto + '% · il team sceglie un livello</p>' : '<div class="vuoto">Metti quanti piloti e almeno un livello.</div>')
+      + '</tbody></table></div><p class="muted" style="font-size:.85rem;margin:6px 0 0">' + durNome(o.mesi) + ' · ' + (C.sconto ? (o.chi === "piloti" ? "codice del team" : "riduzione per il team") + ' ' + C.sconto + '%' : 'prezzo di listino') + ' · il team sceglie un livello</p>' : '<div class="vuoto">Metti quanti piloti e almeno un livello.</div>')
       : C.righe.length ? '<table style="width:100%;border-collapse:collapse;margin-top:6px"><tbody>'
       + C.righe.map(function (r) { return '<tr><td>' + r.n + ' × ' + r.l.nome + '</td><td style="text-align:right">' + eur(r.un) + '</td><td style="text-align:right"><b>' + eur(r.tot) + '</b></td></tr>'; }).join("")
       + '<tr><td colspan="2" style="padding-top:8px">Listino</td><td style="text-align:right;padding-top:8px">' + eur(C.listino) + '</td></tr>'
-      + '<tr><td colspan="2">' + (o.chi === "piloti" ? "Codice del team" : "Riduzione per il team") + ' ' + C.sconto + '%</td><td style="text-align:right">− ' + eur(C.risparmio) + '</td></tr>'
+      + (!C.sconto ? '' : '<tr><td colspan="2">' + (o.chi === "piloti" ? "Codice del team" : "Riduzione per il team") + ' ' + C.sconto + '%</td><td style="text-align:right">− ' + eur(C.risparmio) + '</td></tr>')
       + '<tr><td colspan="2" style="font-size:1.15rem;padding-top:6px"><b>' + (o.chi === "piloti" ? "Totale (somma dei piloti)" : "Totale team") + '</b></td><td style="text-align:right;font-size:1.15rem;padding-top:6px"><b>' + eur(C.totale) + '</b></td></tr>'
       + '<tr><td colspan="2" class="muted">Al mese per pilota</td><td style="text-align:right" class="muted">' + eur(C.alMese) + '</td></tr>'
       + '</tbody></table>' : '<div class="vuoto">Metti quanti piloti per livello.</div>';
     if (C.mag && C.righe.length) tab += '<table style="width:100%;border-collapse:collapse;margin-top:10px;border-top:1px solid var(--linea,#2C3237)"><tbody>'
-      + '<tr><td style="padding-top:8px"><b>' + MAG.nome + '</b><br><small class="muted">lo paga il team · sconto ' + C.mag.sconto + '%</small></td><td style="text-align:right;padding-top:8px;white-space:nowrap">' + (C.mag.sconto ? '<small class="muted"><s>' + eur(C.mag.un) + '</s></small><br>' : '') + '<b>' + eur(C.mag.totale) + '</b></td></tr>'
+      + '<tr><td style="padding-top:8px"><b>' + MAG.nome + '</b><br><small class="muted">lo paga il team' + (C.mag.sconto ? ' · sconto ' + C.mag.sconto + '%' : '') + '</small></td><td style="text-align:right;padding-top:8px;white-space:nowrap">' + (C.mag.sconto ? '<small class="muted"><s>' + eur(C.mag.un) + '</s></small><br>' : '') + '<b>' + eur(C.mag.totale) + '</b></td></tr>'
       + (C.conf ? C.righe.map(function (a) { return '<tr><td style="font-size:1.1rem;padding-top:6px"><b>' + (o.chi === "piloti" ? "In tutto" : "Totale team") + (C.righe.length > 1 ? ' ' + a.l.nome : '') + ' + ' + MAG.nome + '</b></td><td style="text-align:right;font-size:1.1rem;padding-top:6px;white-space:nowrap"><b>' + eur(a.conMag) + '</b></td></tr>'; }).join("")
         : '<tr><td style="font-size:1.15rem;padding-top:6px"><b>' + (o.chi === "piloti" ? "In tutto, piloti + " : "Totale team con ") + MAG.nome + '</b></td><td style="text-align:right;font-size:1.15rem;padding-top:6px;white-space:nowrap"><b>' + eur(C.conMag) + '</b></td></tr>')
       + '</tbody></table>';
@@ -228,10 +232,10 @@
       + '<label style="display:block;margin-top:8px">Telefono WhatsApp <input id="pvTel" type="tel" inputmode="tel" maxlength="20" value="' + esc(P.telefono) + '" placeholder="es. 333 1234567" style="width:100%;font-size:1rem;padding:6px"></label>'
       + '<h3 style="margin:16px 0 6px">Opzioni</h3><div class="chip">' + tabs + '</div>'
       + '<h3 style="margin:14px 0 6px">Chi paga</h3><div class="chip"><button type="button" data-pc="team" aria-pressed="' + (o.chi === "team") + '">Il team</button><button type="button" data-pc="piloti" aria-pressed="' + (o.chi === "piloti") + '">I piloti</button></div>'
-      + '<p class="muted" style="font-size:.85rem;margin:6px 0 0">' + (o.chi === "team" ? "Paga il team per i suoi piloti: la riduzione la decidi tu." : "Ogni pilota paga da solo con il codice del team: " + SC_PILOTI + "% in meno finché resta abbonato.") + '</p>'
+      + '<p class="muted" style="font-size:.85rem;margin:6px 0 0">' + (o.chi === "team" ? "Paga il team per i suoi piloti: la riduzione la decidi tu." : "Ogni pilota paga da solo. Se decidi uno sconto, lo ha con il codice del team finché resta abbonato.") + '</p>'
       + '<h3 style="margin:14px 0 6px">Durata</h3><div class="chip">' + dIn + '</div>'
       + '<h3 style="margin:14px 0 6px">Piloti</h3>' + mIn + (conf ? cIn : nIn)
-      + (o.chi === "team" ? '<label style="display:block;margin-top:12px">Riduzione per il team (%) <input type="number" min="0" max="90" id="pvSc" value="' + esc(o.sconto) + '" style="width:80px;font-size:1rem;padding:6px"></label>' : '')
+      + (o.chi === "team" ? '<label style="display:block;margin-top:12px">Riduzione per il team (%) <input type="number" min="0" max="90" id="pvSc" value="' + esc(o.sconto) + '" style="width:80px;font-size:1rem;padding:6px"></label>' : '<label style="display:block;margin-top:12px">Sconto del codice del team (%) <input type="number" min="0" max="90" id="pvScPil" value="' + esc(o.scPil) + '" style="width:80px;font-size:1rem;padding:6px"></label>')
       + '<h3 style="margin:14px 0 6px">' + MAG.nome + '</h3><div class="chip"><button type="button" data-pmag="1" aria-pressed="' + !!o.mag + '">Aggiungi il ' + MAG.nome + '</button></div>'
       + '<p class="muted" style="font-size:.85rem;margin:6px 0 0">Il magazzino di tutto il team, lo paga sempre il team: ' + eur(MAG.m) + ' al mese, ' + eur(r2(MAG.m * PAGATI[o.mesi])) + ' ' + per(o.mesi) + ' a listino.</p>'
       + (o.mag ? '<label style="display:block;margin-top:8px">Sconto sul ' + MAG.nome + ' (%) <input type="number" min="0" max="90" id="pvScMag" value="' + esc(o.scMag == null ? MAG.sconto : o.scMag) + '" style="width:80px;font-size:1rem;padding:6px"></label>' : '')
@@ -272,7 +276,7 @@
       if (MODIF && !window.KPV_FORZA && b.dataset.conf !== "1") { b.dataset.conf = "1"; b.textContent = "Perdi le modifiche: apri"; return; }
       var x = (LISTA || []).filter(function (y) { return String(y.id) === b.dataset.apri; })[0]; if (x) apri(m, x); }; });
     var f = function (id, k, obj) { var el = $("#" + id, m); if (el) el.oninput = function () { (obj || P)[k] = el.value; cambia(m, "#" + id); }; };
-    f("pvTeamN", "team"); f("pvDest", "destinatario"); f("pvTel", "telefono"); f("pvNote", "note"); f("pvSc", "sconto", o); f("pvScMag", "scMag", o);
+    f("pvTeamN", "team"); f("pvDest", "destinatario"); f("pvTel", "telefono"); f("pvNote", "note"); f("pvSc", "sconto", o); f("pvScPil", "scPil", o); f("pvScMag", "scMag", o);
     [].forEach.call(m.querySelectorAll("[data-pmag]"), function (b) { b.onclick = function () { o.mag = !o.mag; if (o.scMag == null) o.scMag = MAG.sconto; cambia(m); }; });
     var st = $("#pvStato", m); if (st) st.onchange = function () { P.stato = st.value; salva(m); };
     var du = $("#pvDup", m); if (du) du.onclick = function () { var c = nuovaOpz(o); c.titolo = ""; P.opzioni.splice(CUR + 1, 0, c); CUR++; cambia(m); };

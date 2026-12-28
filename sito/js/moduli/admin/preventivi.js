@@ -2,7 +2,8 @@
 // Si salvano in keipaddock.preventivi (migrazione 20261208230000) con le funzioni salva_preventivo e preventivi_elenco:
 // solo Direzione e Amministrazione, ogni salvataggio nel registro. Un preventivo non si cancella: cambia stato.
 // Listini usati (decisi, nessun prezzo nuovo qui):
-//   · Team: Pro 14,90 € al mese IVA inclusa; semestrale ne paghi 5, annuale ne paghi 10; codice del team −30% se pagano i piloti;
+//   · Team: Pro 14,90 € al mese IVA inclusa; semestrale ne paghi 5, annuale ne paghi 10; nessuno sconto finché non lo si scrive
+//     (Salvo, 28/12/2026: «Zero sconti a meno che non li decida io»); i preventivi salvati prima tengono i loro;
 //     Magazzino Plus 24,90 € al mese (listino del 12/11), lo paga il team (stessa logica del Box, js/admin-preventivo.js).
 //   · Factory: listino non ancora deciso → prezzo concordato scritto a mano (Salvo, 08/12/2026 23:0x).
 //   · KeiPaddock piste: quota sui turni 15% del prezzo pagato dal pilota (10% per le prime piste, es. Triscina) più IVA, quota gare
@@ -15,7 +16,7 @@ import * as RM from '../../core/remoto.js';
 import { testa, conSchede, num } from './_kp.js';
 
 const ICONA = 'M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6';
-const PRO = 14.90, MAG = 24.90, PAGATI = { 1: 1, 3: 3, 6: 5, 12: 10 }, SC_PILOTI = 30, IVA = 22;
+const PRO = 14.90, MAG = 24.90, PAGATI = { 1: 1, 3: 3, 6: 5, 12: 10 }, SC_PILOTI_PRIMA = 30, IVA = 22;
 const DUR = [[1, 'Mensile'], [3, 'Trimestrale'], [6, 'Semestrale'], [12, 'Annuale']];
 const TIPI = { team: 'Team', factory: 'Factory', ikerbs: 'KeiPaddock piste' };
 const STATI_P = { bozza: ['neu', 'Bozza'], inviato: ['dec', 'Inviato'], accettato: ['ok', 'Accettato'], rifiutato: ['stop', 'Non accettato'] };
@@ -30,10 +31,10 @@ const durNome = (m) => (DUR.find(d => d[0] === m) || [0, m + ' mesi'])[1];
 export function calcola(tipo, d) {
   if (tipo === 'team') {
     const piloti = Math.round(n0(d.piloti, 0, 99, 0)), mesi = PAGATI[d.mesi] ? +d.mesi : 12, pagano = d.chi === 'piloti';
-    const sc = pagano ? SC_PILOTI : n0(d.sconto, 0, 90, 30), un = r2(PRO * PAGATI[mesi]), unSc = r2(un * (1 - sc / 100));
-    const pilotiTot = r2(unSc * piloti), mag = d.mag ? r2(r2(MAG * PAGATI[mesi]) * (1 - n0(d.scMag, 0, 90, 20) / 100)) : 0;
-    const righe = [[piloti + ' piloti · KartLab Pro ' + durNome(mesi).toLowerCase() + (pagano ? ' · pagano i piloti con il codice del team (−' + sc + '%)' : ' · sconto team ' + sc + '%'), pilotiTot]];
-    if (d.mag) righe.push(['Magazzino Plus ' + durNome(mesi).toLowerCase() + ' · lo paga il team (sconto ' + n0(d.scMag, 0, 90, 20) + '%)', mag]);
+    const sc = pagano ? n0(d.scPil, 0, 90, d.scPil === undefined ? SC_PILOTI_PRIMA : 0) : n0(d.sconto, 0, 90, 0), scMag = n0(d.scMag, 0, 90, d.scMag === undefined ? 20 : 0), un = r2(PRO * PAGATI[mesi]), unSc = r2(un * (1 - sc / 100));
+    const pilotiTot = r2(unSc * piloti), mag = d.mag ? r2(r2(MAG * PAGATI[mesi]) * (1 - scMag / 100)) : 0;
+    const righe = [[piloti + ' piloti · KartLab Pro ' + durNome(mesi).toLowerCase() + (pagano ? (sc ? ' · pagano i piloti con il codice del team (−' + sc + '%)' : ' · pagano i piloti') : sc ? ' · sconto team ' + sc + '%' : ''), pilotiTot]];
+    if (d.mag) righe.push(['Magazzino Plus ' + durNome(mesi).toLowerCase() + ' · lo paga il team' + (scMag ? ' (sconto ' + scMag + '%)' : ''), mag]);
     return { righe, totale: r2(pilotiTot + mag), nota: pagano ? 'Ogni pilota paga ' + eur(unSc) + ' ' + (mesi === 1 ? 'al mese' : 'per ' + mesi + ' mesi') + ', IVA inclusa.' : 'Prezzi IVA inclusa.' };
   }
   if (tipo === 'factory') {
@@ -60,7 +61,7 @@ const linkWa = (tel, t) => { let d = String(tel || '').replace(/\D/g, ''); if (d
 function carica(c) {
   if (st.inCorso) return; st.inCorso = true;
   const fine = () => { st.inCorso = false; setTimeout(() => c.ridisegna(), 0); };   // mai ridisegnare dentro render
-  if (L.stato() !== 'pronta') { st.elenco = [{ id: 'demo', tipo: 'team', soggetto: 'Team di esempio', destinatario: 'Mario', stato: 'bozza', dati: { piloti: 6, mesi: 12, chi: 'team', sconto: 30 }, aggiornato: new Date().toISOString(), demo: true }]; st.box = []; fine(); return; }
+  if (L.stato() !== 'pronta') { st.elenco = [{ id: 'demo', tipo: 'team', soggetto: 'Team di esempio', destinatario: 'Mario', stato: 'bozza', dati: { piloti: 6, mesi: 12, chi: 'team', sconto: 0, scPil: 0, scMag: 0 }, aggiornato: new Date().toISOString(), demo: true }]; st.box = []; fine(); return; }
   Promise.all([RM.rpc('preventivi_elenco'), L.leggiVoce('preventivo').then(r => r.dati, () => [])])
     .then(([e, b]) => { st.elenco = e || []; st.box = b || []; }, e => { st.errore = e.message; }).then(fine);
 }
@@ -89,8 +90,8 @@ function editor(c, tipo, p, puo) {
     } catch (e) { st.errore = e.message; c.ridisegna(); }
   };
   const campiTipo = tipo === 'team' ? [campo('piloti', 'Piloti', { num: true }), campo('mesi', 'Durata', { sel: DUR, num: true }),
-      campo('chi', 'Chi paga', { sel: [['team', 'Il team'], ['piloti', 'I piloti, con il codice del team']] }),
-      d.chi === 'piloti' ? null : campo('sconto', 'Sconto team %', { num: true }),
+      campo('chi', 'Chi paga', { sel: [['team', 'Il team'], ['piloti', 'I piloti']] }),
+      d.chi === 'piloti' ? campo('scPil', 'Sconto del codice del team %', { num: true }) : campo('sconto', 'Sconto team %', { num: true }),
       campo('mag', 'Magazzino Plus', { sel: [['', 'No'], ['1', 'Sì']] }), d.mag ? campo('scMag', 'Sconto Magazzino %', { num: true }) : null]
     : tipo === 'factory' ? [campo('prezzo', 'Prezzo concordato € (IVA inclusa)', { num: true }), campo('mesi', 'Mesi', { num: true }), campo('piloti', 'Piloti', { num: true })]
     : [campo('pct', 'Quota sui turni %', { sel: [[15, '15%'], [10, '10% (prime piste)']], num: true }), campo('turni', 'Turni al mese (stima)', { num: true }), campo('medio', 'Prezzo medio del turno €', { num: true })];
@@ -118,7 +119,7 @@ function editor(c, tipo, p, puo) {
 function scheda(c, tipo, puo) {
   const lista = (st.elenco || []).filter(p => p.tipo === tipo);
   const apri = (p) => { st.aperto = { tipo, p: JSON.parse(JSON.stringify(p)) }; st.esito = ''; st.errore = ''; c.ridisegna(); };
-  const nuovo = () => apri({ tipo, soggetto: '', dati: tipo === 'team' ? { piloti: 4, mesi: 12, chi: 'team', sconto: 30 } : tipo === 'factory' ? { mesi: 12, prezzo: '' } : { pct: 15, turni: '', medio: '' } });
+  const nuovo = () => apri({ tipo, soggetto: '', dati: tipo === 'team' ? { piloti: 4, mesi: 12, chi: 'team', sconto: 0, scPil: 0, scMag: 0 } : tipo === 'factory' ? { mesi: 12, prezzo: '' } : { pct: 15, turni: '', medio: '' } });
   const aperto = st.aperto && st.aperto.tipo === tipo ? st.aperto.p : null;
   return h('div', { 'data-voce': 'prev-' + tipo },
     aperto ? editor(c, tipo, aperto, puo) : h('div', { class: 'kp-azioni' }, h('button', { class: 'btn pieno', type: 'button', onClick: nuovo }, 'Nuovo preventivo ' + TIPI[tipo])),

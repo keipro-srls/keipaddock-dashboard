@@ -14,9 +14,9 @@
     if (x.giorno < 0) return { t: "ieri sono finiti", s: "finita ieri" };
     if (x.giorno === 0) return passata ? { t: "oggi sono finiti", s: "finita oggi alle " + f.toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" }) } : { t: "stasera finiscono", s: "finisce oggi alle " + f.toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" }) };
     return { t: "domani finiscono", s: "finisce domani" }; }
-  function link(piano, posti, chi) { return SITO + "/account/?paga=" + piano + "&dur=1" + (posti > 0 ? "&codice=FONDATORE" : "") + "&da=wa-fineprova"; }
+  function link(piano) { return SITO + "/account/?paga=" + piano + "&dur=1" + "&da=wa-fineprova"; }
   /* il testo: tono di Salvo su WhatsApp, «tu», niente sconti in evidenza (standard di comunicazione) */
-  function testo(x, posti) {
+  function testo(x) {
     var n = nome1(x.nome), q = quando(x), h = "Ciao" + (n ? " " + n : "") + ", sono Salvatore di KartLab Pro. ";
     h += (q.t.charAt(0).toUpperCase() + q.t.slice(1)) + " i tuoi 14 giorni di Pro inclusi.";
     if (x.turni > 0) {
@@ -24,12 +24,12 @@
       else if (x.best && x.pista_best) h += " Hai caricato " + (x.uscite > 1 ? "le tue " + x.uscite + " uscite" : "la tua uscita") + " a " + String(x.pista_best).replace(/^(Circuito Internazionale|Kartodromo|Pista)\s+/i, "") + ", con un miglior giro di " + tempo(x.best) + ".";
       else h += " Hai caricato i tuoi giri" + (x.piste && x.piste.length ? " a " + piste(x.piste) : "") + ".";
       h += " Restano salvati e l'account resta attivo con il livello Free.";
-      h += "\n\nSe vuoi continuare con il confronto giri e l'analisi curva per curva" + (posti > 0 ? ", ai primi 50 abbonati, come ringraziamento, il prezzo resta più basso del 30% finché restano abbonati. Dai link il codice è già inserito:" : ", trovi tutto qui:");
+      h += "\n\nSe vuoi continuare con il confronto giri e l'analisi curva per curva, trovi tutto qui:";
     } else {
       h += " Non hai ancora caricato nessun giro: se vuoi, mandami qui il file del tuo cronometro e lo carico io, così vedi subito cosa sa fare. L'account resta attivo con il livello Free.";
-      h += "\n\nQuando vorrai continuare" + (posti > 0 ? ", ai primi 50 abbonati, come ringraziamento, il prezzo resta più basso del 30% finché restano abbonati. Dai link il codice è già inserito:" : ", trovi tutto qui:");
+      h += "\n\nQuando vorrai continuare, trovi tutto qui:";
     }
-    h += "\nRacing: " + link("racing", posti) + "\nPro: " + link("pro", posti);
+    h += "\nPro: " + link("pro");
     return h;
   }
   /* 11/11/2026: cosa ha fatto con le nostre mail negli ultimi 4 giorni (avvisi di Resend) */
@@ -44,14 +44,14 @@
     el.innerHTML = '<h2>Fine prova · messaggi WhatsApp pronti</h2><p class="sub" style="margin:0">Carico…</p>';
     db().rpc("admin_scadenze_wa").then(function (r) {
       if (r.error) { el.innerHTML = '<h2>Fine prova · messaggi WhatsApp pronti</h2><p class="sub" style="margin:0">' + esc(r.error.message || r.error) + "</p>"; return; }
-      var D = r.data || {}, posti = +D.posti || 0;
+      var D = r.data || {};
       var L = (D.piloti || []).filter(function (x) { return !x.pagato && !x.sospesa; });
       L.sort(function (a, b) { return (b.turni > 0) - (a.turni > 0) || a.giorno - b.giorno || b.giri - a.giri; });
       var da = L.filter(function (x) { return !x.scritto; }).length;
       el.innerHTML = '<h2>Fine prova · messaggi WhatsApp pronti' + (da ? ' <span class="pill">' + da + "</span>" : "") + "</h2>"
         + '<p class="sub" style="margin:0 0 10px">Chi finisce i 14 giorni ieri, oggi o domani. Prima chi ha caricato giri. Il messaggio parte dal tuo WhatsApp: aprilo, controlla e invia, poi tocca «Fatto».</p>'
         + (L.length ? L.map(function (x, i) {
-          var q = quando(x), t = testo(x, posti), w = tel(x.telefono);
+          var q = quando(x), t = testo(x), w = tel(x.telefono);
           return '<details class="scw' + (x.scritto ? " fatto" : "") + '" data-scw="' + i + '"><summary><span class="og-dot ' + (x.scritto ? "ok" : x.turni > 0 ? "wa" : "pr") + '"></span><b>' + esc(x.nome || "Pilota") + "</b> <small>" + esc(q.s) + " · " + (x.turni > 0 ? x.turni + " turni, " + x.giri + " giri" : "nessun giro") + (x.scritto ? " · scritto il " + new Date(x.scritto).toLocaleDateString("it-IT", { day: "numeric", month: "short" }) : "") + mail(x) + "</small></summary>"
             + '<textarea readonly rows="9" data-scwt>' + esc(t) + "</textarea>"
             + '<div class="scw-b">' + (w ? '<a class="btn p" href="https://wa.me/' + w + "?text=" + encodeURIComponent(t) + '" target="_blank" rel="noopener">Apri WhatsApp</a>' : '<span class="sub">Nessun telefono</span>')

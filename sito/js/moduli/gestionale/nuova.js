@@ -102,7 +102,7 @@ export default {
         h('div', { class: 'campo' }, h('label', null, 'Data'), h('div', { class: 'filtri' }, giorni.map(([v, t]) => chip(b.data === v, t, () => { b.data = v; b.ora = ''; b.oraManuale = false; agg(); })),
           h('label', { class: 'vh', for: 'n-data' }, 'Calendario completo'), h('input', { id: 'n-data', type: 'date', class: 'data-in', value: b.data, min: oggi, onChange: e => { if (e.target.value) { b.data = e.target.value; b.ora = ''; b.oraManuale = false; agg(); } } }))),
         h('div', { class: 'campo' }, h('label', null, 'Tipologia mezzo'), h('div', { class: 'filtri', role: 'group', 'aria-label': 'Tipologia mezzo' },
-          sede.tipologie.filter(t => sede.servizi.some(s => s.tipologia === t.id && s.stato === 'Pubblicato')).map(t => chip(b.tipologia === t.id, t.nome + ' · ' + M.flotta(sede, t.id), () => { b.tipologia = t.id; b.servizio = null; b.ora = ''; b.oraManuale = false; agg(); })))),
+          sede.tipologie.filter(t => sede.servizi.some(s => s.tipologia === t.id && s.stato === 'Pubblicato')).map(t => chip(b.tipologia === t.id, t.nome + (t.propri ? '' : ' · ' + M.flotta(sede, t.id)), () => { b.tipologia = t.id; b.servizio = null; b.ora = ''; b.oraManuale = false; agg(); })))),
         h('div', { class: 'griglia2' },
           campo('n-sv', 'Servizio', h('select', { id: 'n-sv', onChange: e => { b.servizio = e.target.value; b.ora = ''; b.oraManuale = false; agg(); } },
             servTip.map(s => h('option', { value: s.id, selected: s.id === b.servizio ? true : null }, s.nome))), sv ? 'Durata ' + sv.durata + ' min · intervallo tecnico ' + sv.intervallo + ' min · ' + M.risorsa(sede, sv.risorsa).nome : 'Nessun servizio pubblicato per questa tipologia'),
