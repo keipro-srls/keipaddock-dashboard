@@ -28,7 +28,7 @@ const copia = (x) => JSON.parse(JSON.stringify(x));
 const VOCI_PISTE = [
   ['listino.paddock', 'Paddock', '€ + IVA al mese', 'Piani'], ['listino_annuale.paddock', 'Paddock', '€ + IVA all\'anno', 'Piani'],
   ['listino.paddock_live', 'Paddock Live', '€ + IVA al mese', 'Piani'], ['listino_annuale.paddock_live', 'Paddock Live', '€ + IVA all\'anno', 'Piani'],
-  ['quote.standard', 'Quota KeiPRO sulle prenotazioni dal Portale', '%', 'Quote e importi'], ['quote.triscina', 'Quota KeiPRO · Triscina', '%', 'Quote e importi'],
+  ['quote.standard', 'Quota KeiPRO sulle prenotazioni dal Portale', '%', 'Quote e importi'],
   ['qr_abbonamento', 'Alla pista per ogni abbonamento dal suo QR', '€', 'Quote e importi'], ['no_show_ore', 'No-show senza quota se segnato entro', 'ore', 'Quote e importi'],
   ['extra.grezzo', 'Video on-board grezzo', '€ IVA inclusa', 'Servizi extra di KeiPRO'], ['extra.montato', 'Video on-board montato', '€ IVA inclusa', 'Servizi extra di KeiPRO'],
 ];

@@ -121,6 +121,8 @@ function notaQr() {
   return diversi.length ? 'Diverso dalla scheda della pista (' + diversi.join(', ') + '): dopo la firma aggiorna la scheda, che è quella che calcola gli importi.' : 'Uguale alla scheda della pista.';
 }
 const pistaScelta = () => (st.piste || []).find(p => p.id === st.q.circuito);
+// TRISCINA-ZERO-01 (Salvo 28/12/2026): Triscina lavora senza commissioni in entrata e in uscita; la quota proposta è 0
+const senzaCommissioni = () => (pistaScelta() || {}).slug === 'triscina';
 
 function questionario(c) {
   const puo = puoAdmin(c.sessione, 'contratti.genera');
@@ -131,7 +133,7 @@ function questionario(c) {
   if (!st.q.termini) st.q.termini = K.terminiProposti(cond.valori);
   // CONTRATTI-SCONTO-01: quota proposta dalle Condizioni (15%), modificabile; termini standard modificabili
   st.listino = L; st.valori = cond.valori;
-  if (st.q.quota === null || st.q.quota === undefined) st.q.quota = String(cond.valori.quote.standard);
+  if (st.q.quota === null || st.q.quota === undefined) st.q.quota = senzaCommissioni() ? '0' : String(cond.valori.quote.standard);
   const radio = (nome, val, testo, dis) => h('label', { stile: 'display:flex;gap:8px;align-items:center' + (dis ? ';opacity:.5' : '') },
     h('input', { type: 'radio', name: nome, value: val, checked: String(st.q[nome]) === String(val) ? true : null, disabled: dis ? true : null, 'data-scelta': nome + '-' + val,
       onChange: () => { st.q[nome] = val; delete st.errori[nome]; c.ridisegna(); } }), testo);
@@ -159,7 +161,7 @@ function questionario(c) {
     sez('1 · Pista',
       h('label', { class: 'campo', stile: 'display:flex;flex-direction:column;gap:4px' }, h('span', null, 'Pista (scheda nel Manager)'),
         h('select', { 'data-campo': 'circuito', disabled: st.modifica ? true : null, 'aria-invalid': st.errori.circuito ? 'true' : null, 'data-err-circuito': st.errori.circuito ? '1' : null,
-          onChange: (e) => { st.q.circuito = e.target.value; delete st.errori.circuito; const x = pistaScelta(); if (x && !st.q.nome_circuito) st.q.nome_circuito = x.nome; caricaQr(c); c.ridisegna(); } },
+          onChange: (e) => { const era = senzaCommissioni(); st.q.circuito = e.target.value; delete st.errori.circuito; const x = pistaScelta(); if (era !== senzaCommissioni()) st.q.quota = null; if (x && !st.q.nome_circuito) st.q.nome_circuito = x.nome; caricaQr(c); c.ridisegna(); } },
           h('option', { value: '' }, 'Scegli…'), st.piste.map(x => h('option', { value: x.id, selected: st.q.circuito === x.id ? true : null }, x.nome))),
         st.errori.circuito ? h('span', { class: 'nota-ruolo', role: 'alert' }, st.errori.circuito) : null),
       griglia(campo(c, 'ragione_sociale', 'Ragione sociale', { maxlength: 160 }), campo(c, 'nome_circuito', 'Nome commerciale del circuito', { maxlength: 160 })),
