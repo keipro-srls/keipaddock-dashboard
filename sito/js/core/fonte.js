@@ -813,14 +813,15 @@ const PAG_DEMO = [
   ['2026-11-23T09:01:00Z', 'abbonamento', 'pagato', 5215, 0, 103, 'pro'], ['2026-12-02T11:00:00Z', 'pass', 'pagato', 490, 490, 32, 'pass24'],
   ['2026-12-05T17:59:00Z', 'abbonamento', 'pagato', 1043, 0, 82, 'pro'],
 ].map(([quando, tipo, esito, importo_cent, rimborsato_cent, commissioni_cent, piano], i) => ({ stripe_id: 'ch_demo' + i, quando, tipo, esito, importo_cent, rimborsato_cent, commissioni_cent, piano,
-  email: 'pilota' + (i + 1) + '@esempio.it', motivo_fallito: esito === 'fallito' ? 'Carta rifiutata' : null, demo: true }));
+  email: 'pilota' + (i + 1) + '@esempio.it', motivo_fallito: esito === 'fallito' ? 'Carta rifiutata' : null, da: tipo === 'pass' || i === 6 ? 'keipaddock' : 'kartlab', demo: true }));
 export function pagamentiMese(mese) { return PAG_DEMO.filter(p => p.quando.slice(0, 7) === mese); }
 export function incassiMesi() {
   const mesi = [...new Set(PAG_DEMO.map(p => p.quando.slice(0, 7)))].sort().map(mese => {
     const r = PAG_DEMO.filter(p => p.quando.slice(0, 7) === mese), ok = r.filter(p => p.esito === 'pagato');
     return { mese, lordo_cent: ok.reduce((s, p) => s + p.importo_cent, 0), rimborsi_cent: ok.reduce((s, p) => s + p.rimborsato_cent, 0),
       commissioni_cent: ok.reduce((s, p) => s + p.commissioni_cent, 0), pagati: ok.length, falliti: r.length - ok.length,
-      abbonamenti_cent: ok.filter(p => p.tipo === 'abbonamento').reduce((s, p) => s + p.importo_cent, 0), pass_cent: ok.filter(p => p.tipo === 'pass').reduce((s, p) => s + p.importo_cent, 0) };
+      abbonamenti_cent: ok.filter(p => p.tipo === 'abbonamento').reduce((s, p) => s + p.importo_cent, 0), pass_cent: ok.filter(p => p.tipo === 'pass').reduce((s, p) => s + p.importo_cent, 0),
+      da_keipaddock: ok.filter(p => p.da === 'keipaddock').length, da_keipaddock_cent: ok.filter(p => p.da === 'keipaddock').reduce((s, p) => s + p.importo_cent, 0) };
   });
   return { mesi, letto_il: D.OGGI + 'T09:00:00Z', demo: true };
 }

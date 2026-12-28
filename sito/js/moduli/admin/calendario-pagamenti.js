@@ -7,6 +7,8 @@
 //   · in ritardo (past_due): Stripe non è riuscito ad addebitare, compare in evidenza;
 //   · incassato: dal 10/12 (migrazione 20261210150000) i pagamenti VERI letti da Stripe ogni 15 minuti (keipaddock.pagamenti), con rimborsi
 //     e pagamenti non riusciti; se lo storico non si legge si torna alla stima di prima (l'addebito che ha aperto il periodo in corso);
+//   · provenienza (28/12, migrazione 20261228090000): da dove è partito il pagamento, KeiPaddock o KartLab; un rinnovo tiene quella del suo
+//     abbonamento; se non si sa resta «Non nota». Vale solo per i pagamenti veri, non per i rinnovi previsti;
 //   · un importo che non si legge resta «Importo non letto», mai zero.
 import { h, stato, tabella } from '../../core/ui.js';
 import * as L from '../../core/kartlab-lettura.js';
@@ -24,6 +26,7 @@ const TIPI = {
   nonriuscito: { st: 'warn', parola: 'Non riuscito' },
   rimborsato: { st: 'neu', parola: 'Rimborsato' },
 };
+const DA = { keipaddock: 'KeiPaddock', kartlab: 'KartLab' };
 const ATTIVI = ['active', 'trialing', 'past_due'];
 const st = { mese: null, lettura: null, chiesto: false, esito: '' };
 
@@ -65,7 +68,7 @@ export function eventiMese(abbonamenti, mese, oggi, reali) {
   for (const p of reali || []) {
     const data = new Date(p.quando).toLocaleDateString('sv-SE', { timeZone: 'Europe/Rome' });
     if (data.slice(0, 7) !== mese) continue;
-    const base = { email: p.email || null, piano: PIANI[p.piano] || p.piano || (p.tipo === 'pass' ? 'Pass 24H' : '—'), importo: p.importo_cent, mesi: null, team: null, commissioni: p.commissioni_cent ?? null, vero: true };
+    const base = { email: p.email || null, piano: PIANI[p.piano] || p.piano || (p.tipo === 'pass' ? 'Pass 24H' : '—'), importo: p.importo_cent, mesi: null, team: null, commissioni: p.commissioni_cent ?? null, vero: true, da: p.da };
     if (p.esito === 'fallito') { ev.push({ ...base, data, tipo: 'nonriuscito', motivo: p.motivo_fallito || null }); continue; }
     ev.push({ ...base, data, tipo: 'incassato' });
     if (p.rimborsato_cent > 0) ev.push({ ...base, data, tipo: 'rimborsato', importo: p.rimborsato_cent });
@@ -118,6 +121,8 @@ function incassiVeri(c) {
       { t: 'Mese', v: m => nomeMese(m.mese) },
       { t: 'Pagamenti', num: true, v: m => String(m.pagati) },
       { t: 'Incassato', num: true, v: m => eur(m.lordo_cent) || '—' },
+      // undefined: il database non ha ancora la provenienza
+      ...(mesi.some(m => m.da_keipaddock !== undefined) ? [{ t: 'Da KeiPaddock', num: true, v: m => m.da_keipaddock ? m.da_keipaddock + ' · ' + eur(m.da_keipaddock_cent) : 'Nessuno' }] : []),
       { t: 'Rimborsi', num: true, v: m => eur(m.rimborsi_cent) || '—' },
       { t: 'Commissioni Stripe', num: true, v: m => m.commissioni_cent == null ? h('span', { class: 'na' }, 'Non tutte lette') : eur(m.commissioni_cent) },
       { t: 'Netto', num: true, v: m => netto(m) == null ? h('span', { class: 'na' }, 'Non calcolabile') : h('b', null, eur(netto(m))) },
@@ -150,6 +155,7 @@ export default {
     const cambia = (k) => { st.mese = spostaMese(st.mese, k); c.ridisegna(); };
     const comm = !inc.length ? 0 : inc.every(e => e.commissioni != null) ? inc.reduce((t, e) => t + e.commissioni, 0) : null;
     const lordo = somma(inc), rimborsi = rimb.length ? somma(rimb) : 0;
+    const conDa = !!realiOk && realiOk.some(p => p.da !== undefined), daKp = inc.filter(e => e.da === 'keipaddock'), nonNoti = inc.filter(e => !e.da);
     const netto = realiOk && lordo != null && comm != null && rimborsi != null ? lordo - rimborsi - comm : null;
 
     return h('div', { class: 'kp cp', 'data-calendario-pagamenti': st.mese },
@@ -166,6 +172,7 @@ export default {
       h('div', { 'data-cp-numeri': '' }, riquadri([
         ['Incassati', eur(lordo), realiOk ? n(inc, 'pagamento', 'pagamenti') + ' su Stripe' : n(inc, 'addebito', 'addebiti') + ' stimati dagli abbonamenti'],
         ['Netto', eur(netto), realiOk ? 'dopo rimborsi (' + (eur(rimborsi) || '—') + ') e commissioni (' + (eur(comm) || 'non tutte lette') + ')' : 'solo con lo storico di Stripe'],
+        ...(conDa ? [['Da KeiPaddock', eur(somma(daKp)), n(daKp, 'pagamento', 'pagamenti') + ' su ' + inc.length + (nonNoti.length ? ' · ' + nonNoti.length + ' di provenienza non nota' : '')]] : []),
         ['Previsti', eur(somma(prev)), n(prev, 'rinnovo', 'rinnovi') + ' da oggi in poi'],
         ['Non riusciti o da verificare', eur(somma(rit)), n(rit, 'addebito', 'addebiti')],
         ['Terminano', String(ter.length), 'disdetti, nessun rinnovo'],
@@ -175,10 +182,12 @@ export default {
         { t: 'Giorno', v: e => e.data.split('-').reverse().join('/') },
         { t: 'Pilota', v: e => e.email || '—' },
         { t: 'Piano', v: e => e.piano + (e.mesi ? ' · ' + (e.mesi === 1 ? 'mensile' : e.mesi === 12 ? 'annuale' : e.mesi + ' mesi') : '') + (e.team ? ' · team' : '') },
+        ...(conDa ? [{ t: 'Partito da', v: e => !e.vero ? '—' : DA[e.da] || h('span', { class: 'na' }, 'Non nota') }] : []),
         { t: 'Importo', num: true, v: e => e.importo != null ? eur(e.importo) : h('span', { class: 'na' }, 'Importo non letto') },
         { t: 'Stato', v: e => h('span', null, stato(TIPI[e.tipo].st, TIPI[e.tipo].parola), e.motivo ? h('span', { class: 'piccolo' }, ' · ' + e.motivo) : null) },
       ], ev, { etichetta: 'Pagamenti di ' + nomeMese(st.mese) }) : h('p', { class: 'testo2' }, 'Nessun pagamento di abbonati in ' + nomeMese(st.mese) + '.'),
       h('p', { class: 'piccolo' }, 'Incassato, Non riuscito e Rimborsato: i pagamenti veri letti da Stripe ogni 15 minuti. Previsto: il rinnovo che Stripe tenterà quel giorno; i mesi più avanti sono una proiezione e cambiano se il pilota disdice o cambia piano. ',
+        conDa ? 'Partito da: il sito da cui il pilota ha aperto il pagamento; un rinnovo tiene quello del suo abbonamento. ' : null,
         'Da verificare: la data è passata ma il rinnovo non risulta ancora. Omaggi e pagamenti di prova non compaiono.'));
   },
 };
