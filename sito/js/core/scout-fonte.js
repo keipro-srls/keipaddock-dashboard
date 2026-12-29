@@ -37,6 +37,8 @@ const demo = {
   },
   async elenco(s) { direzione(s); return D.scout.filter(x => !x.rimosso).map(conScout); },
   // SCOUT-ARRIVI-01: numeri inventati, solo per la demo
+  // SCOUT-120: solo SC-005, come nel database. Numeri inventati
+  async ricordo(s) { direzione(s); return { 'SC-005': { giorni: 120, collegati: 7, pro: 2, rental: 1, engine: 0, factory: 1, gia_clienti: 1 } }; },
   async arrivi(s) { direzione(s); return Object.fromEntries(D.scout.filter(x => !x.rimosso).map((x, i) => [x.codice_scout, i % 2 ? { visite: 0, visite_30: 0, registrazioni: 0, registrazioni_30: 0, ultima: null, abbonati: 0 }
     : { visite: 42, visite_30: 18, registrazioni: 5, registrazioni_30: 3, ultima: '2026-12-28T15:20:00Z', abbonati: 1 }])); },
   async crea(s, q) {
@@ -107,6 +109,7 @@ const vero = {
   salvaCondizioni: (s, valori, nota) => RM.rpc('scout_condizioni_salva', { p_valori: valori, p_nota: nota }),
   elenco: () => RM.rpc('scout_elenco'),
   arrivi: () => RM.rpc('scout_arrivi'),
+  ricordo: () => RM.rpc('scout_ricordo_conta'),
   crea: (s, q) => RM.rpc('scout_crea', { p_dati: q }),
   modifica: (s, id, q) => RM.rpc('scout_modifica', { p_id: id, p_dati: q }),
   stato: (s, id, st, motivo) => RM.rpc('scout_stato', { p_id: id, p_stato: st, p_motivo: motivo || null }),
@@ -123,6 +126,7 @@ export const condizioni = (s) => F().condizioni(s);
 export const salvaCondizioni = (s, v, n) => F().salvaCondizioni(s, v, n).catch(rifiuto);
 export const elenco = (s) => F().elenco(s);
 export const arrivi = (s) => F().arrivi(s);
+export const ricordo = (s) => F().ricordo(s);
 export const crea = (s, q) => F().crea(s, q).catch(rifiuto);
 export const modifica = (s, id, q) => F().modifica(s, id, q).catch(rifiuto);
 export const cambiaStato = (s, id, st, m) => F().stato(s, id, st, m).catch(rifiuto);

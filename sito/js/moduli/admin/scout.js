@@ -15,7 +15,7 @@ import { testa } from './_kp.js';
 const ICONA = 'M11 4a7 7 0 1 0 4.9 12L20 20M8 11h6M11 8v6';
 const VUOTO = () => ({ nome: '', forma: '', piva: '', cf: '', sede: '', rappresentante: '', carica: '', pec: '', email: '', telefono: '', zona: '', iban: '', inizio_prova: '' });
 const NUOVO = () => ({ scout: '', comm: null, termini: null });
-const st = { scheda: 'nuovo', q: NUOVO(), modifica: null, filtro: '', erroriAcc: {}, invio: false, elenco: undefined, arrivi: undefined, accordi: undefined, cond: undefined, form: null, errori: {}, esito: '', errore: '', ultimo: null, bozzaCond: null };
+const st = { scheda: 'nuovo', q: NUOVO(), modifica: null, filtro: '', erroriAcc: {}, invio: false, elenco: undefined, arrivi: undefined, ricordo: undefined, accordi: undefined, cond: undefined, form: null, errori: {}, esito: '', errore: '', ultimo: null, bozzaCond: null };
 const STATO_A = { Bozza: ['dec', 'Bozza'], Approvato: ['ok', 'Approvato da Salvo'], 'Per la firma': ['ok', 'Per la firma'] };
 const STATO_S = { 'In prova': ['dec', 'In prova'], Attivo: ['ok', 'Attivo'], Sospeso: ['ko', 'Sospeso'], Cessato: ['neu', 'Cessato'] };
 const box = 'display:flex;flex-direction:column;gap:6px;padding:14px 16px;border-radius:14px;background:var(--card,#fff);box-shadow:0 1px 3px rgba(0,0,0,.06)';
@@ -23,11 +23,12 @@ const box = 'display:flex;flex-direction:column;gap:6px;padding:14px 16px;border
 function carica(c) {
   const s = c.sessione;
   if (st.elenco === undefined) { st.elenco = null; FS.elenco(s).then(r => { st.elenco = r || []; c.ridisegna(); }, e => { st.elenco = false; st.errore = e.message; c.ridisegna(); }); }
+  if (st.ricordo === undefined) { st.ricordo = null; FS.ricordo(s).then(r => { st.ricordo = r || {}; c.ridisegna(); }, () => { st.ricordo = false; c.ridisegna(); }); }
   if (st.arrivi === undefined) { st.arrivi = null; FS.arrivi(s).then(r => { st.arrivi = r || {}; c.ridisegna(); }, () => { st.arrivi = false; c.ridisegna(); }); }
   if (st.accordi === undefined) { st.accordi = null; FS.accordi(s).then(r => { st.accordi = r || []; c.ridisegna(); }, e => { st.accordi = false; st.errore = e.message; c.ridisegna(); }); }
   if (st.cond === undefined) { st.cond = null; FS.condizioni(s).then(r => { st.cond = r; c.ridisegna(); }, e => { st.cond = false; st.errore = e.message; c.ridisegna(); }); }
 }
-const ricarica = (c) => { st.elenco = undefined; st.arrivi = undefined; st.accordi = undefined; st.cond = undefined; carica(c); c.ridisegna(); };
+const ricarica = (c) => { st.elenco = undefined; st.arrivi = undefined; st.ricordo = undefined; st.accordi = undefined; st.cond = undefined; carica(c); c.ridisegna(); };
 /** LISTINI-01: chiamata da Listini dopo un salvataggio delle condizioni Scout. */
 export const dimenticaCondizioni = () => { st.cond = undefined; };
 const esito = (c, r, ok, ultimo = null) => { st.ultimo = r && r.ok ? ultimo : null; if (r && r.ok) { st.esito = ok; st.errore = ''; } else { st.esito = ''; st.errore = 'Non salvato: ' + ((r && r.motivo) || 'errore'); } ricarica(c); };
@@ -111,6 +112,14 @@ function arriviScout(x) {
       : h('div', { stile: 'display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;max-width:560px' }, riga(a.visite, 'visita', 'visite', a.visite_30 + ' in 30 giorni'),
         riga(a.registrazioni, 'registrato', 'registrati', a.registrazioni_30 + ' in 30 giorni'), riga(a.abbonati, 'abbonato', 'abbonati', 'oggi')));
 }
+/** SCOUT-120: gli abbonamenti riconosciuti entro i giorni del ricordo. Solo per gli Scout che ce l'hanno; se la lettura manca lo si dice. */
+function ricordoScout(x) {
+  if (st.ricordo === false) return h('span', { class: 'testo2', 'data-ricordo': x.codice_scout }, 'Abbonamenti riconosciuti: numeri non letti dal database.');
+  const r = st.ricordo && st.ricordo[x.codice_scout]; if (!r) return null;
+  return h('div', { 'data-ricordo': x.codice_scout, stile: 'display:flex;flex-direction:column;gap:2px;margin:4px 0' }, h('b', null, 'Abbonamenti riconosciuti entro ' + r.giorni + ' giorni dal link'),
+    h('span', null, [['Pro', r.pro], ['Rental', r.rental], ['Engine', r.engine], ['Factory', r.factory]].map(([n, v]) => n + ' ' + v).join(' · ')),
+    h('small', { class: 'testo2' }, 'Account collegati: ' + r.collegati + (r.gia_clienti ? ' · già clienti prima del link: ' + r.gia_clienti : '') + '. Engine e Factory contano solo se il titolare era collegato quando li hai attivati.'));
+}
 function schedaScout(c, x) {
   const d = x.dati, acc = (st.accordi || []).filter(a => a.scout_id === x.id);
   return h('article', { class: 'kp-scheda', 'data-scout': x.codice_scout, stile: box },
@@ -123,7 +132,7 @@ function schedaScout(c, x) {
       h('a', { href: A.linkScout(x.codice_scout), target: '_blank', rel: 'noopener' }, A.linkScout(x.codice_scout)), ' ',
       h('button', { class: 'btn', type: 'button', 'data-copia-link': x.codice_scout, onClick: (e) => { const b = e.currentTarget;
         navigator.clipboard.writeText(A.linkScout(x.codice_scout)).then(() => { b.textContent = 'Copiato'; }, () => { b.textContent = 'Copia non riuscita'; }); } }, 'Copia')),
-    arriviScout(x),
+    arriviScout(x), ricordoScout(x),
     x.motivo ? h('span', { class: 'testo2' }, 'Motivo: ' + x.motivo) : null,
     (x.mancanti || []).length ? h('span', { class: 'piccolo', 'data-mancanti': '1' }, 'Per approvare l\'accordo mancano: ' + x.mancanti.join(', ')) : null,
     acc.length ? h('div', { stile: 'display:flex;flex-direction:column;gap:4px' }, acc.map(k => h('div', { stile: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap' },
