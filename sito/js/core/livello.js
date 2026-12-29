@@ -34,7 +34,7 @@ export function chiusoLive(c, cosa, id) {
         : h('button', { type: 'button', class: 'btn', 'data-passa-live': id, 'aria-expanded': aperto ? 'true' : 'false',
           onClick: () => { aperto ? aperti.delete(id) : aperti.add(id); c.ridisegna(); } }, 'Passa a Paddock Live')),
     aperto ? h('p', { class: 'piccolo', stile: 'margin:0' },
-      'Paddock Live: 99 € al mese + IVA, oppure 990 € l’anno + IVA. Comprende tempi in diretta, gare e campionati con il codice KeiBox, iscrizioni online, classifiche live e bandiere dal Manager. ',
+      'Paddock Live: 99 € al mese + IVA, oppure 990 € l’anno + IVA. Comprende gare e campionati con il codice KeiBox, iscrizioni online, classifiche live e bandiere dal Manager. ',
       'Lo attiva KeiPRO: chiedilo al tuo referente KeiPRO.',
       l && l.piano ? ' Oggi la pista è ' + PIANI[l.piano] + '.' : ' Il livello della pista non è ancora impostato.') : null);
 }

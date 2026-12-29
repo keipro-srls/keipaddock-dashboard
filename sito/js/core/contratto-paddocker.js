@@ -9,7 +9,7 @@
 // KPD-PIANI-01 (Salvo, 13/12/2026): da cinque piani a due. KeiTiming non è in nessun piano.
 export const PIANI = [
   { id: 'paddock', nome: 'Paddock', funzioni: 'Tutto il Manager: pagina della pista su keipaddock.com, prenotazioni online, fasce, presenze e No-show, noleggio e turni «Con il mio kart» per categoria, campionati rental, resa del Rental dal QR' },
-  { id: 'paddock_live', nome: 'Paddock Live', funzioni: 'Tutto il Paddock, più KLP Broadcast (tempi in diretta), gare e campionati con il codice tappa KeiBox, iscrizioni online alle gare, classifiche live, bandiere dal Manager' },
+  { id: 'paddock_live', nome: 'Paddock Live', funzioni: 'Tutto il Paddock, più gare e campionati con il codice tappa KeiBox, iscrizioni online alle gare, classifiche live, bandiere dal Manager' },
 ];
 /** Piani del listino precedente (versioni delle condizioni fino al 13/12/2026): solo per rileggere i contratti già generati. */
 export const PIANI_PRECEDENTI = [
@@ -337,8 +337,7 @@ export function componi(x) {
     P('a) orari di apertura e fasce di prenotazione;'),
     P('b) turni a noleggio e turni «Con il mio kart», con i gruppi per categoria del kart proprio;'),
     P('c) campionati e gare, con il codice tappa di 5 cifre da inserire nel logger KeiBox;'),
-    P('d) la gestione delle bandiere dal Manager;'),
-    P('e) il servizio Broadcast, se disponibile e se compreso nel Piano.'),
+    P('d) la gestione delle bandiere dal Manager.'),
     P('2.3 Le funzioni comprese in ciascun Piano sono descritte nell\'Allegato A. KeiPRO può migliorare o aggiornare le funzioni di KeiPaddock senza ridurre in modo sostanziale quelle comprese nel Piano scelto.'),
     P('2.4 Il Contratto non costituisce mandato, agenzia, procacciamento d\'affari, società o associazione tra le Parti. KeiPRO non organizza né eroga i turni e le gare.'),
     { k: 'art', t: 'Art. 3 · Incassi e ruolo di KeiPRO' },

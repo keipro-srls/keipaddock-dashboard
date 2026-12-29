@@ -59,7 +59,7 @@ function livelloScheda(c, x) {
   const scegli = async (piano) => {
     const ok = await conferma({ titolo: PIANI[piano] + ' per ' + x.nome + '?', etichetta: 'Imposta', azione: 'impostare il livello del Manager della pista',
       perimetro: x.nome + ' · ' + PIANI[piano], responsabilita: 'Direzione KeiPRO', campoMotivo: 'Contratto o motivo',
-      conseguenze: piano === 'paddock_live' ? ['la pista apre le iscrizioni online, crea gare SWS e ACI, usa bandiere e classifica live', 'le sue gare in corso compaiono in diretta su keipaddock.com']
+      conseguenze: piano === 'paddock_live' ? ['la pista apre le iscrizioni online, crea gare SWS e ACI, usa bandiere e classifica live', 'le sue gare in corso compaiono nell’elenco su keipaddock.com, senza tempi']
         : ['niente iscrizioni online, formati SWS e ACI, bandiere e classifica live: nel Manager restano chiusi con il lucchetto', 'le gare già aperte restano aperte e si possono chiudere o annullare'] });
     if (!ok) return;
     const r = await c.F.impostaLivelloPista(c.sessione, x.id, piano, ok.motivo);
