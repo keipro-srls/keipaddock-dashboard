@@ -15,7 +15,7 @@ import { testa } from './_kp.js';
 const ICONA = 'M11 4a7 7 0 1 0 4.9 12L20 20M8 11h6M11 8v6';
 const VUOTO = () => ({ nome: '', forma: '', piva: '', cf: '', sede: '', rappresentante: '', carica: '', pec: '', email: '', telefono: '', zona: '', iban: '', inizio_prova: '' });
 const NUOVO = () => ({ scout: '', comm: null, termini: null });
-const st = { scheda: 'nuovo', q: NUOVO(), modifica: null, filtro: '', erroriAcc: {}, invio: false, elenco: undefined, accordi: undefined, cond: undefined, form: null, errori: {}, esito: '', errore: '', ultimo: null, bozzaCond: null };
+const st = { scheda: 'nuovo', q: NUOVO(), modifica: null, filtro: '', erroriAcc: {}, invio: false, elenco: undefined, arrivi: undefined, accordi: undefined, cond: undefined, form: null, errori: {}, esito: '', errore: '', ultimo: null, bozzaCond: null };
 const STATO_A = { Bozza: ['dec', 'Bozza'], Approvato: ['ok', 'Approvato da Salvo'], 'Per la firma': ['ok', 'Per la firma'] };
 const STATO_S = { 'In prova': ['dec', 'In prova'], Attivo: ['ok', 'Attivo'], Sospeso: ['ko', 'Sospeso'], Cessato: ['neu', 'Cessato'] };
 const box = 'display:flex;flex-direction:column;gap:6px;padding:14px 16px;border-radius:14px;background:var(--card,#fff);box-shadow:0 1px 3px rgba(0,0,0,.06)';
@@ -23,10 +23,11 @@ const box = 'display:flex;flex-direction:column;gap:6px;padding:14px 16px;border
 function carica(c) {
   const s = c.sessione;
   if (st.elenco === undefined) { st.elenco = null; FS.elenco(s).then(r => { st.elenco = r || []; c.ridisegna(); }, e => { st.elenco = false; st.errore = e.message; c.ridisegna(); }); }
+  if (st.arrivi === undefined) { st.arrivi = null; FS.arrivi(s).then(r => { st.arrivi = r || {}; c.ridisegna(); }, () => { st.arrivi = false; c.ridisegna(); }); }
   if (st.accordi === undefined) { st.accordi = null; FS.accordi(s).then(r => { st.accordi = r || []; c.ridisegna(); }, e => { st.accordi = false; st.errore = e.message; c.ridisegna(); }); }
   if (st.cond === undefined) { st.cond = null; FS.condizioni(s).then(r => { st.cond = r; c.ridisegna(); }, e => { st.cond = false; st.errore = e.message; c.ridisegna(); }); }
 }
-const ricarica = (c) => { st.elenco = undefined; st.accordi = undefined; st.cond = undefined; carica(c); c.ridisegna(); };
+const ricarica = (c) => { st.elenco = undefined; st.arrivi = undefined; st.accordi = undefined; st.cond = undefined; carica(c); c.ridisegna(); };
 /** LISTINI-01: chiamata da Listini dopo un salvataggio delle condizioni Scout. */
 export const dimenticaCondizioni = () => { st.cond = undefined; };
 const esito = (c, r, ok, ultimo = null) => { st.ultimo = r && r.ok ? ultimo : null; if (r && r.ok) { st.esito = ok; st.errore = ''; } else { st.esito = ''; st.errore = 'Non salvato: ' + ((r && r.motivo) || 'errore'); } ricarica(c); };
@@ -102,6 +103,14 @@ function azioniScout(c, x) {
     responsabilita: 'Direzione', campoMotivo: 'Motivo' }).then(async r => { if (!r) return; esito(c, await FS.rimuovi(s, x.id, r.motivo || ''), '«' + x.dati.nome + '»: rimosso'); }) }, 'Rimuovi'));
   return out;
 }
+/** SCOUT-ARRIVI-01 (Salvo, 29/12/2026: «come vediamo lui quante persone manda?»): totali dal link personale. Se la lettura manca si dice, mai zero. */
+function arriviScout(x) {
+  const a = st.arrivi && st.arrivi[x.codice_scout], riga = (n, uno, tanti, sotto) => h('div', { stile: 'display:flex;flex-direction:column' }, h('b', { stile: 'font-size:22px' }, n.toLocaleString('it-IT')), h('span', null, n === 1 ? uno : tanti), h('small', { class: 'testo2' }, sotto));
+  return h('div', { 'data-arrivi': x.codice_scout, stile: 'display:flex;flex-direction:column;gap:6px;margin:4px 0' }, h('b', null, 'Arrivati dal suo link'),
+    st.arrivi === null ? h('span', { class: 'testo2', role: 'status' }, 'Carico…') : !a ? h('span', { class: 'testo2' }, 'Numeri non letti dal database.')
+      : h('div', { stile: 'display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;max-width:560px' }, riga(a.visite, 'visita', 'visite', a.visite_30 + ' in 30 giorni'),
+        riga(a.registrazioni, 'registrato', 'registrati', a.registrazioni_30 + ' in 30 giorni'), riga(a.abbonati, 'abbonato', 'abbonati', 'oggi')));
+}
 function schedaScout(c, x) {
   const d = x.dati, acc = (st.accordi || []).filter(a => a.scout_id === x.id);
   return h('article', { class: 'kp-scheda', 'data-scout': x.codice_scout, stile: box },
@@ -114,6 +123,7 @@ function schedaScout(c, x) {
       h('a', { href: A.linkScout(x.codice_scout), target: '_blank', rel: 'noopener' }, A.linkScout(x.codice_scout)), ' ',
       h('button', { class: 'btn', type: 'button', 'data-copia-link': x.codice_scout, onClick: (e) => { const b = e.currentTarget;
         navigator.clipboard.writeText(A.linkScout(x.codice_scout)).then(() => { b.textContent = 'Copiato'; }, () => { b.textContent = 'Copia non riuscita'; }); } }, 'Copia')),
+    arriviScout(x),
     x.motivo ? h('span', { class: 'testo2' }, 'Motivo: ' + x.motivo) : null,
     (x.mancanti || []).length ? h('span', { class: 'piccolo', 'data-mancanti': '1' }, 'Per approvare l\'accordo mancano: ' + x.mancanti.join(', ')) : null,
     acc.length ? h('div', { stile: 'display:flex;flex-direction:column;gap:4px' }, acc.map(k => h('div', { stile: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap' },

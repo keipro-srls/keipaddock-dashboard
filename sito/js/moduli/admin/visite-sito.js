@@ -18,6 +18,7 @@ export function nomePagina(p) {
 export function nomeProvenienza(d) {
   if (!d || d === 'diretto') return 'Diretto o da un’app';
   if (d === 'mail-iscritti') return 'Mail agli iscritti';
+  if (/^scout-sc-\d+$/.test(d)) return 'Link Scout ' + d.slice(6).toUpperCase();   // LINK-SCOUT-01
   if (d === 'scout') return 'Link di uno Scout';
   if (/(^|\.)google\./.test(d)) return 'Google';
   if (/(^|\.)instagram\.com$/.test(d)) return 'Instagram';
