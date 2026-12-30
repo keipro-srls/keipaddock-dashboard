@@ -41,10 +41,22 @@ export const pctDel = (condizioni, sede, data) => {
 };
 
 /**
+ * QUOTA-GARE-01: esito di un'iscrizione a una gara pagata in pista (stessa regola di keipaddock._gare_in_pista).
+ * Assente segnato entro la finestra = nessuna quota; segnato dopo, o mai = vale come svolta. `assenteAl` in minuti, come `adesso`.
+ */
+export function esitoIscrizione(i, adesso, R) {
+  const fine = scadenza(i, R);
+  if (i.stato === 'presente') return 'presentato';
+  if (i.stato === 'assente' && i.assenteAl != null && i.assenteAl < fine) return 'no_show';
+  if (i.stato === 'iscritta' || i.stato === 'assente') return adesso >= fine ? 'svolta_automatica' : i.stato === 'iscritta' ? 'prenotata' : 'assente';
+  return i.stato;
+}
+
+/**
  * Calcolo del mese di una sede. Una riga per prenotazione KeiPaddock svolta (presentato o svolta automatica).
  * Quota: prezzo pagato dal pilota, IVA compresa × piloti presentati × percentuale; IVA sul totale del mese (QUOTA-IVATA-01, Salvo 30/12/2026).
  */
-export function calcolaMese(sede, mese, { condizioni, codici, adesso, R }) {
+export function calcolaMese(sede, mese, { condizioni, codici, adesso, R, gare = [] }) {
   const righe = [], anomalie = [];
   for (const b of sede.prenotazioni) {
     if (!b.data.startsWith(mese) || !daKeiPaddock(b)) continue;
@@ -59,9 +71,17 @@ export function calcolaMese(sede, mese, { condizioni, codici, adesso, R }) {
     const baseCent = prezzoCent * n;
     righe.push({ prenotazione: b.id, data: b.data, ora: b.ora, codice: (codici && codici[b.pilota]) || null, esito: eff, piloti: n, prezzoCent, aliquota, baseCent, pct, quotaCent: arr(baseCent * pct / 100) });
   }
+  // una quota per iscrizione: a squadre paga la squadra
+  for (const i of gare) {
+    const esito = esitoIscrizione(i, adesso, R);
+    if (!i.data.startsWith(mese) || !['presentato', 'svolta_automatica'].includes(esito)) continue;
+    const pct = pctDel(condizioni, sede.id, i.data), manca = i.quotaCent == null ? 'quota della gara mancante' : pct === null ? 'percentuale della quota non impostata per quel giorno' : null;
+    if (manca) { anomalie.push({ iscrizione: i.id, data: i.data, ora: i.ora, motivo: manca }); continue; }
+    righe.push({ tipo: 'gara', iscrizione: i.id, data: i.data, ora: i.ora, codice: i.codice, esito, piloti: i.piloti, prezzoCent: i.quotaCent, aliquota: i.aliquota ?? null, baseCent: i.quotaCent, pct, quotaCent: arr(i.quotaCent * pct / 100) });
+  }
   const baseCent = righe.reduce((s, r) => s + r.baseCent, 0), quotaCent = righe.reduce((s, r) => s + r.quotaCent, 0);
   const ivaCent = arr(quotaCent * R.ivaQuotaPct / 100);
-  return { sede: sede.id, circuito: sede.nome, mese, righe, anomalie, svolte: righe.length, automatiche: righe.filter(r => r.esito === 'svolta_automatica').length,
+  return { sede: sede.id, circuito: sede.nome, mese, righe, anomalie, svolte: righe.length, gareSvolte: righe.filter(r => r.tipo === 'gara').length, automatiche: righe.filter(r => r.esito === 'svolta_automatica').length,
     piloti: righe.reduce((s, r) => s + r.piloti, 0), baseCent, quotaCent, ivaPct: R.ivaQuotaPct, ivaCent, totaleCent: quotaCent + ivaCent,
     percentuali: [...new Set(righe.map(r => r.pct))] };
 }

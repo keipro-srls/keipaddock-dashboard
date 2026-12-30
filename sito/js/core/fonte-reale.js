@@ -393,9 +393,9 @@ export const segnaQuotaSaldata = (sessione, pid, id, gara) => rpc('segna_quota_s
 // KeiPaddock Manager · Valore da KeiPaddock (keipaddock.valore_ikerbs): mese corrente; i nomi dei campi diventano quelli della demo
 export async function caricaValore(pid, mese) {
   const m = await rpc('valore_ikerbs', { p_circuito: pid, p_mese: (mese || oggi().slice(0, 7)) + '-01' });
-  cacheGare.valore[pid + ':' + (mese || oggi().slice(0, 7))] = m && { prenotazioni: m.prenotazioni, noShow: m.no_show, disdette: m.disdette, svolte: m.svolte, piloti: m.piloti,
+  cacheGare.valore[pid + ':' + (mese || oggi().slice(0, 7))] = m && { prenotazioni: m.prenotazioni, noShow: m.no_show, disdette: m.disdette, svolte: m.svolte, gareSvolte: m.gare_svolte || 0, piloti: m.piloti,
     baseCent: m.base_cent, quotaCent: m.quota_cent, ivaPct: m.iva_pct, percentuali: [...new Set((m.righe || []).map(r => Number(r.pct)))], chiuso: m.chiuso, anomalie: m.anomalie || [],
-    segnalazioniAperte: m.segnalazioni_aperte, gare: m.gare, righe: (m.righe || []).map(r => ({ data: String(r.turno_inizio).slice(0, 10), ora: String(r.turno_inizio).slice(11, 16), codice: r.codice_pilota,
+    segnalazioniAperte: m.segnalazioni_aperte, gare: m.gare, righe: (m.righe || []).map(r => ({ tipo: r.tipo, data: String(r.turno_inizio).slice(0, 10), ora: String(r.turno_inizio).slice(11, 16), codice: r.codice_pilota,
       esito: r.esito, piloti: r.piloti, prezzoCent: r.prezzo_pilota_cent, baseCent: r.base_cent, quotaCent: r.quota_cent, pct: r.pct })) };
   return cacheGare.valore;
 }

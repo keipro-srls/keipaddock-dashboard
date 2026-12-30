@@ -182,7 +182,8 @@ export function segnaIscrizione(sessione, pid, id, stato, licenza) {
   if (stato && (!['presente', 'assente'].includes(stato) || !['iscritta', 'presente', 'assente'].includes(i.stato))) return { ok: false, motivo: 'Esito non ammesso' };
   if (stato && X.oggi() < g.giorno) return { ok: false, motivo: 'La gara non è ancora iniziata' };
   if (licenza && (!['verificata', 'non_valida'].includes(licenza) || i.licenza_stato === 'non_richiesta')) return { ok: false, motivo: 'Verifica della licenza non ammessa' };
-  if (stato) i.stato = stato; if (licenza) i.licenza_stato = licenza;
+  if (stato) { if (stato === 'assente' && i.stato !== 'assente') i.assenteAl = X.adesso(); i.stato = stato; }
+  if (licenza) i.licenza_stato = licenza;
   return { ok: true, stato: i.stato, licenza_stato: i.licenza_stato };
 }
 export function segnaQuotaSaldata(sessione, pid, id) {
@@ -204,6 +205,14 @@ export function valoreGare(sedeId, mese, R) {
     t.lordo_cent += r.lordoCent; t.imponibile_cent += r.imponibileCent; t.quota_cent += r.commissioneCent; t.iva_cent += r.ivaCent; t.netto_cent += r.nettoCent; }
   t.versamenti = versamentiCircuito(sedeId, R);
   return t;
+}
+
+/** QUOTA-GARE-01: iscrizioni da pagare in pista, per il conto del mese (come keipaddock._gare_in_pista). Quelle pagate online stanno nei versamenti. */
+export function gareInPista(sedeId, mese) {
+  const G = gareStato();
+  return G.iscrizioni.filter(i => i.pagamento_stato === 'in_attesa' && !['in_attesa', 'scaduta'].includes(i.stato)).map(i => ({ i, g: G.elenco.find(x => x.id === i.gara) }))
+    .filter(({ g }) => g.sede === sedeId && g.giorno.startsWith(mese))
+    .map(({ i, g }) => ({ id: i.id, data: g.giorno, ora: g.inizio || '09:00', codice: i.codice_pilota || null, stato: i.stato, assenteAl: i.assenteAl ?? null, piloti: i.piloti.length, quotaCent: i.quota_cent ?? null, aliquota: i.aliquota_iva ?? null }));
 }
 
 /** Pagamento simulato in modalità test (nel prodotto: Stripe e keipaddock.ikerbs_gara_pagata dal server). Nessun addebito. */

@@ -542,11 +542,12 @@ export const ikbStoria = (id) => (stato.ikb ? stato.ikb.storia.filter(x => x.pre
 // ---------- KeiPaddock · Direzione: quote del mese, chiusura, esportazione, segnalazioni Rental
 const fineMese = (mese) => { const [a, m] = mese.split('-').map(Number); return IK.minuti(m === 12 ? (a + 1) + '-01-01' : a + '-' + String(m + 1).padStart(2, '0') + '-01', '00:00'); };
 function fiscali(s) { const p = stato.partner.find(x => x.id === s.partnerId); const sg = p && p.soggetti[0] && D.SOGGETTI.find(y => y.id === p.soggetti[0]); return sg ? { denominazione: sg.denominazione, codiceFiscale: sg.codiceFiscale, partitaIva: sg.partitaIva || '' } : {}; }
+const gareDelMese = (s, mese) => (GD ? GD.gareInPista(s.id, mese) : []);   // QUOTA-GARE-01
 export function ikbRiepilogo(sessione, mese) {
   admin(sessione, 'economia'); ikb();
   return pubbliche().map(s => {
     const chiuso = stato.ikb.chiusi[s.id + ':' + mese];
-    const m = chiuso ? copia(chiuso) : IK.calcolaMese(s, mese, { condizioni: stato.ikb.condizioni, codici: stato.ikb.codici, adesso: adesso(), R });
+    const m = chiuso ? copia(chiuso) : IK.calcolaMese(s, mese, { condizioni: stato.ikb.condizioni, codici: stato.ikb.codici, adesso: adesso(), R, gare: gareDelMese(s, mese) });
     m.segnalazioniAperte = stato.ikb.segnalazioni.filter(x => x.sede === s.id && x.stato === 'aperta' && (sedeDi(s.id).prenotazioni.find(b => b.id === x.prenotazione) || { data: '' }).data.startsWith(mese)).length;
     m.stato = chiuso ? chiuso.stato : 'aperto';
     m.chiudibile = !chiuso && adesso() >= fineMese(mese) + R.finestraEsitoOre * 60;
@@ -560,6 +561,7 @@ async function impronta(testo) {
 }
 export async function ikbChiudi(sessione, sedeId, mese) {
   if (!internoDirezione(sessione)) return { ok: false, motivo: 'Permesso negato' };
+  await preparaGare();   // le gare pagate in pista fanno parte del mese
   const m = ikbRiepilogo(sessione, mese).find(x => x.sede === sedeId);
   if (!m || m.stato !== 'aperto') return { ok: false, motivo: 'Mese già chiuso' };
   if (!m.chiudibile) return { ok: false, motivo: 'Il mese non è ancora chiudibile: ci sono turni nella finestra delle 12 ore' };
@@ -689,14 +691,15 @@ export function ikbValore(sessione, partnerId, mese) {
   ikb();
   const s = sedeOriginale(partnerId); if (!s) return null;
   const chiuso = stato.ikb.chiusi[s.id + ':' + mese];
-  const m = chiuso ? copia(chiuso) : IK.calcolaMese(s, mese, { condizioni: stato.ikb.condizioni, codici: stato.ikb.codici, adesso: adesso(), R });
+  const gare = gareDelMese(s, mese), esitoG = (e) => gare.filter(i => e.includes(IK.esitoIscrizione(i, adesso(), R))).length;
+  const m = chiuso ? copia(chiuso) : IK.calcolaMese(s, mese, { condizioni: stato.ikb.condizioni, codici: stato.ikb.codici, adesso: adesso(), R, gare });
   const ikbMese = s.prenotazioni.filter(b => b.data.startsWith(mese) && IK.daKeiPaddock(b) && b.esito);
   const eff = (b) => IK.esitoEffettivo(b, adesso(), R);
-  m.prenotazioni = ikbMese.length;
-  m.noShow = ikbMese.filter(b => eff(b) === 'no_show').length;
-  m.disdette = ikbMese.filter(b => ['annullata_pilota', 'annullata_circuito'].includes(eff(b))).length;
+  m.prenotazioni = ikbMese.length + gare.length;
+  m.noShow = ikbMese.filter(b => eff(b) === 'no_show').length + esitoG(['no_show']);
+  m.disdette = ikbMese.filter(b => ['annullata_pilota', 'annullata_circuito'].includes(eff(b))).length + esitoG(['annullata_pilota', 'annullata_circuito']);
   m.chiuso = !!chiuso;
-  m.righe = m.righe.map(r => ({ ...r, prenotazione: undefined }));
+  m.righe = m.righe.map(r => ({ ...r, prenotazione: undefined, iscrizione: undefined }));
   m.condizioni = stato.ikb.condizioni.filter(c => c.sede === s.id).map(copia);
   m.gare = GD ? GD.valoreGare(s.id, mese, R) : null;
   return m;

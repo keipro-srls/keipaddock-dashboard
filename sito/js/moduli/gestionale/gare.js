@@ -171,7 +171,7 @@ function dettaglio(c, g, puoCrea, puoSegna) {
   const segna = async (i, stato, lic) => {
     if (stato === 'assente') {
       const ok = await conferma({ titolo: 'Segnare assente?', etichetta: 'Segna assente', azione: 'segnare che ' + (i.squadra || i.piloti[0] || 'l’iscritto') + ' non si è presentato',
-        perimetro: g.titolo + ' · ' + i.codice, conseguenze: i.pagamento_stato === 'pagato' ? ['la quota è già pagata online: nessun rimborso per l’assenza, resta nel versamento'] : ['il profilo KeiPaddock di chi ha iscritto ' + (i.squadra ? 'la squadra' : 'il pilota') + ' resta sospeso finché non registri la quota saldata (' + eu(i.quota_cent) + ')'], responsabilita: 'circuito' });
+        perimetro: g.titolo + ' · ' + i.codice, conseguenze: i.pagamento_stato === 'pagato' ? ['la quota è già pagata online: nessun rimborso per l’assenza, resta nel versamento'] : ['il profilo KeiPaddock di chi ha iscritto ' + (i.squadra ? 'la squadra' : 'il pilota') + ' resta sospeso finché non registri la quota saldata (' + eu(i.quota_cent) + ')', 'segnato entro 12 ore dall’inizio non genera la quota KeiPaddock; dopo, la quota è dovuta'], responsabilita: 'circuito' });
       if (!ok) return;
     }
     const r = await c.F.segnaIscrizione(c.sessione, c.pid, i.id, stato, lic, g.id);
