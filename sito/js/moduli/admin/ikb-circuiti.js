@@ -160,7 +160,7 @@ function condizioni(c, x, demo) {
     quotaPrenotazioni(c, x, demo));
 }
 
-// Quota KeiPaddock sulle prenotazioni del portale (Direzione 10/12/2026 punto 3): percentuale sul prezzo del turno senza IVA, per ogni pilota
+// Quota KeiPaddock sulle prenotazioni del portale (Direzione 10/12/2026 punto 3): percentuale sul prezzo pagato, IVA compresa, per ogni pilota
 // presentato, fatturata alla pista a fine mese. La imposta la Direzione dal contratto, con periodo (dal, fino al facoltativo) e motivo.
 const stQ = { apri: null, err: '', esito: '' };
 function quotaPrenotazioni(c, x, demo) {
@@ -177,7 +177,7 @@ function quotaPrenotazioni(c, x, demo) {
     if (al && al < dal) { stQ.err = 'La fine viene prima dell’inizio'; c.ridisegna(); return; }
     const ok = await conferma({ titolo: String(v).replace('.', ',') + '% sulle prenotazioni per ' + x.nome + '?', etichetta: 'Imposta', azione: 'registrare la quota KeiPaddock sulle prenotazioni del portale',
       perimetro: x.nome + ' · dal ' + dal.split('-').reverse().join('/') + (al ? ' al ' + al.split('-').reverse().join('/') : ' senza scadenza'),
-      conseguenze: ['vale sui turni dei piloti presentati in quel periodo, calcolata sul prezzo senza IVA', 'un periodo che si sovrappone a uno già registrato viene rifiutato', 'nessuna fattura parte da qui'],
+      conseguenze: ['vale sui turni dei piloti presentati in quel periodo, calcolata sul prezzo pagato, IVA compresa', 'un periodo che si sovrappone a uno già registrato viene rifiutato', 'nessuna fattura parte da qui'],
       responsabilita: 'Direzione KeiPRO', campoMotivo: 'Contratto o motivo' });
     if (!ok) return;
     const r = await c.F.impostaQuotaPrenotazioni(c.sessione, x.id, v, dal, al || null, ok.motivo);
@@ -198,7 +198,7 @@ function quotaPrenotazioni(c, x, demo) {
       : puo ? h('div', { class: 'kp-azioni' }, h('button', { class: 'btn', type: 'button', 'data-imposta-quota': x.slug, onClick: () => { stQ.apri = x.id; stQ.err = ''; stQ.esito = ''; c.ridisegna(); } },
         cond && cond.length ? 'Aggiungi un periodo' : 'Imposta la quota')) : null,
     aperto && stQ.err ? h('p', { class: 'avviso', role: 'alert' }, stQ.err) : null,
-    h('p', { class: 'piccolo' }, 'Percentuale sul prezzo del turno senza IVA, per ogni pilota presentato, fatturata alla pista a fine mese. Niente quota su disdette e mancate presentazioni.'));
+    h('p', { class: 'piccolo' }, 'Percentuale sul prezzo pagato dal pilota, IVA compresa, per ogni pilota presentato, fatturata alla pista a fine mese. Niente quota su disdette e mancate presentazioni.'));
 }
 const guasto = (cond) => !!(cond && !Array.isArray(cond) && cond.errore);
 

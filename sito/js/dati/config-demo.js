@@ -47,7 +47,7 @@ export function prezzoTurni(codice, turni) {
 
 /**
  * KeiPaddock (IKB-01). Regole decise da Salvo il 30/11/2026: NON dimostrative (si cambiano solo in Direzione, nel prodotto da keipaddock.ikerbs_config).
- * Disdetta da KeiPaddock fino a 2 ore prima, sempre senza quota · esito entro 12 ore · quota per persona sul prezzo senza IVA
+ * Disdetta da KeiPaddock fino a 2 ore prima, sempre senza quota · esito entro 12 ore · quota per persona sul prezzo pagato, IVA compresa
  * (10% per 12 mesi ai primi 10 circuiti, poi 15%) · IVA 22% sulla quota · video solo online, incasso tutto a KeiPRO.
  * Dimostrativi: l'aliquota IVA dei turni dei circuiti demo e le date di attivazione delle percentuali.
  */

@@ -60,6 +60,6 @@ export default {
         { t: 'Origine', v: r => r.keipaddock ? h('b', null, origine(r)) : origine(r) }, { t: 'Stato', v: r => stato(COLORE[r.stato] || 'neu', r.stato) }, { t: 'Valore', num: true, v: r => eur(r.valore_cent) }, { t: 'Quota', num: true, v: quota }],
       righe.slice(0, 300), { etichetta: 'Elenco delle prenotazioni' }), righe.length > 300 ? h('p', { class: 'piccolo' }, 'Mostrate le prime 300: scegli una pista o un’origine.') : null)
         : h('p', { class: 'testo2' }, 'Nessuna prenotazione con questi filtri.'),
-      esclusi, h('p', { class: 'piccolo' }, 'La quota si calcola sul prezzo senza IVA delle prenotazioni arrivate da KeiPaddock e svolte. Quelle scritte a mano dalla pista non entrano.'));
+      esclusi, h('p', { class: 'piccolo' }, 'La quota si calcola sul prezzo pagato dal pilota, IVA compresa, delle prenotazioni arrivate da KeiPaddock e svolte. Quelle scritte a mano dalla pista non entrano.'));
   },
 };

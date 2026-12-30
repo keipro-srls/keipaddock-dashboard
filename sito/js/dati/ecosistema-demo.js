@@ -31,7 +31,7 @@ export const DA_FARE = [
 export const ENTRATE = [
   { id: 'abb-klp', fonte: 'Abbonamenti KartLab Pro', chi: 'Piloti e team, con Stripe', incassato: 1856, daGirare: 96, regola: 'Da app o da KeiPaddock nessuna quota a nessuno; quota a Motorsport Champions e agli scout sui codici loro.' },
   { id: 'abb-rental', fonte: 'Abbonamenti KartLab Pro Rental', chi: 'Piloti dal QR in pista', incassato: 268, daGirare: null, regola: 'Commissione al circuito per gli abbonamenti fatti dal QR: percentuale da decidere.' },
-  { id: 'quote-turni', fonte: 'Quote KeiPaddock sui turni', chi: 'Circuiti, a fine mese', incassato: 742, daGirare: 0, regola: 'Il pilota paga in pista. KeiPRO fattura al circuito la quota per pilota presentato: 10% sul prezzo senza IVA per i primi 10 circuiti, per 12 mesi.' },
+  { id: 'quote-turni', fonte: 'Quote KeiPaddock sui turni', chi: 'Circuiti, a fine mese', incassato: 742, daGirare: 0, regola: 'Il pilota paga in pista. KeiPRO fattura al circuito la quota per pilota presentato: 10% sul prezzo pagato, IVA compresa, per i primi 10 circuiti, per 12 mesi.' },
   { id: 'gare', fonte: 'Quote d’iscrizione alle gare', chi: 'Piloti, online su KeiPaddock', incassato: 3960, daGirare: 3564, regola: 'Incassate per conto del circuito: alla pista la quota meno il 10% della quota senza IVA, più IVA sulla commissione.' },
   { id: 'servizi', fonte: 'Extra e servizi di partner esterni', chi: 'Piloti, online su KeiPaddock', incassato: 610, daGirare: 488, regola: 'Meccanici, coach, gomme: pagati a KeiPRO, poi il bonifico al partner.' },
   { id: 'buoni', fonte: 'Buoni regalo', chi: 'Chi regala, online', incassato: 450, daGirare: null, regola: 'Incassati da KeiPRO, riconciliati con il circuito quando il buono si usa.' },
@@ -110,7 +110,7 @@ export const PARTNER_COMMERCIALI = [
 // ---------- Prezzi e regole economiche: solo decisioni prese o voci aperte. Nessuna cifra inventata.
 export const LISTINI = [
   { id: 'l1', prodotto: 'KeiPaddock', voce: 'Commissione sulle quote d’iscrizione alle gare', valore: '10% della quota senza IVA, più IVA', stato: 'ok', quando: 'Salvo, 1/12/2026' },
-  { id: 'l2', prodotto: 'KeiPaddock', voce: 'Quota sui turni prenotati (primi 10 circuiti)', valore: '10% del prezzo senza IVA, per 12 mesi, per pilota presentato', stato: 'ok', quando: 'Salvo, 30/11/2026' },
+  { id: 'l2', prodotto: 'KeiPaddock', voce: 'Quota sui turni prenotati (primi 10 circuiti)', valore: '10% del prezzo pagato, IVA compresa, per 12 mesi, per pilota presentato', stato: 'ok', quando: 'Salvo, 30/11/2026' },
   { id: 'l3', prodotto: 'KeiPaddock', voce: 'Disdetta del pilota', valore: 'Sempre senza quota, fino a 2 ore prima del turno', stato: 'ok', quando: 'Salvo, 30/11/2026' },
   { id: 'l4', prodotto: 'KartLab Pro', voce: 'Abbonamento fatto dall’app, dal sito o da KeiPaddock', valore: 'Nessuna quota a nessuno', stato: 'ok', quando: 'Salvo, 1/12/2026' },
   { id: 'l5', prodotto: 'KartLab Pro', voce: 'Piani per i piloti', valore: 'Free e Pro, prova di 14 giorni con tutto incluso', stato: 'ok', quando: 'Direzione, 25/11/2026' },

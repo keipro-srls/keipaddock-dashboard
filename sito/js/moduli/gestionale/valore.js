@@ -35,7 +35,7 @@ export default {
       h('div', { class: 'kpi-ik-griglia' },
         kpi('Prenotazioni KeiPaddock', String(m.prenotazioni), m.svolte + (m.svolte === 1 ? ' svolta' : ' svolte') + ' · ' + m.noShow + ' no-show · ' + m.disdette + (m.disdette === 1 ? ' disdetta' : ' disdette'), { 'data-kpi': 'prenotazioni' }),
         kpi('Piloti portati', String(m.piloti), 'sui turni svolti', { 'data-kpi': 'piloti' }),
-        kpi('Valore dei turni', eur(m.baseCent), 'IVA esclusa · incassato da te in pista', { 'data-kpi': 'valore' }),
+        kpi('Valore dei turni', eur(m.baseCent), 'IVA compresa · incassato da te in pista', { 'data-kpi': 'valore' }),
         kpi('Quota KeiPaddock', eur(m.quotaCent), (pcts ? pcts + ' sui turni svolti' : 'nessun turno svolto') + ' · + IVA ' + m.ivaPct + '%', { 'data-kpi': 'quota' })),
       g ? h('div', { class: 'kpi-ik-griglia' },
         kpi('Gare · quote pagate', String(g.pagati), 'iscrizioni pagate online su KeiPaddock', { 'data-kpi': 'gare' }),
@@ -52,7 +52,7 @@ export default {
         (m.anomalie || []).length ? riga({ titolo: m.anomalie.length + (m.anomalie.length === 1 ? ' prenotazione da sistemare' : ' prenotazioni da sistemare'), sotto: [...new Set(m.anomalie.map(a => a.motivo))].join(' · '), nota: 'Restano fuori dal conto finché non sono chiarite: mai a zero.', st: 'warn', stParola: 'Anomalie' }) : null,
         m.segnalazioniAperte ? riga({ titolo: m.segnalazioniAperte + ' segnalazioni Rental aperte', sotto: 'No-show con tempi registrati: le chiarisce KeiPRO con te.', st: 'warn', stParola: 'Da chiarire' }) : null),
       m.righe.length ? sezione('Turni del mese', m.righe.map(r => riga({ tipo: M.dataBreve(r.data) + ' · ' + r.ora, titolo: r.piloti + (r.piloti === 1 ? ' pilota' : ' piloti') + (r.esito === 'svolta_automatica' ? ' · svolta (non segnata)' : ' · presentati'),
-        sotto: 'Codice pilota ' + (r.codice || '—') + ' · ' + eur(r.prezzoCent) + ' a pilota IVA inclusa · base ' + eur(r.baseCent), nota: 'Quota ' + eur(r.quotaCent) + ' (' + r.pct + '%)' })), m.righe.length) : null,
+        sotto: 'Codice pilota ' + (r.codice || '—') + ' · ' + eur(r.prezzoCent) + ' a pilota, IVA compresa · totale ' + eur(r.baseCent), nota: 'Quota ' + eur(r.quotaCent) + ' (' + r.pct + '%)' })), m.righe.length) : null,
       h('p', { class: 'piccolo' }, 'Dei piloti vedi solo il codice: nomi e contatti restano nella prenotazione. Cifre dimostrative nella demo.'));
   },
 };

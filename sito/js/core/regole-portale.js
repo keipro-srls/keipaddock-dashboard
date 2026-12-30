@@ -42,7 +42,7 @@ export const pctDel = (condizioni, sede, data) => {
 
 /**
  * Calcolo del mese di una sede. Una riga per prenotazione KeiPaddock svolta (presentato o svolta automatica).
- * Quota per persona: round(prezzo a pilota / (1 + aliquota)) × piloti presentati × percentuale; IVA sul totale del mese.
+ * Quota: prezzo pagato dal pilota, IVA compresa × piloti presentati × percentuale; IVA sul totale del mese (QUOTA-IVATA-01, Salvo 30/12/2026).
  */
 export function calcolaMese(sede, mese, { condizioni, codici, adesso, R }) {
   const righe = [], anomalie = [];
@@ -54,10 +54,9 @@ export function calcolaMese(sede, mese, { condizioni, codici, adesso, R }) {
     const aliquota = b.aliquotaIva ?? null;
     const pct = pctDel(condizioni, sede.id, b.data);
     if (prezzoCent === null) { anomalie.push({ prenotazione: b.id, data: b.data, ora: b.ora, motivo: 'prezzo del turno mancante' }); continue; }
-    if (aliquota === null) { anomalie.push({ prenotazione: b.id, data: b.data, ora: b.ora, motivo: 'aliquota IVA del listino mancante' }); continue; }
     if (pct === null) { anomalie.push({ prenotazione: b.id, data: b.data, ora: b.ora, motivo: 'percentuale della quota non impostata per quel giorno' }); continue; }
     const n = eff === 'presentato' ? (b.presenti || b.piloti) : b.piloti;
-    const baseCent = arr(prezzoCent / (1 + aliquota / 100)) * n;
+    const baseCent = prezzoCent * n;
     righe.push({ prenotazione: b.id, data: b.data, ora: b.ora, codice: (codici && codici[b.pilota]) || null, esito: eff, piloti: n, prezzoCent, aliquota, baseCent, pct, quotaCent: arr(baseCent * pct / 100) });
   }
   const baseCent = righe.reduce((s, r) => s + r.baseCent, 0), quotaCent = righe.reduce((s, r) => s + r.quotaCent, 0);

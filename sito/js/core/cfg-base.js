@@ -115,8 +115,8 @@ export const CFG_BASE = {
    },
    {
     "id": "google",
-    "nome": "Scheda Google del circuito",
-    "gruppo": "circuito",
+    "nome": "Link KeiPaddock sulla scheda Google",
+    "gruppo": "keipro",
     "tecnica": true
    },
    {

@@ -36,7 +36,7 @@ function quoteKeipaddock(c) {
   const chiusi = dati.filter(m => m.stato !== 'aperto');
   const det = dati.find(m => m.sede === statoQ.dettaglio);
   return h('div', { stile: 'display:flex;flex-direction:column;gap:12px', 'data-quote-keipaddock': statoQ.mese },
-    h('p', { class: 'testo2' }, 'Il pilota prenota su KeiPaddock e paga il turno in pista. A fine mese KeiPRO fattura al circuito la quota: percentuale del prezzo del turno senza IVA, per ogni pilota presentato, più IVA. Nessuna quota su no-show e disdette. Qui si prepara solo il riepilogo: nessuna fattura, nessun addebito SEPA.'),
+    h('p', { class: 'testo2' }, 'Il pilota prenota su KeiPaddock e paga il turno in pista. A fine mese KeiPRO fattura al circuito la quota: percentuale del prezzo pagato dal pilota, IVA compresa, per ogni pilota presentato, più IVA sulla quota. Nessuna quota su no-show e disdette. Qui si prepara solo il riepilogo: nessuna fattura, nessun addebito SEPA.'),
     h('div', { class: 'filtri-riga' }, h('div', { class: 'campo compatto' }, h('label', { for: 'qi-mese' }, 'Mese'),
       h('select', { id: 'qi-mese', onChange: e => { statoQ.mese = e.target.value; statoQ.dettaglio = ''; statoQ.esito = ''; c.ridisegna(); } }, mesi.map(m => h('option', { value: m, selected: m === statoQ.mese ? true : null }, nomeMese(m)))))),
     statoQ.esito ? h('p', { class: 'esito', role: 'status' }, statoQ.esito) : null,
@@ -45,7 +45,7 @@ function quoteKeipaddock(c) {
       { t: 'Circuito', v: m => m.circuito },
       { t: 'Prenotazioni svolte', num: true, v: m => String(m.svolte) + (m.automatiche ? ' · ' + m.automatiche + ' automatiche' : '') },
       { t: 'Piloti', num: true, v: m => String(m.piloti) },
-      { t: 'Turni senza IVA', num: true, v: m => eur(m.baseCent) },
+      { t: 'Turni, IVA compresa', num: true, v: m => eur(m.baseCent) },
       { t: '%', num: true, v: m => m.percentuali.length ? m.percentuali.join(' + ') + '%' : '—' },
       { t: 'Quota', num: true, v: m => eur(m.quotaCent) },
       { t: 'IVA', num: true, v: m => eur(m.ivaCent) },
@@ -60,12 +60,12 @@ function quoteKeipaddock(c) {
     puoChiudere ? h('button', { class: 'btn pieno', stile: 'align-self:flex-start', id: 'qi-csv', 'aria-disabled': chiusi.length ? 'false' : 'true', onClick: (e) => { if (e.currentTarget.getAttribute('aria-disabled') === 'false') scarica(); } }, 'Scarica il file per la fattura (CSV)') : null,
     det ? h('section', { class: 'sez', 'data-righe': det.sede }, h('div', { class: 'sez-tit' }, h('h2', { class: 'h-blk' }, det.circuito + ' · ' + nomeMese(det.mese)), h('span', { class: 'piccolo' }, det.righe.length + ' righe')),
       tabella([{ t: 'Turno', v: r => r.data.split('-').reverse().join('/') + ' ' + r.ora }, { t: 'Codice pilota', v: r => r.codice || '—' }, { t: 'Esito', v: r => IK.ESITI[r.esito][0] },
-        { t: 'Piloti', num: true, v: r => String(r.piloti) }, { t: 'Prezzo a pilota', num: true, v: r => eur(r.prezzoCent) }, { t: 'Senza IVA', num: true, v: r => eur(r.baseCent) },
+        { t: 'Piloti', num: true, v: r => String(r.piloti) }, { t: 'Prezzo a pilota', num: true, v: r => eur(r.prezzoCent) }, { t: 'Totale turno', num: true, v: r => eur(r.baseCent) },
         { t: '%', num: true, v: r => r.pct + '%' }, { t: 'Quota', num: true, v: r => eur(r.quotaCent) }], det.righe),
       det.anomalie.map(a => riga({ tipo: 'Anomalia', titolo: a.motivo, sotto: a.data.split('-').reverse().join('/') + ' ' + a.ora + ' · la riga resta fuori finché non si risolve: un dato mancante non vale zero', st: 'warn', stParola: 'Da risolvere' })),
       h('p', { class: 'piccolo' }, 'Percentuali: ' + (det.condizioni.map(x => x.pct + '% dal ' + x.dal.split('-').reverse().join('/') + (x.al ? ' al ' + x.al.split('-').reverse().join('/') : '') + ' (' + x.motivo + ')').join(' · ') || 'nessuna impostata')
         + (det.impronta ? ' · impronta ' + det.impronta.slice(0, 12) + '…' : ''))) : null,
-    h('p', { class: 'piccolo' }, 'Regole (Salvo, 30/11/2026): esito entro 12 ore, poi la prenotazione vale come svolta; quota per persona sul prezzo senza IVA; 10% per 12 mesi ai primi 10 circuiti, poi 15%; IVA 22% sulla quota. Il video si paga online e non entra nella quota.'));
+    h('p', { class: 'piccolo' }, 'Regole (Salvo, 30/11 e 30/12/2026): esito entro 12 ore, poi la prenotazione vale come svolta; quota per persona sul prezzo pagato, IVA compresa; 10% per 12 mesi ai primi 10 circuiti, poi 15%; IVA 22% sulla quota. Il video si paga online e non entra nella quota.'));
 }
 
 // PADDOCK-RESA-01 · Resa delle piste (keipaddock.resa_piste). Salvo, 09/12/2026 17:12: «solo il resoconto generale,

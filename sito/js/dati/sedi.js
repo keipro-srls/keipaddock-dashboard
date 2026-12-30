@@ -14,14 +14,14 @@ const scegli = (r, lista) => lista[Math.floor(r() * lista.length)];
 function pesato(r, coppie) { const tot = coppie.reduce((n, [, p]) => n + p, 0); let x = r() * tot; for (const [v, p] of coppie) { if ((x -= p) < 0) return v; } return coppie[0][0]; }
 
 
-// ---------- Provenienze: gruppo «keipro» solo per i canali che KeiPRO gestisce; il resto è del circuito (KEI-GOOGLE-01: Google è un canale del circuito)
+// ---------- Provenienze: gruppo «keipro» solo per i canali che KeiPRO gestisce; il resto è del circuito (Salvo, 30/12/2026: il link KeiPaddock sulla scheda Google è un canale KeiPRO)
 export const PROVENIENZE = [
   { id: 'cassa', nome: 'Cassa', gruppo: 'circuito', riserva: true, tecnica: false },
   { id: 'telefono', nome: 'Telefono', gruppo: 'circuito', riserva: true, tecnica: false },
   { id: 'whatsapp', nome: 'WhatsApp del circuito', gruppo: 'circuito', riserva: true, tecnica: false },
   { id: 'sito', nome: 'Sito del circuito', gruppo: 'circuito', tecnica: true },
   { id: 'social', nome: 'Social del circuito', gruppo: 'circuito', tecnica: true },
-  { id: 'google', nome: 'Scheda Google del circuito', gruppo: 'circuito', tecnica: true },
+  { id: 'google', nome: 'Link KeiPaddock sulla scheda Google', gruppo: 'keipro', tecnica: true },
   { id: 'qr-circuito', nome: 'QR del circuito', gruppo: 'circuito', tecnica: true },
   { id: 'portale', nome: 'Portale KeiPaddock', gruppo: 'keipro', tecnica: true, nota: 'Pagina pubblica del circuito su KeiPaddock raggiunta dai canali KeiPRO; nessun marketplace prima della decisione E' },
   { id: 'operatori', nome: 'Operatori turistici', gruppo: 'keipro', tecnica: true, nota: 'Link e QR dei rapporti con gli operatori professionali (9.8)' },
