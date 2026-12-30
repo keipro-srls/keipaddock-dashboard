@@ -32,6 +32,7 @@ const DEMO = {
     contratto: { codice: 'KP-PRO-DEMO', stato: 'Per la firma', piano: 'Professionista', importo: 29, decorrenza: '2027-01-01' },
     documenti: [{ tipo: 'fattura', numero: '7/2026', data: '2026-12-02', descrizione: 'Quota di affiliazione', importo_cent: 2900, pagata: true, url: null }] },
   area_scout: { scheda: { codice: 'SC-001', stato: 'Attivo', nome: 'Mario Scout' },
+    arrivi: { link: 'https://keipaddock.com/?scout=SC-001', visite: 214, visite_30: 61, registrazioni: 23, registrazioni_30: 8, abbonati: 5, mesi: MESI6.map((m, i) => ({ mese: m, visite: [12, 25, 38, 31, 47, 61][i], registrazioni: [1, 2, 5, 3, 4, 8][i] })) },
     accordi: [{ codice: 'KP-ACC-DEMO', stato: 'Per la firma', revisione: 0, commissioni: { pista: 15, pro: 20, team: 20, qr: 20, factory: 20, broadcast: 20, professionisti: 20, premio: 200, premio_abbonati: 50 }, termini: { coda_mesi: 12, riepilogo_giorno: 10 } }],
     segnalazioni: [{ pista: 'Kartodromo Etna', citta: 'Catania', referente: 'Gino', stato: 'demo', creato: '2026-12-10T09:00:00Z' },
       { pista: 'Pista del Sole', citta: 'Trapani', stato: 'firmata', creato: '2026-10-02T09:00:00Z' }, { pista: 'Kart Planet', citta: 'Ragusa', stato: 'contattata', creato: '2026-11-20T09:00:00Z' },
@@ -66,7 +67,7 @@ async function gestionaliKartlab(utente) {
   if ((officine || []).some(o => o.attiva)) l.push(KARTLAB.engine);
   if (gestiti.length) l.push(gestiti.some(x => x.factory_piloti != null) ? KARTLAB.factory : KARTLAB.team);
   if (tPro || (rental && rental.motivo === 'pro')) l.push(KARTLAB.pro);
-  if (tRental || (rental && ['abbonamento_rental', 'pass', 'omaggio', 'campionato'].includes(rental.motivo))) l.push(KARTLAB.rental);
+  if (tRental || (rental && ['abbonamento_rental', 'pass', 'primo_daily', 'omaggio', 'campionato'].includes(rental.motivo))) l.push(KARTLAB.rental);
   return l;
 }
 /* chi arriva dalla scelta di KartLab (?da=kartlab) ha già risposto: la prima volta non si richiede */
@@ -157,6 +158,28 @@ function vPro(d, parte, base = '#/pro/') {
 const FASI = ['segnalata', 'contattata', 'demo', 'trattativa', 'firmata'];
 const NOMI = { segnalata: 'Segnalata', contattata: 'Contattata', demo: 'Demo fatta', trattativa: 'In trattativa', firmata: 'Firmata', persa: 'Persa' };
 const COMM = { pista: 'Piste (canone)', pro: 'Abbonamenti KartLab Pro', team: 'Team', factory: 'Factory', qr: 'QR Rental e Privato', broadcast: 'Broadcast', professionisti: 'Professionisti' };
+/* MANAGER-SCOUT-01: il link personale, da copiare o in QR, e quanti arrivano. Solo totali: chi arriva non si vede. */
+const QR = {};
+function codiceQr(link, nome) {
+  const img = h('img', { alt: 'QR del tuo link', width: 180, height: 180, 'data-qr': '', class: 'ar-qr' }), scarica = h('a', { class: 'btn', download: 'QR ' + nome + '.svg', 'data-scarica-qr': '' }, 'Scarica il QR'), scatola = h('div', { class: 'ar-qr-box' }, img, scarica);
+  const metti = (u) => { img.src = u; scarica.href = u; };
+  if (QR[link]) metti(QR[link]);
+  else import('../../vendor/qrcode.js').then(({ default: qrcode }) => { const q = qrcode(0, 'M'); q.addData(link); q.make();
+    metti(QR[link] = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(q.createSvgTag({ cellSize: 8, margin: 32, scalable: true }))); }).catch(() => { scatola.remove(); });   // senza QR resta il link
+  return scatola;
+}
+function arriviScout(a, cod, c) {
+  if (!a) return { link: null, arrivi: null };
+  const copia = async (e) => { const b = e.currentTarget; try { await navigator.clipboard.writeText(a.link); b.textContent = 'Copiato'; } catch (x) { b.textContent = 'Copia non riuscita'; } };
+  return {
+    link: h('section', { class: 'ar-sez' }, h('div', { class: 'ar-carta ar-link', 'data-link': a.link },
+      h('div', null, h('p', null, 'Mandalo o mettilo sul tuo sito: chi lo apre arriva su KeiPaddock e si registra resta contato con te.'), h('p', { class: 'ar-link-t' }, a.link), h('button', { class: 'btn pieno', type: 'button', 'data-copia': '', onClick: copia }, 'Copia il link')),
+      codiceQr(a.link, cod))),
+    arrivi: sez('Chi arriva dal tuo link', null, h('div', { class: 'ar-tiles', 'data-arrivi': '' }, tile(String(a.visite), 'visite', a.visite_30 + ' in 30 giorni'), tile(String(a.registrazioni), 'registrati', a.registrazioni_30 + ' in 30 giorni'), tile(String(a.abbonati), 'con un abbonamento oggi')),
+      a.visite || a.registrazioni ? h('div', { class: 'ar-carta' }, barre(a.mesi || [], x => x.visite, n => String(n), 'Visite per mese'), h('p', { class: 'piccolo' }, 'Visite per mese. Contiamo chi si registra nella stessa visita. Per rispetto delle persone vedi solo i totali; le commissioni sono quelle registrate in Commissioni.'))
+        : vuoto('Ancora nessuna visita dal tuo link.')),
+  };
+}
 function vScout(d, mio, c, parte) {
   const sg = d.segnalazioni || [], t = d.totali || {}, mv = d.movimenti || [], acc = (d.accordi || [])[0], f = ST.seg;
   const daRic = t.maturate_cent != null && t.pagate_cent != null ? Math.max(0, t.maturate_cent - t.pagate_cent) : null;
@@ -168,6 +191,7 @@ function vScout(d, mio, c, parte) {
     ST.seg = { pista: '', citta: '', referente: '', contatto: '', nota: '' }; ST.segEsito = ''; ST.segFatto = true; delete ST.dati['scout']; c.ridisegna();
   };
   const P = {
+    ...arriviScout(d.arrivi, (d.scheda || {}).codice || 'Scout', c),
     stato: h('p', { class: 'ar-stato' }, 'Scout ' + (d.scheda.codice || '') + ' · ' + (d.scheda.stato || '') + (d.scheda.motivo ? ' · ' + d.scheda.motivo : '')),
     numeri: h('div', { class: 'ar-tiles' }, tile(String(sg.length), 'piste segnalate', sg.filter(x => !['firmata', 'persa'].includes(x.stato)).length + ' in corso'), tile(String(sg.filter(x => x.stato === 'firmata').length), 'piste firmate'),
       tile(euroC(t.maturate_cent), 'commissioni maturate'), tile(euroC(daRic), 'da ricevere', t.pagate_cent ? euroC(t.pagate_cent) + ' già pagate' : '')),
@@ -180,13 +204,13 @@ function vScout(d, mio, c, parte) {
       : h('div', { class: 'ar-form', 'data-segnala': '' }, inp('pista', 'Nome della pista'), inp('citta', 'Città'), inp('referente', 'Referente (facoltativo)'), inp('contatto', 'Telefono o email del referente (facoltativo)'), inp('nota', 'Nota per la Direzione (facoltativa)'),
         ST.segEsito ? h('p', { class: 'errore', role: 'alert' }, ST.segEsito) : null, h('button', { class: 'btn pieno', type: 'button', onClick: invia }, 'Segnala la pista'))),
     commissioni: sez('Commissioni', null, mv.length ? h('div', { class: 'ar-lista' }, mv.map(m => riga(m.descrizione, giorno(m.competenza) + (m.pista ? ' · ' + m.pista : ''), (m.tipo === 'stornata' ? '−' : '') + euroC(m.importo_cent), { maturata: 'Maturata', pagata: 'Pagata', stornata: 'Stornata' }[m.tipo], m.tipo === 'pagata' ? 'ok' : m.tipo === 'stornata' ? 'no' : null)))
-      : vuoto('Nessuna commissione ancora. Maturano quando una pista che hai portato firma e paga il canone.')),
+      : vuoto('Nessuna commissione ancora. Le registra la Direzione KeiPRO, secondo il tuo accordo.')),
     accordo: sez('Il tuo accordo', null, acc ? h('div', { class: 'ar-carta' }, kv([['Accordo', acc.codice], ['Stato', acc.stato], ['Revisione', String(acc.revisione ?? '—')]]),
         h('div', { class: 'ar-comm' }, Object.entries(COMM).filter(([k]) => acc.commissioni && acc.commissioni[k] != null).map(([k, t_]) => h('div', null, h('b', null, acc.commissioni[k] + '%'), h('span', null, t_)))))
       : vuoto('Il tuo accordo non è ancora pronto per la firma: te lo manda la Direzione.')),
     documenti: sez('Documenti', null, documenti(d.documenti)),
   };
-  return parte ? parte.map(k => P[k]) : [P.stato, P.numeri, P.piste, P.segnala, P.commissioni, P.accordo, P.documenti];
+  return parte ? parte.map(k => P[k]) : [P.stato, P.numeri, P.arrivi, P.piste, P.segnala, P.commissioni, P.accordo, P.documenti];
 }
 
 /* ---------- KartLabber ---------- */
@@ -279,7 +303,7 @@ export function renderArea({ parti, sessione, ridisegna, esci, logo, dir }) {
               carta('#/p/' + piste[0].id + '/andamento', 'Andamento e fatture delle piste', 'andamento, contratto e fatture, pista per pista')] : null,
             !dir && piste.length <= 2 ? piste.map(p => carta('#/p/' + p.id + '/oggi', p.nome, 'Manager della pista')) : null,
             !dir && piste.length <= 2 ? piste.map(p => carta('#/p/' + p.id + '/andamento', p.nome, 'Andamento e fatture della pista')) : null,
-            altri.map(x => carta(/^(pro|scout|kartlabber)(\/|$)/.test(x.id) ? '#/' + x.id + '/oggi' : '#/area/' + x.id, x.id === 'tutti' ? 'Vedi tutto' : x.t, x.id === 'tutti' ? 'Risultati di piste, professionisti, Scout e KartLabber' : ({ pro: x.fa ? x.fa + ': la pagina, il calendario e le prenotazioni' : kl.length ? 'KeiPaddock Manager: la tua pagina, il calendario e le prenotazioni' : 'Gestionale del professionista', scout: 'Gestionale dello Scout', kartlabber: 'Gestionale del KartLabber' }[x.id.split('/')[0]] || x.sub))),
+            altri.map(x => carta(/^(pro|scout|kartlabber)(\/|$)/.test(x.id) ? '#/' + x.id + '/oggi' : '#/area/' + x.id, x.id === 'tutti' ? 'Vedi tutto' : x.t, x.id === 'tutti' ? 'Risultati di piste, professionisti, Scout e KartLabber' : ({ pro: x.fa ? x.fa + ': la pagina, il calendario e le prenotazioni' : kl.length ? 'KeiPaddock Manager: la tua pagina, il calendario e le prenotazioni' : 'Gestionale del professionista', scout: 'Manager dello Scout: il tuo link, le piste e le commissioni', kartlabber: 'Gestionale del KartLabber' }[x.id.split('/')[0]] || x.sub))),
             kl.map(x => carta(x.href, x.t, x.s)),
             dir ? carta('https://dashboard.keipaddock.com/', 'Dashboard', 'Direzione KeiPRO', true) : null)];
         return [testa, h('main', { class: 'ar-pagina', id: 'contenuto', tabindex: '-1' }, corpo)];

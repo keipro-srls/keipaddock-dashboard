@@ -25,7 +25,7 @@ export const PERMESSI_AGGIUNTIVI = ['prezzi', 'riapertura', 'catalogo', 'rapport
 // KeiPaddock, gestionale dell'ecosistema (1/12/2026): stessa logica D4
 /* KartLab Pro: il Box in sola lettura */
 const SEZIONI_KLP = ['klp-oggi', 'klp-persone', 'klp-soldi', 'klp-comunicazione', 'klp-sito', 'klp-piste', 'klp-tecnica', 'ikb-circuiti', 'preventivi', 'klp-kartlabber', 'box-kartlab'];
-export const SEZIONI_ADMIN = ['control-room', 'visite-sito', 'approvazioni', 'ecosistema', 'home', 'persone', 'partner', 'professionisti-dir', 'prenotazioni-piste', 'richieste-piste', 'contratti-paddocker', 'scout', 'contratti-professionisti', 'listini', 'scout-piste', 'documenti-piste', 'documenti-pro', 'documenti-scout', 'soldi', 'economia', 'resa-piste', 'calendario-pagamenti', 'tentativi-pagamento', 'prezzi', 'social', 'sagome', 'comunicazioni', 'squadra', 'catalogo', 'operativita', 'conformita', 'configurazione', ...SEZIONI_KLP];
+export const SEZIONI_ADMIN = ['control-room', 'account-prodotti', 'visite-sito', 'approvazioni', 'ecosistema', 'home', 'persone', 'partner', 'professionisti-dir', 'prenotazioni-piste', 'richieste-piste', 'contratti-paddocker', 'scout', 'contratti-professionisti', 'listini', 'scout-piste', 'documenti-piste', 'documenti-pro', 'documenti-scout', 'soldi', 'economia', 'resa-piste', 'calendario-pagamenti', 'tentativi-pagamento', 'prezzi', 'social', 'sagome', 'comunicazioni', 'squadra', 'catalogo', 'operativita', 'conformita', 'configurazione', ...SEZIONI_KLP];
 // CONTRATTI-PADDOCKER-01: i contratti delle piste li vedono solo Direzione e Amministratore
 // AREA-02: commissioni Scout e fatture dei partner solo Direzione e Amministratore
 const NASCOSTE = { ass: ['scout-piste', 'documenti-piste', 'documenti-pro', 'documenti-scout', 'contratti-paddocker', 'scout', 'contratti-professionisti', 'listini', 'economia', 'resa-piste', 'calendario-pagamenti', 'tentativi-pagamento', 'conformita', 'soldi', 'prezzi', 'squadra', 'klp-soldi', 'klp-tecnica', 'preventivi'],
@@ -36,7 +36,7 @@ const SOLO = {
   mkt: ['control-room', 'ecosistema', 'klp-persone', 'klp-kartlabber', 'klp-comunicazione', 'klp-sito', 'social', 'sagome', 'comunicazioni'],
 };
 // Margini, versamenti alle piste e approvazioni: solo la Direzione (Salvo, 10/12/2026, PADDOCK-DASHBOARD-01 punto 6).
-export const SOLO_DIREZIONE = ['approvazioni', 'resa-piste', 'professionisti-dir', 'richieste-piste', 'visite-sito', 'prenotazioni-piste', 'box-kartlab'];
+export const SOLO_DIREZIONE = ['account-prodotti', 'approvazioni', 'resa-piste', 'professionisti-dir', 'richieste-piste', 'visite-sito', 'prenotazioni-piste', 'box-kartlab'];
 
 export function ruoloInternoValido(r) { return Object.prototype.hasOwnProperty.call(RUOLI_INTERNI, r); }
 
@@ -84,6 +84,7 @@ const AZIONI_ADMIN = {
   'ikb.circuiti': ['dir', 'adm'],
   'preventivi.salva': ['dir', 'adm'],
   'klp.modifica': ['dir', 'adm'],
+  'account.prodotti': ['dir'],                    // ACCOUNT-PRODOTTI-01: accendere, spegnere e spostare i prodotti di un account
   'klp.factory': ['dir'],                         // DASH-FACTORY-01: creare team Factory, scadenza, persone e piloti
   'klp.affiliazioni': ['dir'],                    // MIGRA-BOX-01: percentuale delle piste, solo con un accordo approvato
   'incidente.prendi_in_carico': ['dir', 'adm', 'ass', 'tec'],

@@ -305,7 +305,7 @@ FUNZIONI.factory = [
 /** Edge Functions ammesse, con le azioni e i campi del corpo: la barriera di kartlab-lettura.js non lascia passare altro. */
 export const EDGE = Object.freeze({
   'admin-utenti': { ruolo: ['user_id', 'admin'], piano: ['user_id', 'piano', 'fino'], togli_piano: ['user_id'], fondatore: ['user_id', 'numero', 'nome', 'categoria', 'mostra'],
-    togli_fondatore: ['user_id', 'conferma'], sospendi: ['user_id', 'conferma'], elimina: ['user_id', 'conferma', 'forza'] },
+    togli_fondatore: ['user_id', 'conferma'], sospendi: ['user_id', 'conferma'], riattiva: ['user_id'], reset: ['user_id'], conferma: ['user_id'], elimina: ['user_id', 'conferma', 'forza'] },
   'team-spazio': { admin_crea_team: ['nome', 'manager_email', 'livello', 'posti', 'nota'], admin_aggiungi_pilota: ['team', 'nome', 'email', 'numero', 'categoria', 'telaio', 'motore', 'logger'] },
   'stripe-team': { crea: ['team', 'codice', 'sconto'] },
   'news-invia': { invia: [] },

@@ -154,3 +154,10 @@
 .qp-piani{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin:0 0 14px}
 .qp-prezzo b{font-size:34px;font-weight:600;line-height:1.1}
 .qp-tasti{display:flex;flex-wrap:wrap;gap:8px}
+
+/* MANAGER-SCOUT-01: link personale e QR */
+.ar-link{display:flex;gap:20px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.ar-link>div:first-child{flex:1 1 260px}
+.ar-link-t{font-weight:600;font-size:18px;overflow-wrap:anywhere;margin:10px 0 14px}
+.ar-qr-box{display:flex;flex-direction:column;gap:10px;align-items:center}
+.ar-qr{width:180px;height:180px;background:#fff;border-radius:12px}

@@ -8,7 +8,8 @@ export const reale = () => CONFIG.modo === 'reale';
 
 // ───────── Demo (stesse regole delle funzioni del database)
 const D = { versioni: [{ versione: 0, valori: condizioniBase(), nota: 'Modello Accordo Scout KP-ACC-2026 Rev. 0 del 13/12/2026', creato_il: '2026-12-13T11:00:00Z' }],
-  scout: [], accordi: [], contScout: 0, contAcc: {}, keipro: { rea: null, pec: null } };
+  scout: [], accordi: [], manager: {}, contScout: 0, contAcc: {}, keipro: { rea: null, pec: null } };
+const ACCOUNT_DEMO = [{ id: 'ad1', email: 'officina.prova@esempio.it', nome: 'Officina Prova', telefono: '+39 333 0000001', citta: 'Enna', confermata: true }, { id: 'ad2', email: 'luca.prova@esempio.it', nome: 'Luca Prova', telefono: '', citta: '', confermata: true }];
 const copia = (x) => JSON.parse(JSON.stringify(x));
 const oggiRoma = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Rome' });
 const ultima = () => D.versioni[D.versioni.length - 1];
@@ -41,6 +42,18 @@ const demo = {
   async ricordo(s) { direzione(s); return { 'SC-005': { giorni: 120, collegati: 7, pro: 2, rental: 1, engine: 0, factory: 1, gia_clienti: 1 } }; },
   async arrivi(s) { direzione(s); return Object.fromEntries(D.scout.filter(x => !x.rimosso).map((x, i) => [x.codice_scout, i % 2 ? { visite: 0, visite_30: 0, registrazioni: 0, registrazioni_30: 0, ultima: null, abbonati: 0 }
     : { visite: 42, visite_30: 18, registrazioni: 5, registrazioni_30: 3, ultima: '2026-12-28T15:20:00Z', abbonati: 1 }])); },
+  // MANAGER-SCOUT-01: accende e spegne il Manager dello Scout, stesse regole del database (account inventati)
+  async manager(s) { direzione(s); return copia(D.manager); },
+  async cercaAccount(s, t) { direzione(s); t = String(t || '').trim().toLowerCase(); if (t.length < 3) return [];
+    return ACCOUNT_DEMO.filter(a => a.email.includes(t) || a.nome.toLowerCase().includes(t)).map(a => ({ ...a, scout: (Object.entries(D.manager).find(([, m]) => m.email === a.email) || [null])[0] })); },
+  async accendiManager(s, id, email) {
+    direzione(s); const x = vivo(id); if (!x) return { ok: false, motivo: 'Scout non trovato' };
+    if (x.stato === 'Cessato') return { ok: false, motivo: 'Lo Scout è cessato: prima riattivalo' };
+    const e = String(email || '').trim().toLowerCase(); if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/.test(e)) return { ok: false, motivo: 'Scrivi l\'email dell\'account' };
+    const altro = Object.entries(D.manager).find(([k, m]) => k !== x.codice_scout && m.acceso && m.email === e); if (altro) return { ok: false, motivo: 'Questo account ha già il Manager dello Scout ' + altro[0] };
+    const a = ACCOUNT_DEMO.find(y => y.email === e); D.manager[x.codice_scout] = { acceso: true, email: e, account: !!a, nome: a ? a.nome : null, ultimo_accesso: null }; return { ok: true, account: !!a };
+  },
+  async spegniManager(s, id) { direzione(s); const x = vivo(id), m = x && D.manager[x.codice_scout]; if (!m || !m.acceso) return { ok: false, motivo: 'È già spento' }; m.acceso = false; return { ok: true }; },
   async crea(s, q) {
     direzione(s); const c = controllaScout(q); if (!c.ok) return { ok: false, motivo: Object.values(c.errori)[0] };
     const n = ++D.contScout, x = { id: 'sc' + n, codice_scout: 'SC-' + String(n).padStart(3, '0'), dati: c.dati, stato: 'In prova', motivo: null, rimosso: false, creato_il: new Date().toISOString() };
@@ -110,6 +123,10 @@ const vero = {
   elenco: () => RM.rpc('scout_elenco'),
   arrivi: () => RM.rpc('scout_arrivi'),
   ricordo: () => RM.rpc('scout_ricordo_conta'),
+  manager: () => RM.rpc('scout_manager_elenco'),
+  cercaAccount: (s, t) => RM.rpc('scout_account_cerca', { p_testo: t }),
+  accendiManager: (s, id, email) => RM.rpc('scout_manager_accendi', { p_scout: id, p_email: email }),
+  spegniManager: (s, id) => RM.rpc('scout_manager_spegni', { p_scout: id }),
   crea: (s, q) => RM.rpc('scout_crea', { p_dati: q }),
   modifica: (s, id, q) => RM.rpc('scout_modifica', { p_id: id, p_dati: q }),
   stato: (s, id, st, motivo) => RM.rpc('scout_stato', { p_id: id, p_stato: st, p_motivo: motivo || null }),
@@ -127,6 +144,10 @@ export const salvaCondizioni = (s, v, n) => F().salvaCondizioni(s, v, n).catch(r
 export const elenco = (s) => F().elenco(s);
 export const arrivi = (s) => F().arrivi(s);
 export const ricordo = (s) => F().ricordo(s);
+export const manager = (s) => F().manager(s);
+export const cercaAccount = (s, t) => F().cercaAccount(s, t);
+export const accendiManager = (s, id, email) => F().accendiManager(s, id, email).catch(rifiuto);
+export const spegniManager = (s, id) => F().spegniManager(s, id).catch(rifiuto);
 export const crea = (s, q) => F().crea(s, q).catch(rifiuto);
 export const modifica = (s, id, q) => F().modifica(s, id, q).catch(rifiuto);
 export const cambiaStato = (s, id, st, m) => F().stato(s, id, st, m).catch(rifiuto);

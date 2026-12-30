@@ -27,6 +27,7 @@ import tentativiPagamento from './admin/tentativi-pagamento.js';
 import boxKartlab from './admin/box-kartlab.js';
 import sagome from './admin/sagome.js';
 import controlRoom from './admin/control-room.js';
+import accountProdotti from './admin/account-prodotti.js';
 import visiteSito from './admin/visite-sito.js';
 import prenotazioniPiste from './admin/prenotazioni-piste.js';
 import approvazioni from './admin/approvazioni.js';
@@ -49,7 +50,7 @@ if (typeof document !== 'undefined' && !document.querySelector('link[data-kp]'))
 const g = (m, gruppo, titolo) => ({ ...m, gruppo, titolo: titolo || m.titolo });
 
 export const MODULI_ADMIN = [
-  controlRoom, visiteSito, approvazioni, ecosistema, g(home, undefined, 'Decisioni'),
+  controlRoom, accountProdotti, visiteSito, approvazioni, ecosistema, g(home, undefined, 'Decisioni'),
   persone, g(partner, 'Persone', 'Circuiti'), professionistiDir, prenotazioniPiste, richiestePiste, contrattiPaddocker, scout, contrattiProfessionisti, listini, scoutPiste, documentiPiste, documentiPro, documentiScout,
   soldi, g(economia, 'Soldi', 'Gare e KeiPaddock'), resaPisteSez, g(calendarioPagamenti, 'Soldi'), tentativiPagamento, prezzi,
   social, g(comunicazioni, 'Comunicazione'), sagome, ...MODULI_KLP, boxKartlab, ikbCircuiti, preventivi,
@@ -67,7 +68,7 @@ const IC_BOX = 'M4 7h16v13H4zM4 11h16M9 4h6v3H9zM10 15h4';
 const IC_KLB = 'M12 3l2.6 5.3 5.9.9-4.2 4.1 1 5.8L12 16.4 6.7 19.1l1-5.8-4.2-4.1 5.9-.9z';
 const AREE_DASHBOARD = [
   { id: 'b0', n: '0', titolo: 'Control Room', breve: 'Control', icona: IC_CR,
-    sezioni: [['control-room', 'Control Room'], ['visite-sito', 'Visite al sito'], ['ecosistema', 'Stato dell’ecosistema'], ['home', 'Decisioni e anomalie']] },
+    sezioni: [['control-room', 'Control Room'], ['account-prodotti', 'Account e prodotti'], ['visite-sito', 'Visite al sito'], ['ecosistema', 'Stato dell’ecosistema'], ['home', 'Decisioni e anomalie']] },
   { id: 'b1', n: '1', titolo: 'Direzione ed Economia', breve: 'Economia', icona: ICONE_KP.soldi,
     sezioni: [['approvazioni', 'Approvazioni'], ['klp-soldi', 'Abbonamenti'], ['calendario-pagamenti', 'Calendario pagamenti'], ['tentativi-pagamento', 'Tentativi di pagamento'], ['soldi', 'Entrate e quote'], ['resa-piste', 'Resa delle piste'], ['economia', 'Gare e KeiPaddock'], ['preventivi', 'Preventivi']] },
   { id: 'b2', n: '2', titolo: 'Prodotti e Hardware', breve: 'Prodotti', icona: ICONE.catalogo,

@@ -15,7 +15,7 @@ import { testa } from './_kp.js';
 const ICONA = 'M11 4a7 7 0 1 0 4.9 12L20 20M8 11h6M11 8v6';
 const VUOTO = () => ({ nome: '', forma: '', piva: '', cf: '', sede: '', rappresentante: '', carica: '', pec: '', email: '', telefono: '', zona: '', iban: '', inizio_prova: '' });
 const NUOVO = () => ({ scout: '', comm: null, termini: null });
-const st = { scheda: 'nuovo', q: NUOVO(), modifica: null, filtro: '', erroriAcc: {}, invio: false, elenco: undefined, arrivi: undefined, ricordo: undefined, accordi: undefined, cond: undefined, form: null, errori: {}, esito: '', errore: '', ultimo: null, bozzaCond: null };
+const st = { scheda: 'nuovo', q: NUOVO(), modifica: null, filtro: '', erroriAcc: {}, invio: false, elenco: undefined, arrivi: undefined, ricordo: undefined, manager: undefined, account: {}, daAccount: '', accordi: undefined, cond: undefined, form: null, errori: {}, esito: '', errore: '', ultimo: null, bozzaCond: null };
 const STATO_A = { Bozza: ['dec', 'Bozza'], Approvato: ['ok', 'Approvato da Salvo'], 'Per la firma': ['ok', 'Per la firma'] };
 const STATO_S = { 'In prova': ['dec', 'In prova'], Attivo: ['ok', 'Attivo'], Sospeso: ['ko', 'Sospeso'], Cessato: ['neu', 'Cessato'] };
 const box = 'display:flex;flex-direction:column;gap:6px;padding:14px 16px;border-radius:14px;background:var(--card,#fff);box-shadow:0 1px 3px rgba(0,0,0,.06)';
@@ -24,11 +24,12 @@ function carica(c) {
   const s = c.sessione;
   if (st.elenco === undefined) { st.elenco = null; FS.elenco(s).then(r => { st.elenco = r || []; c.ridisegna(); }, e => { st.elenco = false; st.errore = e.message; c.ridisegna(); }); }
   if (st.ricordo === undefined) { st.ricordo = null; FS.ricordo(s).then(r => { st.ricordo = r || {}; c.ridisegna(); }, () => { st.ricordo = false; c.ridisegna(); }); }
+  if (st.manager === undefined) { st.manager = null; FS.manager(s).then(r => { st.manager = r || {}; c.ridisegna(); }, () => { st.manager = false; c.ridisegna(); }); }
   if (st.arrivi === undefined) { st.arrivi = null; FS.arrivi(s).then(r => { st.arrivi = r || {}; c.ridisegna(); }, () => { st.arrivi = false; c.ridisegna(); }); }
   if (st.accordi === undefined) { st.accordi = null; FS.accordi(s).then(r => { st.accordi = r || []; c.ridisegna(); }, e => { st.accordi = false; st.errore = e.message; c.ridisegna(); }); }
   if (st.cond === undefined) { st.cond = null; FS.condizioni(s).then(r => { st.cond = r; c.ridisegna(); }, e => { st.cond = false; st.errore = e.message; c.ridisegna(); }); }
 }
-const ricarica = (c) => { st.elenco = undefined; st.arrivi = undefined; st.ricordo = undefined; st.accordi = undefined; st.cond = undefined; carica(c); c.ridisegna(); };
+const ricarica = (c) => { st.elenco = undefined; st.arrivi = undefined; st.ricordo = undefined; st.manager = undefined; st.accordi = undefined; st.cond = undefined; carica(c); c.ridisegna(); };
 /** LISTINI-01: chiamata da Listini dopo un salvataggio delle condizioni Scout. */
 export const dimenticaCondizioni = () => { st.cond = undefined; };
 const esito = (c, r, ok, ultimo = null) => { st.ultimo = r && r.ok ? ultimo : null; if (r && r.ok) { st.esito = ok; st.errore = ''; } else { st.esito = ''; st.errore = 'Non salvato: ' + ((r && r.motivo) || 'errore'); } ricarica(c); };
@@ -62,6 +63,11 @@ function modulo(c) {
     const chk = A.controllaScout(q);
     st.errori = chk.errori; if (!chk.ok) { c.ridisegna(); return; }
     const r = f.id ? await FS.modifica(c.sessione, f.id, q) : await FS.crea(c.sessione, q);
+    // MANAGER-SCOUT-01: dall'account scelto si crea lo Scout e, se la casella resta spuntata, si accende anche il suo Manager
+    if (r && r.ok && !f.id && f.account && f.accendi) { const m = await FS.accendiManager(c.sessione, r.scout.id, f.account.email);
+      st.form = null; st.errori = {}; st.scheda = 'scout'; const nato = '«' + chk.dati.nome + '»: creato con il Codice Scout ' + r.scout.codice_scout;
+      if (m && m.ok) return esito(c, m, nato + ', Manager acceso per ' + f.account.email);
+      esito(c, r, nato); st.errore = 'Manager non acceso: ' + ((m && m.motivo) || 'errore') + '. Riprova dalla sua scheda.'; c.ridisegna(); return; }
     if (r && r.ok) { st.form = null; st.errori = {}; if (!f.id && st.scheda === 'nuovo' && !st.modifica) st.q.scout = r.scout.id;
       esito(c, r, '«' + chk.dati.nome + '»: ' + (f.id ? 'scheda aggiornata' : 'creato con il Codice Scout ' + r.scout.codice_scout)); }
     else { st.errore = 'Non salvato: ' + ((r && r.motivo) || 'errore'); c.ridisegna(); }
@@ -69,6 +75,7 @@ function modulo(c) {
   return h('section', { 'data-modulo-scout': f.id || 'nuovo', stile: box + ';gap:10px;max-width:900px' },
     h('h2', { stile: 'font-size:20px;margin:0' }, f.id ? 'Scheda di ' + q.nome : 'Nuovo Scout'),
     h('p', { class: 'testo2', stile: 'margin:0' }, 'Sono i dati della tabella delle variabili dell\'Accordo Scout. Si può salvare anche a metà: quel che manca resta tra parentesi nel PDF e l\'accordo non si approva. Il Codice Scout lo assegna KeiPRO.'),
+    f.id ? null : scegliAccount(c, f),
     campo('nome', 'Nome e cognome o ragione sociale', 'text', { maxlength: 160, required: true }),
     h('label', { class: 'campo', stile: 'display:flex;flex-direction:column;gap:4px' }, h('span', null, 'Forma'),
       h('select', { 'data-campo-scout': 'forma', onChange: (e) => { q.forma = e.target.value; c.ridisegna(); } }, h('option', { value: '' }, 'Scegli'),
@@ -83,6 +90,64 @@ function modulo(c) {
       campo('zona', 'Zona di lavoro indicativa'), campo('iban', 'IBAN per le commissioni'), campo('inizio_prova', 'Inizio del periodo di prova', 'date')),
     h('div', { stile: 'display:flex;gap:8px' }, h('button', { class: 'btn', type: 'button', onClick: () => { st.form = null; st.errori = {}; c.ridisegna(); } }, 'Annulla'),
       h('button', { class: 'btn pieno', type: 'button', 'data-salva-scout': '1', onClick: salva }, f.id ? 'Salva la scheda' : 'Crea lo Scout')));
+}
+
+// ───────── MANAGER-SCOUT-01 (Salvo, 30/12/2026: «tutte queste funzioni le devo poter fare io»): account e Manager dello Scout
+/** Cerca un account per email o nome. chi: dove tenere testo e risultati; scegli(a): che cosa fare con l'account scelto. */
+function cercaAccount(c, chi, scegli, etichetta) {
+  const k = st.account[chi] || (st.account[chi] = { t: '', l: undefined });
+  const cerca = async () => { if (k.t.trim().length < 3) { k.l = []; k.nota = 'Scrivi almeno 3 lettere.'; return c.ridisegna(); }
+    k.nota = ''; k.l = null; c.ridisegna(); try { k.l = await FS.cercaAccount(c.sessione, k.t.trim()); if (!k.l.length) k.nota = 'Nessun account trovato.'; } catch (e) { k.l = []; k.nota = 'Ricerca non riuscita: ' + e.message; } c.ridisegna(); };
+  return h('div', { 'data-cerca-account': chi, stile: 'display:flex;flex-direction:column;gap:8px' },
+    h('div', { stile: 'display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end' },
+      h('label', { class: 'campo', stile: 'display:flex;flex-direction:column;gap:4px;flex:1 1 240px' }, h('span', null, etichetta),
+        h('input', { type: 'search', value: k.t, autocomplete: 'off', onInput: e => { k.t = e.target.value; }, onKeydown: e => { if (e.key === 'Enter') { e.preventDefault(); cerca(); } } })),
+      h('button', { class: 'btn', type: 'button', 'data-cerca': '', onClick: cerca }, 'Cerca')),
+    k.l === null ? h('span', { class: 'testo2', role: 'status' }, 'Cerco…') : null, k.nota ? h('span', { class: 'testo2', role: 'status' }, k.nota) : null,
+    (k.l || []).map(a => h('div', { 'data-account': a.email, stile: 'display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:8px' },
+      h('span', null, h('b', null, a.nome || 'Senza nome'), h('br'), h('small', { class: 'testo2' }, [a.email, a.citta, a.confermata ? null : 'email non confermata', a.scout ? 'già Scout ' + a.scout : null].filter(Boolean).join(' · '))),
+      a.scout && a.scout !== chi ? null : h('button', { class: 'btn', type: 'button', 'data-scegli-account': a.email, onClick: () => { delete st.account[chi]; scegli(a); } }, 'Scegli'))));
+}
+const usaAccount = (f, a) => { f.account = a; f.accendi = true; for (const [k, v] of [['nome', a.nome], ['email', a.email], ['telefono', a.telefono]]) if (!f.q[k] && v) f.q[k] = v; };
+function scegliAccount(c, f) {
+  return h('fieldset', { 'data-account-scout': '', stile: 'border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px;margin:0' }, h('legend', { stile: 'padding:0 6px;font-weight:600' }, 'Ha già un account?'),
+    f.account ? [h('div', { stile: 'display:flex;gap:10px;align-items:center;flex-wrap:wrap' }, h('span', null, h('b', null, f.account.nome || 'Account'), ' · ' + f.account.email),
+        h('button', { class: 'btn', type: 'button', onClick: () => { f.account = null; c.ridisegna(); } }, 'Cambia')),
+      h('label', { stile: 'display:flex;gap:8px;align-items:center' }, h('input', { type: 'checkbox', 'data-accendi-subito': '', checked: f.accendi ? true : null, onChange: e => { f.accendi = e.target.checked; } }), h('span', null, 'Accendi subito il suo Manager'))]
+      : cercaAccount(c, 'nuovo', a => { usaAccount(f, a); c.ridisegna(); }, 'Email o nome (facoltativo)'));
+}
+const MANAGER_SCOUT = 'https://manager.keipaddock.com/#/area/tutti/scout/';
+function managerScout(c, x) {
+  const titolo = h('b', null, 'Il suo Manager'), box_ = (...y) => h('div', { 'data-manager-scout': x.codice_scout, stile: 'display:flex;flex-direction:column;gap:8px;margin:4px 0;padding:12px;border:1px solid var(--line);border-radius:12px' }, ...y);
+  if (st.manager === null || st.manager === undefined) return box_(titolo, h('span', { class: 'testo2', role: 'status' }, 'Carico…'));
+  if (st.manager === false) return box_(titolo, h('span', { class: 'testo2' }, 'Stato non letto dal database.'));
+  const m = st.manager[x.codice_scout] || {}, puo = puoAdmin(c.sessione, 'scout.gestisci'), chiuso = x.stato === 'Cessato', acceso = m.acceso && !chiuso, apri = st.apriManager === x.codice_scout;
+  const accendi = async (a) => { const r = await FS.accendiManager(c.sessione, x.id, a.email); if (r && r.ok) st.apriManager = null;
+    esito(c, r, '«' + x.dati.nome + '»: Manager acceso per ' + a.email + (r && r.account === false ? '. Entrerà appena si registra e conferma l\'email' : '')); };
+  const spegni = () => conferma({ titolo: 'Spegnere il Manager di «' + x.dati.nome + '»?', etichetta: 'Spegni', azione: x.codice_scout + ' · ' + (m.email || ''), perimetro: 'Solo il Manager dello Scout: le altre app dell\'account restano',
+    conseguenze: ['Non vede più link, piste e commissioni.', 'I dati restano e tornano quando lo riaccendi.'], responsabilita: 'Direzione' }).then(async r => { if (r) esito(c, await FS.spegniManager(c.sessione, x.id), '«' + x.dati.nome + '»: Manager spento'); });
+  return box_(h('div', { stile: 'display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap' }, titolo, acceso ? stato('ok', 'Acceso') : stato('neu', 'Spento')),
+    m.email ? h('span', { class: 'testo2' }, (m.nome ? m.nome + ' · ' : '') + m.email + (m.account ? (m.ultimo_accesso ? ' · ultimo accesso ' + A.dataIt(m.ultimo_accesso) : '') : ' · in attesa che si registri')) : h('span', { class: 'testo2' }, chiuso ? 'Lo Scout è cessato.' : 'Nessun account collegato.'),
+    puo && !chiuso ? h('div', { stile: 'display:flex;gap:8px;flex-wrap:wrap' },
+      acceso ? h('button', { class: 'btn', type: 'button', 'data-spegni-manager': '', onClick: spegni }, 'Spegni')
+        : m.email ? h('button', { class: 'btn pieno', type: 'button', 'data-accendi-manager': '', onClick: () => accendi(m) }, 'Riaccendi') : null,
+      apri ? null : h('button', { class: acceso || m.email ? 'btn' : 'btn pieno', type: 'button', 'data-apri-manager': '', onClick: () => { st.apriManager = x.codice_scout; st.account[x.codice_scout] = { t: m.email || x.dati.email || '', l: undefined }; c.ridisegna(); } }, m.email ? 'Cambia account' : 'Accendi'),
+      h('a', { class: 'btn', href: MANAGER_SCOUT + x.id, target: '_blank', rel: 'noopener' }, 'Vedi come lo vede')) : null,
+    apri && puo && !chiuso ? h('div', { stile: 'display:flex;flex-direction:column;gap:8px' }, cercaAccount(c, x.codice_scout, accendi, 'Cerca il suo account per email o nome'),
+      h('div', { stile: 'display:flex;gap:8px;flex-wrap:wrap' },
+        h('button', { class: 'btn', type: 'button', 'data-accendi-email': '', onClick: () => accendi({ email: (st.account[x.codice_scout] || {}).t || '' }) }, 'Non è ancora registrato: accendi per questa email'),
+        h('button', { class: 'btn', type: 'button', onClick: () => { st.apriManager = null; c.ridisegna(); } }, 'Annulla'))) : null);
+}
+/** #/admin/scout/account/<email>: dalla scheda account (Account e prodotti). Già Scout: la sua scheda; altrimenti «Nuovo Scout» con i suoi dati. */
+function daAccount(c) {
+  const m = /^#\/?admin\/scout\/account\/([^/?]+)/.exec(location.hash); if (!m) { st.daAccount = ''; return; }
+  let email; try { email = decodeURIComponent(m[1]).trim().toLowerCase(); } catch (e) { return; }
+  if (st.daAccount === email || !st.elenco || st.manager === null || st.manager === undefined) return;
+  st.daAccount = email; st.scheda = 'scout'; st.form = null;
+  const cod = Object.entries(st.manager || {}).find(([, x]) => x.email === email), x = st.elenco.find(y => (cod && y.codice_scout === cod[0])) || st.elenco.find(y => (y.dati.email || '').toLowerCase() === email);
+  if (x) { st.evidenzia = x.codice_scout; if (!(st.manager[x.codice_scout] || {}).acceso) { st.apriManager = x.codice_scout; st.account[x.codice_scout] = { t: email, l: undefined }; } return; }
+  st.form = { id: null, q: VUOTO() }; st.errori = {};
+  FS.cercaAccount(c.sessione, email).then(l => { const a = l.find(y => y.email === email); if (a && st.form && !st.form.id) { usaAccount(st.form, a); c.ridisegna(); } }, () => {});
 }
 
 // ───────── Elenco degli Scout
@@ -132,7 +197,7 @@ function schedaScout(c, x) {
       h('a', { href: A.linkScout(x.codice_scout), target: '_blank', rel: 'noopener' }, A.linkScout(x.codice_scout)), ' ',
       h('button', { class: 'btn', type: 'button', 'data-copia-link': x.codice_scout, onClick: (e) => { const b = e.currentTarget;
         navigator.clipboard.writeText(A.linkScout(x.codice_scout)).then(() => { b.textContent = 'Copiato'; }, () => { b.textContent = 'Copia non riuscita'; }); } }, 'Copia')),
-    arriviScout(x), ricordoScout(x),
+    managerScout(c, x), arriviScout(x), ricordoScout(x),
     x.motivo ? h('span', { class: 'testo2' }, 'Motivo: ' + x.motivo) : null,
     (x.mancanti || []).length ? h('span', { class: 'piccolo', 'data-mancanti': '1' }, 'Per approvare l\'accordo mancano: ' + x.mancanti.join(', ')) : null,
     acc.length ? h('div', { stile: 'display:flex;flex-direction:column;gap:4px' }, acc.map(k => h('div', { stile: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap' },
@@ -140,7 +205,7 @@ function schedaScout(c, x) {
     puoAdmin(c.sessione, 'scout.gestisci') ? h('div', { stile: 'display:flex;gap:8px;flex-wrap:wrap' }, azioniScout(c, x)) : null);
 }
 function elencoVista(c) {
-  const l = st.elenco;
+  const l = st.elenco && st.evidenzia ? st.elenco.filter(x => x.codice_scout === st.evidenzia) : st.elenco;
   if (st.form) return modulo(c);
   if (l === null || l === undefined) return h('p', { class: 'testo2', role: 'status' }, 'Carico gli Scout…');
   if (l === false) return h('p', { class: 'nota-ruolo' }, 'Elenco non letto dal database.');
@@ -148,6 +213,7 @@ function elencoVista(c) {
     h('h2', { stile: 'font-size:20px;margin:8px 0 0' }, t + ' · ' + xs.length), xs.length ? xs.map(x => schedaScout(c, x)) : h('p', { class: 'testo2' }, 'Nessuno.'));
   return h('div', { stile: 'display:flex;flex-direction:column;gap:12px;max-width:900px' },
     puoAdmin(c.sessione, 'scout.gestisci') ? h('div', null, h('button', { class: 'btn pieno', type: 'button', 'data-nuovo-scout': '1', onClick: () => { st.form = { id: null, q: VUOTO() }; st.errori = {}; st.esito = ''; c.ridisegna(); } }, 'Nuovo Scout')) : null,
+    st.evidenzia ? h('div', null, h('button', { class: 'btn', type: 'button', 'data-tutti-scout': '', onClick: () => { st.evidenzia = null; c.ridisegna(); } }, 'Vedi tutti gli Scout')) : null,
     gruppo('In prova', l.filter(x => x.stato === 'In prova')), gruppo('Attivi', l.filter(x => x.stato === 'Attivo')),
     gruppo('Sospesi e cessati', l.filter(x => x.stato === 'Sospeso' || x.stato === 'Cessato')));
 }
@@ -295,7 +361,7 @@ function condizioniVista(c) {
 export default {
   id: 'scout', titolo: 'Scout', icona: ICONA, gruppo: 'Persone',
   render(c) {
-    carica(c);
+    carica(c); daAccount(c);
     const schede = [['nuovo', st.modifica ? 'Nuova revisione' : 'Nuovo accordo'], ['accordi', 'Archivio' + (st.accordi ? ' · ' + st.accordi.length : '')],
       ['scout', 'Scout' + (st.elenco ? ' · ' + st.elenco.length : '')], ['condizioni', 'Condizioni del testo']];
     return h('div', { class: 'kp', stile: 'display:flex;flex-direction:column;gap:12px' },
