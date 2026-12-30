@@ -28,6 +28,7 @@ import boxKartlab from './admin/box-kartlab.js';
 import sagome from './admin/sagome.js';
 import controlRoom from './admin/control-room.js';
 import accountProdotti from './admin/account-prodotti.js';
+import whatsapp from './admin/whatsapp.js';
 import visiteSito from './admin/visite-sito.js';
 import prenotazioniPiste from './admin/prenotazioni-piste.js';
 import approvazioni from './admin/approvazioni.js';
@@ -53,7 +54,7 @@ export const MODULI_ADMIN = [
   controlRoom, accountProdotti, visiteSito, approvazioni, ecosistema, g(home, undefined, 'Decisioni'),
   persone, g(partner, 'Persone', 'Circuiti'), professionistiDir, prenotazioniPiste, richiestePiste, contrattiPaddocker, scout, contrattiProfessionisti, listini, scoutPiste, documentiPiste, documentiPro, documentiScout,
   soldi, g(economia, 'Soldi', 'Gare e KeiPaddock'), resaPisteSez, g(calendarioPagamenti, 'Soldi'), tentativiPagamento, prezzi,
-  social, g(comunicazioni, 'Comunicazione'), sagome, ...MODULI_KLP, boxKartlab, ikbCircuiti, preventivi,
+  social, g(comunicazioni, 'Comunicazione'), whatsapp, sagome, ...MODULI_KLP, boxKartlab, ikbCircuiti, preventivi,
   squadra, g(operativita, 'Sistema'), g(catalogo, 'Sistema'), g(conformita, 'Sistema'), g(configurazione, 'Sistema'),
 ];
 
@@ -83,7 +84,7 @@ const AREE_DASHBOARD = [
   { id: 'b8', n: '6', titolo: 'KartLabber', breve: 'KartLabber', icona: IC_KLB,
     sezioni: [['klp-kartlabber', 'KartLabber']] },
   { id: 'b4', n: '7', titolo: 'Piloti, Comunicazioni, Marketing ed Eventi', breve: 'Messaggi', icona: ICONE_KP.social,
-    sezioni: [['klp-persone', 'Piloti e team'], ['klp-comunicazione', 'Posta e messaggi'], ['comunicazioni', 'Avvisi e libreria'], ['social', 'Social'], ['klp-sito', 'Sito e blog']] },
+    sezioni: [['klp-persone', 'Piloti e team'], ['klp-comunicazione', 'Posta e messaggi'], ['whatsapp', 'WhatsApp'], ['comunicazioni', 'Avvisi e libreria'], ['social', 'Social'], ['klp-sito', 'Sito e blog']] },
   { id: 'b5', n: '8', titolo: 'Configurazione, Sicurezza, Legale e Privacy', breve: 'Sistema', icona: ICONE_KP.squadra,
     sezioni: [['squadra', 'Squadra e ruoli'], ['configurazione', 'Configurazione'], ['operativita', 'Incidenti e qualità'], ['conformita', 'Privacy e conformità']] },
   // BOX-DASH-01 (Salvo 28/12/2026): il Box di kartlabpro.com intero, che resta anche dov'è
