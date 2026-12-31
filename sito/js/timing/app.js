@@ -238,4 +238,5 @@ async function disegna() {
 }
 window.addEventListener('hashchange', () => { st.apri = null; disegna(); });
 document.title = 'KeiTiming';
+if (REALE) RM.suCambioSessione(s => { if (!s) { clearInterval(st.timer); disegna(); } });   // SESSIONE-FINITA-01: accesso scaduto, si torna alla pagina di accesso invece di restare fermi
 (REALE ? RM.ripristina(false) : Promise.resolve()).finally(disegna);

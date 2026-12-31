@@ -92,8 +92,17 @@ async function rinnova() {
   if (!rinnovoInCorso) {
     // un'altra scheda può aver già rinnovato: in quel caso si usa il suo token, quello vecchio non vale più
     const altro = memo.get(), token = altro && altro !== sessione.refresh_token ? altro : sessione.refresh_token;
-    rinnovoInCorso = chiama('/auth/v1/token?grant_type=refresh_token', { method: 'POST', headers: intestazioni(), body: JSON.stringify({ refresh_token: token }) })
-      .then(salvaSessione).finally(() => { rinnovoInCorso = null; });
+    const chiedi = (t) => chiama('/auth/v1/token?grant_type=refresh_token', { method: 'POST', headers: intestazioni(), body: JSON.stringify({ refresh_token: t }) });
+    rinnovoInCorso = chiedi(token).catch((e) => {
+      if (!(e.stato >= 400 && e.stato < 500) || e.stato === 408 || e.stato === 429) throw e;   // senza rete o server occupato: si riprova alla prossima lettura
+      const nuovo = memo.get(); if (nuovo && nuovo !== token) return chiedi(nuovo);   // nel frattempo ha rinnovato un'altra scheda
+      throw Object.assign(e, { finita: true });
+    }).then(salvaSessione).catch((e) => {
+      // SESSIONE-FINITA-01: il server non accetta più l'accesso. Prima la pagina continuava a chiedere ogni 5 secondi e restava ferma ai dati vecchi (30/12/2026: 6.481 richieste in 7 ore)
+      if (!e.finita) throw e;
+      sessione = null; if (memo.get() === token) memo.set(null); avvisa();
+      throw new Error('L’accesso è scaduto: entra di nuovo');
+    }).finally(() => { rinnovoInCorso = null; });
   }
   await rinnovoInCorso;
 }

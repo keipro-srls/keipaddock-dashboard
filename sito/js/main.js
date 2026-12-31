@@ -136,6 +136,11 @@ function caricaSessione() {
 export function entra(idProfilo) { ss.set('kpm-profilo', idProfilo); ss.set('kpm-delega', null); sessione = caricaSessione(); location.hash = '#/'; disegna(); }
 function esci() { if (REALE) { RM.esci(); sessioneReale = null; }
   ss.set('kpm-profilo', null); ss.set('kpm-delega', null); sessione = null; azzeraArea(); location.hash = '#/'; disegna(); }
+// SESSIONE-FINITA-01: se l'accesso scade mentre si lavora si torna alla pagina di accesso, con il motivo
+if (REALE) RM.suCambioSessione(s => {
+  if (s || !sessioneReale) return;
+  sessioneReale = null; sessione = null; azzeraArea(); passoAccesso = { fase: 'credenziali', errore: 'L’accesso è scaduto: entra di nuovo.' }; disegna();
+});
 function avviaDelega(delega) { ss.set('kpm-delega', JSON.stringify({ id: delega.id, partnerId: delega.partnerId, nome: delega.nome, scadenza: delega.scadenza })); sessione = caricaSessione(); location.hash = '#/p/' + delega.partnerId + '/oggi'; }
 function terminaDelega() {
   if (REALE) { location.hash = '#/admin/partner'; return; }   // nella modalità reale la delega la verifica il server a ogni azione
